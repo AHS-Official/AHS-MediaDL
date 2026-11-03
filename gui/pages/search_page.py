@@ -9,7 +9,7 @@ import re
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLineEdit, QLabel, QFrame, QScrollArea, QStackedWidget,
-    QMessageBox, QFileDialog, QApplication
+    QMessageBox, QFileDialog, QApplication, QGridLayout
 )
 from PyQt6.QtCore import Qt, QSize, QThreadPool, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
@@ -56,40 +56,49 @@ class SearchPage(QWidget):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
 
-        # ── Input Bar ─────────────────────────────────────────────────────────
-        url_layout = QHBoxLayout()
-        url_layout.setContentsMargins(16, 6, 16, 2)
-        url_layout.setSpacing(8)
+        # ── Unified Floating Capsule Search Bar ───────────────────────────────
+        capsule_outer_layout = QHBoxLayout()
+        capsule_outer_layout.setContentsMargins(16, 8, 16, 4)
 
-        self.smart_paste_btn = QPushButton(self)
+        self.search_capsule = QFrame(self)
+        self.search_capsule.setObjectName("SearchCapsule")
+        self.search_capsule.setFixedHeight(50)
+        capsule_layout = QHBoxLayout(self.search_capsule)
+        capsule_layout.setContentsMargins(6, 4, 6, 4)
+        capsule_layout.setSpacing(8)
+
+        self.smart_paste_btn = QPushButton(self.search_capsule)
+        self.smart_paste_btn.setObjectName("btn_smart_paste")
         self.smart_paste_btn.setIcon(get_colored_icon("assets/icons/clipboard.svg", get_current_theme_color()))
         self.smart_paste_btn.setIconSize(QSize(18, 18))
-        self.smart_paste_btn.setFixedSize(44, 44)
+        self.smart_paste_btn.setFixedSize(38, 38)
         self.smart_paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.smart_paste_btn.setToolTip(tr("tooltip_paste_link", "Paste from Clipboard"))
         self.smart_paste_btn.clicked.connect(self.paste_text)
         self.paste_btn = self.smart_paste_btn
-        url_layout.addWidget(self.smart_paste_btn)
+        capsule_layout.addWidget(self.smart_paste_btn)
 
-        self.url_input = QLineEdit(self)
+        self.url_input = QLineEdit(self.search_capsule)
+        self.url_input.setObjectName("CapsuleUrlInput")
         self.url_input.setPlaceholderText(tr("url_or_search_placeholder", "Enter media URL or search YouTube..."))
         self.url_input.setClearButtonEnabled(True)
-        self.url_input.setFixedHeight(44)
+        self.url_input.setFixedHeight(38)
         self.url_input.textChanged.connect(self.on_text_changed)
         self.url_input.returnPressed.connect(self.on_input_submit)
-        url_layout.addWidget(self.url_input)
+        capsule_layout.addWidget(self.url_input, stretch=1)
 
-        self.inspect_btn = QPushButton(self)
+        self.inspect_btn = QPushButton(self.search_capsule)
+        self.inspect_btn.setObjectName("btn_capsule_inspect")
         self.inspect_btn.setIcon(get_colored_icon("assets/icons/search-lens.svg", "#ffffff"))
         self.inspect_btn.setIconSize(QSize(18, 18))
-        self.inspect_btn.setFixedHeight(44)
-        self.inspect_btn.setMinimumWidth(54)
+        self.inspect_btn.setFixedSize(40, 38)
         self.inspect_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.inspect_btn.setToolTip(tr("tooltip_search_inspect", "Inspect URL or Search YouTube"))
         self.inspect_btn.clicked.connect(self.on_input_submit)
-        url_layout.addWidget(self.inspect_btn)
+        capsule_layout.addWidget(self.inspect_btn)
 
-        main_layout.addLayout(url_layout)
+        capsule_outer_layout.addWidget(self.search_capsule)
+        main_layout.addLayout(capsule_outer_layout)
 
         # ── Result Stack ──────────────────────────────────────────────────────
         self.result_stack = QStackedWidget()
@@ -149,81 +158,154 @@ class SearchPage(QWidget):
         # ── Guide Dashboard Widget ────────────────────────────────────────────
         self.guide_dashboard = QWidget()
         guide_layout = QVBoxLayout(self.guide_dashboard)
-        guide_layout.setContentsMargins(15, 20, 15, 15)
-        guide_layout.setSpacing(25)
-        guide_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        guide_layout.setContentsMargins(20, 16, 20, 16)
+        guide_layout.setSpacing(16)
+        guide_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignHCenter)
 
-        self.guide_welcome_title = QLabel(tr("guide_welcome_title", "Welcome to AHS-MediaDL"), self)
+        # 1. Header Section
+        header_box = QVBoxLayout()
+        header_box.setSpacing(4)
+        header_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.guide_welcome_title = QLabel(tr("guide_welcome_title", "Welcome to AHS-MediaDL"), self.guide_dashboard)
         self.guide_welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        guide_layout.addWidget(self.guide_welcome_title)
+        header_box.addWidget(self.guide_welcome_title)
 
-        self.guide_welcome_sub = QLabel(tr("guide_welcome_sub", "The fast and premium media downloader of your choice"), self)
+        self.guide_welcome_sub = QLabel(tr("guide_welcome_sub", "The fast and premium media downloader of your choice"), self.guide_dashboard)
         self.guide_welcome_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        guide_layout.addWidget(self.guide_welcome_sub)
+        header_box.addWidget(self.guide_welcome_sub)
+        guide_layout.addLayout(header_box)
 
-        self.qactions_container = QFrame(self)
+        # 2. Smart Clipboard Detection Card
+        self.clipboard_card = QFrame(self.guide_dashboard)
+        self.clipboard_card.setObjectName("ClipboardHeroCard")
+        self.clipboard_card.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clipboard_card.setFixedHeight(58)
+        self.clipboard_card.hide()
+        self._cached_clipboard_url = ""
+
+        clip_layout = QHBoxLayout(self.clipboard_card)
+        clip_layout.setContentsMargins(14, 8, 14, 8)
+        clip_layout.setSpacing(12)
+
+        self.clip_icon_lbl = QLabel(self.clipboard_card)
+        self.clip_icon_lbl.setFixedSize(28, 28)
+        self.clip_icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        clip_layout.addWidget(self.clip_icon_lbl)
+
+        clip_text_layout = QVBoxLayout()
+        clip_text_layout.setContentsMargins(0, 0, 0, 0)
+        clip_text_layout.setSpacing(2)
+
+        self.clip_badge_lbl = QLabel(tr("clipboard_detected_badge", "Link Detected in Clipboard"), self.clipboard_card)
+        self.clip_badge_lbl.setStyleSheet("font-weight: bold; font-size: 12px; background: transparent; border: none;")
+        clip_text_layout.addWidget(self.clip_badge_lbl)
+
+        self.clipboard_url_lbl = QLabel("", self.clipboard_card)
+        self.clipboard_url_lbl.setStyleSheet("font-size: 11px; background: transparent; border: none;")
+        clip_text_layout.addWidget(self.clipboard_url_lbl)
+        clip_layout.addLayout(clip_text_layout, stretch=1)
+
+        self.btn_clip_action = QPushButton(tr("clipboard_detected_action", "Inspect & Download Now"), self.clipboard_card)
+        self.btn_clip_action.setObjectName("btn_clip_action")
+        self.btn_clip_action.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_clip_action.setFixedHeight(32)
+        self.btn_clip_action.clicked.connect(self.on_clipboard_card_clicked)
+        clip_layout.addWidget(self.btn_clip_action)
+
+        self.clipboard_card.mousePressEvent = lambda e: self.on_clipboard_card_clicked()
+        guide_layout.addWidget(self.clipboard_card)
+
+        # 3. Quick Actions row
+        self.qactions_container = QFrame(self.guide_dashboard)
         self.qactions_container.setObjectName("QActionsContainer")
         qactions_layout = QHBoxLayout(self.qactions_container)
-        qactions_layout.setSpacing(15)
+        qactions_layout.setContentsMargins(8, 4, 8, 4)
+        qactions_layout.setSpacing(10)
 
-        self.btn_quick_paste = QPushButton(tr("quick_action_paste", "📋 Paste & Download"), self)
+        self.btn_quick_paste = QPushButton(tr("quick_action_paste", "📋 Paste & Download"), self.guide_dashboard)
         self.btn_quick_paste.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_quick_paste.setFixedHeight(35)
+        self.btn_quick_paste.setFixedHeight(32)
         self.btn_quick_paste.clicked.connect(self.quick_paste_action)
         qactions_layout.addWidget(self.btn_quick_paste)
 
-        self.btn_quick_search = QPushButton(tr("quick_action_search", "🔍 Search YouTube"), self)
+        self.btn_quick_search = QPushButton(tr("quick_action_search", "🔍 Search YouTube"), self.guide_dashboard)
         self.btn_quick_search.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_quick_search.setFixedHeight(35)
+        self.btn_quick_search.setFixedHeight(32)
         self.btn_quick_search.clicked.connect(self.quick_search_action)
         qactions_layout.addWidget(self.btn_quick_search)
 
-        self.btn_quick_settings = QPushButton(tr("quick_action_settings", "⚙️ Open Settings"), self)
+        self.btn_quick_settings = QPushButton(tr("quick_action_settings", "⚙️ Open Settings"), self.guide_dashboard)
         self.btn_quick_settings.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_quick_settings.setFixedHeight(35)
+        self.btn_quick_settings.setFixedHeight(32)
         self.btn_quick_settings.clicked.connect(self.quick_settings_action)
         qactions_layout.addWidget(self.btn_quick_settings)
 
         guide_layout.addWidget(self.qactions_container)
 
-        steps_layout = QHBoxLayout()
-        steps_layout.setSpacing(15)
+        # 4. Supported Platforms Section
+        platforms_section = QVBoxLayout()
+        platforms_section.setSpacing(8)
+        platforms_section.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        steps = [
-            ("assets/icons/clipboard.svg", tr("step_1_title", "1. Copy Link"), tr("step_1_sub", "Copy a video/playlist link from any supported platform")),
-            ("assets/icons/search-lens.svg", tr("step_2_title", "2. Paste or Search"), tr("step_2_sub", "Paste link above or enter search query")),
-            ("assets/icons/download.svg", tr("step_3_title", "3. Choose & Download"), tr("step_3_sub", "Pick format/quality and click Download"))
+        platforms_header_layout = QVBoxLayout()
+        platforms_header_layout.setSpacing(2)
+        platforms_header_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.lbl_platforms_title = QLabel(tr("supported_platforms_title", "Supported Platforms"), self.guide_dashboard)
+        self.lbl_platforms_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        platforms_header_layout.addWidget(self.lbl_platforms_title)
+
+        self.lbl_platforms_sub = QLabel(tr("supported_platforms_sub", "Click any platform to focus and search"), self.guide_dashboard)
+        self.lbl_platforms_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        platforms_header_layout.addWidget(self.lbl_platforms_sub)
+        platforms_section.addLayout(platforms_header_layout)
+
+        self.platforms_grid = QGridLayout()
+        self.platforms_grid.setSpacing(10)
+        self.platforms_grid.setContentsMargins(4, 4, 4, 4)
+
+        platforms_data = [
+            ("YouTube", "assets/icons/youtube.svg", "#ef4444"),
+            ("TikTok", "assets/icons/tiktok.svg", "#06b6d4"),
+            ("Instagram", "assets/icons/instagram.svg", "#ec4899"),
+            ("Facebook", "assets/icons/facebook.svg", "#3b82f6"),
+            ("X / Twitter", "assets/icons/x-twitter.svg", "#38bdf8"),
+            ("SoundCloud", "assets/icons/soundcloud.svg", "#f97316"),
         ]
 
-        self.guide_cards = []
-        for icon_path, step_title, step_sub in steps:
-            card = QFrame(self)
-            card.setObjectName("GuideCard")
-            card.setMinimumWidth(190)
-            card.setMaximumWidth(230)
-            card.setMinimumHeight(170)
-            card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(14, 16, 14, 16)
-            card_layout.setSpacing(8)
+        self.platform_cards = []
+        for idx, (p_name, p_icon, p_color) in enumerate(platforms_data):
+            p_card = QFrame(self.guide_dashboard)
+            p_card.setObjectName("PlatformCard")
+            p_card.setFixedSize(148, 64)
+            p_card.setCursor(Qt.CursorShape.PointingHandCursor)
 
-            lbl_icon = QLabel(card)
-            lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            card_layout.addWidget(lbl_icon)
+            p_layout = QHBoxLayout(p_card)
+            p_layout.setContentsMargins(12, 8, 12, 8)
+            p_layout.setSpacing(10)
 
-            lbl_title = QLabel(step_title, card)
-            lbl_title.setWordWrap(True)
-            lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            card_layout.addWidget(lbl_title)
+            icon_lbl = QLabel(p_card)
+            icon_lbl.setFixedSize(26, 26)
+            icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_lbl.setPixmap(get_colored_icon(p_icon, p_color).pixmap(22, 22))
+            p_layout.addWidget(icon_lbl)
 
-            lbl_sub = QLabel(step_sub, card)
-            lbl_sub.setWordWrap(True)
-            lbl_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            card_layout.addWidget(lbl_sub)
+            name_lbl = QLabel(p_name, p_card)
+            name_lbl.setStyleSheet("font-weight: bold; font-size: 12px; background: transparent; border: none;")
+            p_layout.addWidget(name_lbl, stretch=1)
 
-            steps_layout.addWidget(card)
-            self.guide_cards.append((card, lbl_icon, lbl_title, lbl_sub, icon_path))
+            p_card.mousePressEvent = lambda e, name=p_name: self.on_platform_clicked(name)
 
-        guide_layout.addLayout(steps_layout)
+            row = idx // 3
+            col = idx % 3
+            self.platforms_grid.addWidget(p_card, row, col)
+            self.platform_cards.append((p_card, icon_lbl, name_lbl, p_icon, p_color))
+
+        platforms_section.addLayout(self.platforms_grid)
+        guide_layout.addLayout(platforms_section)
+
+        self.guide_cards = []  # Maintain backwards compatibility
         page_single_layout.addWidget(self.guide_dashboard)
         self.update_guide_theme()
 
@@ -395,6 +477,42 @@ class SearchPage(QWidget):
         self.load_more_spinner = LoadingSpinner(size=28, color="#3b82f6", parent=self)
         self.load_more_spinner.hide()
 
+    def on_platform_clicked(self, name):
+        self.url_input.setFocus()
+        hint = tr("platform_hint_prefix", "Paste link from or search")
+        self.url_input.setPlaceholderText(f"{hint} {name}...")
+
+    def check_clipboard_link(self):
+        try:
+            cb = QApplication.clipboard()
+            text = cb.text().strip()
+            if text and (text.startswith("http://") or text.startswith("https://")) and len(text) > 10:
+                self._cached_clipboard_url = text
+                short_text = text if len(text) < 50 else text[:47] + "..."
+                self.clipboard_url_lbl.setText(short_text)
+                self.clipboard_url_lbl.setToolTip(text)
+                self.clipboard_card.show()
+                return
+        except Exception:
+            pass
+        self._cached_clipboard_url = ""
+        if hasattr(self, 'clipboard_card'):
+            self.clipboard_card.hide()
+
+    def on_clipboard_card_clicked(self):
+        if getattr(self, '_cached_clipboard_url', None):
+            self.url_input.setText(self._cached_clipboard_url)
+            self.on_input_submit()
+
+    def inspect_from_search(self, url):
+        if url:
+            self.url_input.setText(url)
+            self.on_input_submit()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.check_clipboard_link()
+
     # ──────────────────────────── Layout & State ─────────────────────────────
 
     def setup_single_layout(self):
@@ -531,7 +649,9 @@ class SearchPage(QWidget):
     # ─────────────────────────── Inspect URL ─────────────────────────────────
 
     def inspect_url(self):
-        url = self.url_input.text().strip()
+        url = self.url_input.text()
+        if hasattr(self, 'preview_widget') and hasattr(self.preview_widget, 'clean_title') and not self.is_playlist_mode:
+            self.clean_title = self.preview_widget.clean_title.strip()
         if not url:
             self.title_label.setText(tr("err_empty_url"))
             return
@@ -710,6 +830,8 @@ class SearchPage(QWidget):
 
     def start_download(self):
         url = self.url_input.text()
+        if hasattr(self, 'preview_widget') and hasattr(self.preview_widget, 'clean_title') and not self.is_playlist_mode:
+            self.clean_title = self.preview_widget.clean_title
         if not url and not self.is_playlist_mode:
             return
         mgr = self.main_app.settings_manager
@@ -965,7 +1087,9 @@ class SearchPage(QWidget):
                     thumbnail_url=entry.get('thumbnail'),
                     download_callback=self.on_search_download_requested,
                     is_playlist=entry.get('is_playlist', False),
-                    parent=self.search_results_container
+                    parent=self.search_results_container,
+                    inspect_callback=self.inspect_from_search,
+                    main_app=self.main_app
                 )
                 card.update_icon_colors(icon_color)
                 self.search_results_layout.addWidget(card)
@@ -989,7 +1113,9 @@ class SearchPage(QWidget):
                     thumbnail_url=entry.get('thumbnail'),
                     download_callback=self.on_search_download_requested,
                     is_playlist=entry.get('is_playlist', False),
-                    parent=self.search_results_container
+                    parent=self.search_results_container,
+                    inspect_callback=self.inspect_from_search,
+                    main_app=self.main_app
                 )
                 card.update_icon_colors(icon_color)
                 self.search_results_layout.insertWidget(btn_idx, card)
@@ -1098,6 +1224,9 @@ class SearchPage(QWidget):
             self.empty_state_widget.update_accent_color()
         if hasattr(self, 'search_empty_state') and self.search_empty_state:
             self.search_empty_state.update_accent_color()
+        for card in self.search_card_widgets:
+            if hasattr(card, 'update_theme'):
+                card.update_theme()
         self.update_guide_theme()
 
     def update_guide_theme(self):
@@ -1107,23 +1236,113 @@ class SearchPage(QWidget):
         accent_hex = self.main_app.theme_manager.get_accent_hex()
         
         card_bg = "#1e293b" if is_dark else "#ffffff"
-        border_color = "#334155" if is_dark else "#cbd5e1"
+        border_color = "rgba(51, 65, 85, 0.6)" if is_dark else "#cbd5e1"
         text_color = "#f8fafc" if is_dark else "#1e293b"
         sub_text_color = "#94a3b8" if is_dark else "#64748b"
         btn_bg = "#0f172a" if is_dark else "#f8fafc"
 
+        # Search Capsule Styling
+        capsule_bg = "#0f172a" if is_dark else "#ffffff"
+        capsule_border = "rgba(51, 65, 85, 0.8)" if is_dark else "#cbd5e1"
+        if hasattr(self, 'search_capsule'):
+            self.search_capsule.setStyleSheet(f"""
+                QFrame#SearchCapsule {{
+                    background-color: {capsule_bg};
+                    border: 1.5px solid {capsule_border};
+                    border-radius: 25px;
+                }}
+                QFrame#SearchCapsule:hover {{
+                    border-color: rgba(59, 130, 246, 0.5);
+                }}
+            """)
+
+        if hasattr(self, 'url_input'):
+            self.url_input.setStyleSheet(f"""
+                QLineEdit#CapsuleUrlInput {{
+                    background: transparent;
+                    border: none;
+                    color: {text_color};
+                    font-size: 13.5px;
+                    padding: 0 4px;
+                }}
+            """)
+
+        if hasattr(self, 'smart_paste_btn'):
+            paste_hover = "rgba(59, 130, 246, 0.15)" if is_dark else "rgba(59, 130, 246, 0.1)"
+            self.smart_paste_btn.setStyleSheet(f"""
+                QPushButton#btn_smart_paste {{
+                    background: transparent;
+                    border: 1px solid rgba(148, 163, 184, 0.2);
+                    border-radius: 19px;
+                }}
+                QPushButton#btn_smart_paste:hover {{
+                    background: {paste_hover};
+                    border-color: {accent_hex};
+                }}
+            """)
+            self.smart_paste_btn.setIcon(get_colored_icon("assets/icons/clipboard.svg", text_color))
+
+        if hasattr(self, 'inspect_btn'):
+            self.inspect_btn.setStyleSheet(f"""
+                QPushButton#btn_capsule_inspect {{
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3b82f6, stop:1 #1d4ed8);
+                    border: none;
+                    border-radius: 19px;
+                }}
+                QPushButton#btn_capsule_inspect:hover {{
+                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #60a5fa, stop:1 #2563eb);
+                }}
+            """)
+
         if hasattr(self, 'guide_welcome_title'):
-            self.guide_welcome_title.setStyleSheet(f"font-size: 22px; font-weight: bold; color: {text_color};")
+            self.guide_welcome_title.setStyleSheet(f"font-size: 22px; font-weight: 800; color: {text_color}; background: transparent; border: none;")
         if hasattr(self, 'guide_welcome_sub'):
-            self.guide_welcome_sub.setStyleSheet(f"font-size: 13px; color: {sub_text_color};")
-            
+            self.guide_welcome_sub.setStyleSheet(f"font-size: 13px; color: {sub_text_color}; background: transparent; border: none;")
+
+        # Clipboard Card
+        if hasattr(self, 'clipboard_card'):
+            clip_bg = "rgba(59, 130, 246, 0.08)" if is_dark else "rgba(59, 130, 246, 0.06)"
+            clip_border = "rgba(59, 130, 246, 0.35)" if is_dark else "rgba(59, 130, 246, 0.4)"
+            self.clipboard_card.setStyleSheet(f"""
+                QFrame#ClipboardHeroCard {{
+                    background-color: {clip_bg};
+                    border: 1.5px solid {clip_border};
+                    border-radius: 14px;
+                }}
+                QFrame#ClipboardHeroCard:hover {{
+                    border-color: {accent_hex};
+                }}
+            """)
+            if hasattr(self, 'clip_icon_lbl'):
+                self.clip_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent_hex).pixmap(20, 20))
+            if hasattr(self, 'clip_badge_lbl'):
+                self.clip_badge_lbl.setStyleSheet(f"font-weight: bold; font-size: 12.5px; color: {accent_hex}; background: transparent; border: none;")
+            if hasattr(self, 'clipboard_url_lbl'):
+                self.clipboard_url_lbl.setStyleSheet(f"font-size: 11.5px; color: {sub_text_color}; background: transparent; border: none;")
+            if hasattr(self, 'btn_clip_action'):
+                self.btn_clip_action.setStyleSheet(f"""
+                    QPushButton#btn_clip_action {{
+                        background-color: {accent_hex};
+                        color: #ffffff;
+                        border: none;
+                        border-radius: 8px;
+                        padding: 6px 14px;
+                        font-weight: bold;
+                        font-size: 12px;
+                    }}
+                    QPushButton#btn_clip_action:hover {{
+                        opacity: 0.9;
+                    }}
+                """)
+
+        # Quick Actions
         if hasattr(self, 'qactions_container'):
             self.qactions_container.setStyleSheet(f"""
                 QFrame#QActionsContainer {{
                     background-color: {card_bg};
                     border: 1px solid {border_color};
                     border-radius: 10px;
-                    padding: 8px;
+                    padding: 4px;
                 }}
             """)
             
@@ -1133,8 +1352,9 @@ class SearchPage(QWidget):
                 color: {text_color};
                 border: 1px solid {border_color};
                 border-radius: 6px;
-                padding: 6px 12px;
+                padding: 6px 14px;
                 font-weight: 500;
+                font-size: 12px;
             }}
             QPushButton:hover {{
                 border-color: {accent_hex};
@@ -1144,6 +1364,28 @@ class SearchPage(QWidget):
         for btn in [getattr(self, 'btn_quick_paste', None), getattr(self, 'btn_quick_search', None), getattr(self, 'btn_quick_settings', None)]:
             if btn:
                 btn.setStyleSheet(btn_style)
+
+        # Platform Cards
+        if hasattr(self, 'lbl_platforms_title'):
+            self.lbl_platforms_title.setStyleSheet(f"font-size: 14px; font-weight: bold; color: {text_color}; background: transparent; border: none;")
+        if hasattr(self, 'lbl_platforms_sub'):
+            self.lbl_platforms_sub.setStyleSheet(f"font-size: 11.5px; color: {sub_text_color}; background: transparent; border: none;")
+
+        platform_card_style = f"""
+            QFrame#PlatformCard {{
+                background-color: {card_bg};
+                border: 1px solid {border_color};
+                border-radius: 12px;
+            }}
+            QFrame#PlatformCard:hover {{
+                border: 1.5px solid {accent_hex};
+                background-color: {'rgba(59, 130, 246, 0.08)' if is_dark else '#f0fdf4'};
+            }}
+        """
+        if hasattr(self, 'platform_cards'):
+            for p_card, icon_lbl, name_lbl, p_icon, p_color in self.platform_cards:
+                p_card.setStyleSheet(platform_card_style)
+                name_lbl.setStyleSheet(f"font-weight: 600; font-size: 12px; color: {text_color}; background: transparent; border: none;")
 
         bg_card_action = "#131926" if is_dark else "#ffffff"
         border_color_action = "#1e293b" if is_dark else "#e2e8f0"
@@ -1184,24 +1426,6 @@ class SearchPage(QWidget):
             self.cancel_btn.setStyleSheet(action_btn_style)
         if hasattr(self, 'download_btn'):
             self.download_btn.setStyleSheet(action_btn_style)
-                
-        card_style = f"""
-            QFrame#GuideCard {{
-                background-color: {card_bg};
-                border: 1px solid {border_color};
-                border-radius: 12px;
-            }}
-            QFrame#GuideCard:hover {{
-                border: 1px solid {accent_hex};
-            }}
-        """
-        if hasattr(self, 'guide_cards'):
-            for card, lbl_icon, lbl_title, lbl_sub, icon_path in self.guide_cards:
-                card.setStyleSheet(card_style)
-                lbl_title.setStyleSheet(f"font-weight: bold; font-size: 13px; color: {text_color}; border: none; background: transparent;")
-                lbl_sub.setStyleSheet(f"font-size: 11.5px; color: {sub_text_color}; border: none; background: transparent;")
-                icon_color = "#f1f5f9" if is_dark else "#1e293b"
-                lbl_icon.setPixmap(get_colored_icon(icon_path, icon_color).pixmap(26, 26))
 
         if hasattr(self, 'playlist_widget'):
             self.playlist_widget.update_theme()
@@ -1212,29 +1436,25 @@ class SearchPage(QWidget):
 
     def retranslate_ui(self):
         if hasattr(self, 'url_input'):
-            self.url_input.setPlaceholderText(tr("url_placeholder", "Enter URL or search YouTube..."))
+            self.url_input.setPlaceholderText(tr("url_or_search_placeholder", "Enter media URL or search YouTube..."))
         if hasattr(self, 'guide_welcome_title'):
             self.guide_welcome_title.setText(tr("guide_welcome_title", "Welcome to AHS-MediaDL"))
         if hasattr(self, 'guide_welcome_sub'):
             self.guide_welcome_sub.setText(tr("guide_welcome_sub", "The fast and premium media downloader of your choice"))
+        if hasattr(self, 'clip_badge_lbl'):
+            self.clip_badge_lbl.setText(tr("clipboard_detected_badge", "Link Detected in Clipboard"))
+        if hasattr(self, 'btn_clip_action'):
+            self.btn_clip_action.setText(tr("clipboard_detected_action", "Inspect & Download Now"))
+        if hasattr(self, 'lbl_platforms_title'):
+            self.lbl_platforms_title.setText(tr("supported_platforms_title", "Supported Platforms"))
+        if hasattr(self, 'lbl_platforms_sub'):
+            self.lbl_platforms_sub.setText(tr("supported_platforms_sub", "Click any platform to focus and search"))
         if hasattr(self, 'btn_quick_paste'):
             self.btn_quick_paste.setText(tr("quick_action_paste", "📋 Paste & Download"))
         if hasattr(self, 'btn_quick_search'):
             self.btn_quick_search.setText(tr("quick_action_search", "🔍 Search YouTube"))
         if hasattr(self, 'btn_quick_settings'):
             self.btn_quick_settings.setText(tr("quick_action_settings", "⚙️ Open Settings"))
-            
-        steps = [
-            ("assets/icons/clipboard.svg", tr("step_1_title", "1. Copy Link"), tr("step_1_sub", "Copy a video/playlist link from any supported platform")),
-            ("assets/icons/search-lens.svg", tr("step_2_title", "2. Paste or Search"), tr("step_2_sub", "Paste link above or enter search query")),
-            ("assets/icons/download.svg", tr("step_3_title", "3. Choose & Download"), tr("step_3_sub", "Pick format/quality and click Download"))
-        ]
-        if hasattr(self, 'guide_cards'):
-            for idx, (card, lbl_icon, lbl_title, lbl_sub, icon_path) in enumerate(self.guide_cards):
-                if idx < len(steps):
-                    _, step_title, step_sub = steps[idx]
-                    lbl_title.setText(step_title)
-                    lbl_sub.setText(step_sub)
 
     def show_package_dialog(self):
         dialog = PackagesDialog(self)

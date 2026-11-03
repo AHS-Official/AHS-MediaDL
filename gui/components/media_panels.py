@@ -95,7 +95,11 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         info_side_layout.setContentsMargins(0, 0, 0, 0)
         info_side_layout.setSpacing(4)
 
-        # Title: standard QLabel with wordWrap, max 2 lines
+        # Title: standard QLabel with wordWrap + Rename button
+        title_row = QHBoxLayout()
+        title_row.setContentsMargins(0, 0, 0, 0)
+        title_row.setSpacing(8)
+
         self.title_label = QLabel('', self.hero_card)
         self.title_label.setWordWrap(True)
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop)
@@ -104,7 +108,19 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         title_font.setBold(True)
         self.title_label.setFont(title_font)
         self.title_label.setMaximumHeight(44)
-        info_side_layout.addWidget(self.title_label)
+        title_row.addWidget(self.title_label, stretch=1)
+
+        self.btn_rename = QPushButton(self.hero_card)
+        self.btn_rename.setObjectName("btn_rename_title")
+        self.btn_rename.setFixedSize(28, 28)
+        self.btn_rename.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_rename.setToolTip(tr("rename_btn_tooltip", "Rename file before downloading"))
+        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", get_current_theme_color()))
+        self.btn_rename.setIconSize(QSize(15, 15))
+        self.btn_rename.clicked.connect(self._on_rename_clicked)
+        title_row.addWidget(self.btn_rename, alignment=Qt.AlignmentFlag.AlignTop)
+
+        info_side_layout.addLayout(title_row)
 
         # Meta row: Uploader, views, upload date
         self.meta_row = QHBoxLayout()
@@ -433,6 +449,24 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
     def _on_download_clicked(self):
         self.download_requested.emit()
+
+    def _on_rename_clicked(self):
+        from PyQt6.QtWidgets import QInputDialog, QLineEdit
+        current_title = self.title_label.text().strip() or self.clean_title
+        new_title, ok = QInputDialog.getText(
+            self,
+            tr("rename_dialog_title", "Rename File"),
+            tr("rename_dialog_prompt", "Enter the new file name:"),
+            QLineEdit.EchoMode.Normal,
+            current_title
+        )
+        if ok and new_title.strip():
+            cleaned_text = new_title.strip()
+            self.title_label.setText(cleaned_text)
+            self.title_label.setToolTip(cleaned_text)
+            self.clean_title = clean_and_shorten_title(cleaned_text)
+            if hasattr(self.main_app, 'page_search'):
+                self.main_app.page_search.clean_title = self.clean_title
 
     def _on_cancel_clicked(self):
         self.cancel_requested.emit()
@@ -799,6 +833,22 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         divider_style = f"background-color: {divider_color}; border: none;"
         self.divider_top.setStyleSheet(divider_style)
         self.divider_bottom.setStyleSheet(divider_style)
+
+        rename_border = "rgba(51, 65, 85, 0.7)" if is_dark else "#cbd5e1"
+        rename_hover_bg = "rgba(59, 130, 246, 0.15)"
+        self.btn_rename.setStyleSheet(f"""
+            QPushButton#btn_rename_title {{
+                background-color: transparent;
+                border: 1px solid {rename_border};
+                border-radius: 6px;
+                padding: 2px;
+            }}
+            QPushButton#btn_rename_title:hover {{
+                background-color: {rename_hover_bg};
+                border-color: {accent};
+            }}
+        """)
+        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", "#94a3b8" if is_dark else "#64748b"))
 
         self._apply_tab_styles()
 

@@ -541,8 +541,14 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
 class ThemeManager:
     def __init__(self, settings_manager):
         self.settings = settings_manager
+        self._current_override = None
+
+    def set_theme_mode(self, mode):
+        self._current_override = mode
 
     def get_theme_mode(self):
+        if self._current_override:
+            return self._current_override
         return self.settings.get("theme", "auto")
 
     def get_actual_theme(self):

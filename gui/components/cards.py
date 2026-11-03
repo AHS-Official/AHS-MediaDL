@@ -51,12 +51,15 @@ class DownloadCard(QFrame):
         self.btn_pause = self.create_icon_button("assets/icons/pause.svg", tr("tooltip_pause", "Pause"))
         self.btn_cancel = self.create_icon_button("assets/icons/cancel.svg", tr("tooltip_cancel", "Cancel"))
         self.btn_reload = self.create_icon_button("assets/icons/restart.svg", tr("tooltip_reload", "Reload"))
+        self.btn_play = self.create_icon_button("assets/icons/play.svg", tr("tooltip_play_file", "Play File Now"))
         self.btn_open = self.create_icon_button("assets/icons/folder-open.svg", tr("tooltip_open_folder", "Open Folder"))
         self.btn_reload.hide()
+        self.btn_play.hide()
         self.btn_open.hide()
         top_row_layout.addWidget(self.btn_pause)
         top_row_layout.addWidget(self.btn_cancel)
         top_row_layout.addWidget(self.btn_reload)
+        top_row_layout.addWidget(self.btn_play)
         top_row_layout.addWidget(self.btn_open)
         details_layout.addLayout(top_row_layout)
         self.p_bar = QProgressBar()
@@ -90,6 +93,7 @@ class DownloadCard(QFrame):
         layout.setStretch(1, 1)
         self.btn_cancel.clicked.connect(self.action_cancel)
         self.btn_pause.clicked.connect(self.action_pause_resume)
+        self.btn_play.clicked.connect(self.action_play_file)
         self.btn_open.clicked.connect(self.action_open_folder)
 
     def create_icon_button(self, icon_path, tooltip):
@@ -111,64 +115,92 @@ class DownloadCard(QFrame):
         self.p_bar.setValue(val)
 
     def update_status(self, msg):
-        icon_path = None
         clean_msg = msg
-        if "⏸️" in msg or "Paused" in msg or "مؤقتاً" in msg:
-            icon_path = "assets/icons/pause.svg"
-            clean_msg = msg.replace("⏸️", "").strip()
-        elif "⏳" in msg or "Downloading" in msg or "تحميل" in msg or "Resuming" in msg or "استئناف" in msg or "Starting" in msg or "بدء" in msg:
-            if "Resuming" in msg or "استئناف" in msg:
-                icon_path = "assets/icons/restart.svg"
-            elif "Starting" in msg or "بدء" in msg:
-                icon_path = "assets/icons/rocket.svg"
-            else:
-                icon_path = "assets/icons/hourglass.svg"
-            clean_msg = msg.replace("⏳", "").strip()
-        elif "⚙️" in msg or "Processing" in msg or "معالجة" in msg:
-            icon_path = "assets/icons/settings.svg"
-            clean_msg = msg.replace("⚙️", "").strip()
-        elif "🔍" in msg or "Inspecting" in msg or "فحص" in msg:
-            icon_path = "assets/icons/search-lens.svg"
-            clean_msg = msg.replace("🔍", "").strip()
-        elif ("✅" in msg or 
-              "Done" in msg or 
-              "اكتمل" in msg or 
-              "Completed" in msg or
-              msg.strip() == tr("status_done", "Download Completed").strip() or
-              msg.strip() == tr("status_cover_failed", "Downloaded (Warning: Cover failed)").strip()):
-            icon_path = "assets/icons/check.svg"
-            clean_msg = msg.replace("✅", "").strip()
-        elif "❌" in msg or "Canceled" in msg or "إلغاء" in msg or "خطأ" in msg or "Error" in msg:
-            icon_path = "assets/icons/cancel.svg"
-            clean_msg = msg.replace("❌", "").strip()
 
-        left_msg = clean_msg
-        right_msg = ""
+        # 1. Clean Structured Format from downloader.py
+        # Format: DOWNLOADING | downloaded / total | speed | eta
+        if msg.startswith("DOWNLOADING | "):
+            parts = msg.split(" | ")
+            size_part = parts[1].strip() if len(parts) > 1 else ""
+            speed_part = parts[2].strip() if len(parts) > 2 else ""
+            eta_part = parts[3].strip() if len(parts) > 3 else ""
 
-        if " | Speed: " in clean_msg:
-            parts = clean_msg.split(" | Speed: ")
-            left_msg = parts[0]
-            if len(parts) > 1:
-                speed_eta_part = parts[1]
-                if " | ETA: " in speed_eta_part:
-                    se_parts = speed_eta_part.split(" | ETA: ")
-                    speed_str = se_parts[0].strip()
-                    eta_str = se_parts[1].strip()
-                    right_msg = f"🚀 {speed_str}    ⌛ {eta_str}"
-                else:
-                    right_msg = f"🚀 {speed_eta_part.strip()}"
+            self.status_label.setObjectName("StatusLabelActive")
+            self.status_label.setText(f"{size_part} • {self.current_percent}%")
+            self.status_label.setToolTip(f"{size_part} • {self.current_percent}%")
 
-        if "Downloading..." in left_msg:
-            left_msg = left_msg.replace("Downloading... ", f"{tr('status_downloading', 'Downloading...')} {self.current_percent}%    ")
-        left_msg = left_msg.replace(" | ", "    ")
+            right_str = ""
+            if speed_part and eta_part:
+                right_str = f"🚀 {speed_part}    ⌛ {eta_part}"
+            elif speed_part:
+                right_str = f"🚀 {speed_part}"
+            elif eta_part:
+                right_str = f"⌛ {eta_part}"
 
-        self.current_status_icon_path = icon_path
-        if icon_path:
-            self.status_icon_lbl.setPixmap(get_colored_icon(icon_path, get_current_theme_color()).pixmap(14, 14))
+            self.right_status_label.setText(right_str)
+            self.right_status_label.show()
+
+            from utils.theme import get_accent_hex
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/download.svg", get_accent_hex()).pixmap(14, 14))
             self.status_icon_lbl.show()
-        else:
-            self.status_icon_lbl.hide()
+            self.current_status_icon_path = "assets/icons/download.svg"
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
+            return
 
+        # 2. Legacy / fallback format with pipe separators
+        if " | " in clean_msg and any(k in clean_msg for k in ["Speed:", "السرعة:", "ETA:", "الوقت المتبقي:"]):
+            parts = clean_msg.split(" | ")
+            size_part = parts[0]
+            for pfx in ["⏳", "Downloading...", "Downloading video...", "Downloading audio...", "جاري تحميل الفيديو...", "جاري تحميل الصوت...", "جاري التحميل..."]:
+                size_part = size_part.replace(pfx, "").strip()
+
+            speed_val = ""
+            eta_val = ""
+            for p in parts[1:]:
+                if "Speed:" in p or "السرعة:" in p:
+                    speed_val = p.split(":", 1)[1].strip()
+                elif "ETA:" in p or "الوقت المتبقي:" in p:
+                    eta_val = p.split(":", 1)[1].strip()
+
+            self.status_label.setObjectName("StatusLabelActive")
+            self.status_label.setText(f"{size_part} • {self.current_percent}%")
+            self.status_label.setToolTip(f"{size_part} • {self.current_percent}%")
+
+            right_str = ""
+            if speed_val and eta_val:
+                right_str = f"🚀 {speed_val}    ⌛ {eta_val}"
+            elif speed_val:
+                right_str = f"🚀 {speed_val}"
+            elif eta_val:
+                right_str = f"⌛ {eta_val}"
+
+            self.right_status_label.setText(right_str)
+            self.right_status_label.show()
+
+            from utils.theme import get_accent_hex
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/download.svg", get_accent_hex()).pixmap(14, 14))
+            self.status_icon_lbl.show()
+            self.current_status_icon_path = "assets/icons/download.svg"
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
+            return
+
+        # 3. Processing stage
+        if "⚙️" in msg or "Processing" in msg or "معالجة" in msg:
+            self.status_label.setObjectName("StatusLabelActive")
+            self.status_label.setText(tr("status_processing", "⚙️ Processing... please wait."))
+            self.right_status_label.setText("")
+            self.right_status_label.hide()
+            from utils.theme import get_accent_hex
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/settings.svg", get_accent_hex()).pixmap(14, 14))
+            self.status_icon_lbl.show()
+            self.current_status_icon_path = "assets/icons/settings.svg"
+            self.status_label.style().unpolish(self.status_label)
+            self.status_label.style().polish(self.status_label)
+            return
+
+        # 4. Determine state
         is_done = ("✅" in msg or 
                    "Done" in msg or 
                    "اكتمل" in msg or 
@@ -176,15 +208,15 @@ class DownloadCard(QFrame):
                    msg.strip() == tr("status_done", "Download Completed").strip() or
                    msg.strip() == tr("status_cover_failed", "Downloaded (Warning: Cover failed)").strip())
         is_error = ("❌" in msg or "Error" in msg or "خطأ" in msg or "Canceled" in msg or "إلغاء" in msg)
-        is_active = ("⏳" in msg or "Downloading" in msg or "تحميل" in msg or "Starting" in msg or "بدء" in msg
-                     or "⚙️" in msg or "Processing" in msg or "معالجة" in msg
-                     or "🔍" in msg or "Inspecting" in msg or "فحص" in msg)
+        is_paused = ("⏸️" in msg or "Paused" in msg or "مؤقتاً" in msg)
 
         if is_done:
             self.status_label.setObjectName("StatusLabelDone")
             self.btn_pause.hide()
             self.btn_cancel.hide()
             self.btn_reload.hide()
+            if hasattr(self, 'btn_play'):
+                self.btn_play.show()
             self.btn_open.show()
             self.right_status_label.setText("")
             self.right_status_label.hide()
@@ -205,11 +237,11 @@ class DownloadCard(QFrame):
                 if pixmap and not pixmap.isNull():
                     pixmap.save(thumb_path, "PNG")
 
-                sub_info = ""
-                if "|" in msg:
-                    sub_info = " |" + msg.split("|", 1)[1]
-                done_msg = f"{tr('status_done', 'Download Completed')}{sub_info}"
+                done_msg = f"{tr('status_done', 'Download Completed')} ({size_str})"
                 self.status_label.setText(done_msg)
+                self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/check.svg", "#10b981").pixmap(14, 14))
+                self.status_icon_lbl.show()
+                self.current_status_icon_path = "assets/icons/check.svg"
 
                 if hasattr(main_win, 'page_history'):
                     duration = getattr(self, 'duration', '00:00')
@@ -236,28 +268,32 @@ class DownloadCard(QFrame):
             self.btn_pause.hide()
             self.btn_cancel.hide()
             self.btn_reload.show()
-            self.status_label.setText(left_msg)
+            if hasattr(self, 'btn_play'):
+                self.btn_play.hide()
+            self.status_label.setText(clean_msg.replace("❌", "").strip())
             self.right_status_label.setText("")
             self.right_status_label.hide()
-        elif is_active:
-            self.status_label.setObjectName("StatusLabelActive")
-            self.status_label.setText(left_msg)
-            if right_msg:
-                self.right_status_label.setText(right_msg)
-                self.right_status_label.show()
-            else:
-                self.right_status_label.setText("")
-                self.right_status_label.hide()
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/cancel.svg", "#ef4444").pixmap(14, 14))
+            self.status_icon_lbl.show()
+            self.current_status_icon_path = "assets/icons/cancel.svg"
+        elif is_paused:
+            self.status_label.setObjectName("")
+            self.status_label.setText(tr("tooltip_pause", "Paused"))
+            self.right_status_label.setText("")
+            self.right_status_label.hide()
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/pause.svg", "#f59e0b").pixmap(14, 14))
+            self.status_icon_lbl.show()
+            self.current_status_icon_path = "assets/icons/pause.svg"
         else:
             self.status_label.setObjectName("")
-            self.status_label.setText(left_msg)
-            if right_msg:
-                self.right_status_label.setText(right_msg)
-                self.right_status_label.show()
-            else:
-                self.right_status_label.setText("")
-                self.right_status_label.hide()
-        # Force QSS re-evaluation after objectName change
+            self.status_label.setText(clean_msg)
+            self.right_status_label.setText("")
+            self.right_status_label.hide()
+            self.status_icon_lbl.hide()
+
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
@@ -265,6 +301,8 @@ class DownloadCard(QFrame):
         self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg" if self.btn_pause.toolTip() == tr("tooltip_pause", "Pause") else "assets/icons/play.svg", icon_color))
         self.btn_cancel.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
         self.btn_reload.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
+        if hasattr(self, 'btn_play'):
+            self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
         self.btn_open.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
         if getattr(self, 'current_status_icon_path', None):
             self.status_icon_lbl.setPixmap(get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14))
@@ -291,6 +329,41 @@ class DownloadCard(QFrame):
             self.status_label.setText(tr("status_resuming", "⏳ Resuming..."))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.resume()
+
+    def action_play_file(self):
+        from utils.helpers import open_file_or_folder
+        path = os.path.normpath(self.save_path)
+        if os.path.exists(path):
+            open_file_or_folder(path, select_file=False)
+            return
+
+        folder_path = os.path.dirname(path)
+        base_path = os.path.splitext(path)[0]
+        folder, base_name = os.path.split(base_path)
+        target_prefix = base_name + "."
+        possible_files = []
+        if os.path.exists(folder):
+            try:
+                for entry in os.listdir(folder):
+                    if entry.startswith(target_prefix) and not entry.lower().endswith(('.srt', '.vtt', '.ass', '.lrc')):
+                        possible_files.append(os.path.join(folder, entry))
+            except Exception:
+                pass
+                
+        if possible_files:
+            open_file_or_folder(possible_files[0], select_file=False)
+        elif os.path.exists(folder_path):
+            open_file_or_folder(folder_path)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            if hasattr(self, 'btn_play') and self.btn_play.isVisible():
+                self.action_play_file()
+                return
+            elif self.save_path and os.path.exists(self.save_path):
+                self.action_open_folder()
+                return
+        super().mouseDoubleClickEvent(event)
 
     def action_open_folder(self):
         from utils.helpers import open_file_or_folder
@@ -817,22 +890,24 @@ class HistoryCard(QFrame):
             self.main_app.system_manager.handle_incoming_url(self.url)
 
 class SearchResultCard(QFrame):
-    def __init__(self, title, url, uploader, duration_sec, view_count, thumbnail_url, download_callback, is_playlist=False, parent=None):
+    def __init__(self, title, url, uploader, duration_sec, view_count, thumbnail_url, download_callback, is_playlist=False, parent=None, inspect_callback=None, main_app=None):
         super().__init__(parent)
         self.url = url
         self.thumbnail_url = thumbnail_url
         self.download_callback = download_callback
+        self.inspect_callback = inspect_callback
+        self.main_app = main_app
         self.is_playlist = is_playlist
         self.duration_sec = duration_sec
         self.view_count = view_count
         self.has_real_thumbnail = False
         
-        self.setFrameShape(QFrame.Shape.StyledPanel)
-        self.setFrameShadow(QFrame.Shadow.Raised)
-        self.setMinimumHeight(80)
+        self.setObjectName("SearchResultCard")
+        self.setMinimumHeight(84)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
         
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 8)
+        layout.setContentsMargins(12, 8, 14, 8)
         layout.setSpacing(12)
         
         # Thumbnail label
@@ -937,19 +1012,61 @@ class SearchResultCard(QFrame):
         layout.addLayout(details_layout)
         layout.setStretch(1, 1)
         
+        # Actions layout: Inspect & Choose Quality + Quick Download
+        actions_layout = QHBoxLayout()
+        actions_layout.setContentsMargins(0, 0, 0, 0)
+        actions_layout.setSpacing(6)
+
+        # Inspect button (gear/settings icon)
+        self.btn_inspect = QPushButton()
+        self.btn_inspect.setToolTip(tr("search_inspect_tooltip", "Inspect and choose quality/format"))
+        self.btn_inspect.setFixedSize(34, 34)
+        self.btn_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_inspect.setStyleSheet("""
+            QPushButton {
+                border-radius: 8px;
+                border: 1px solid rgba(148, 163, 184, 0.2);
+                background: rgba(15, 23, 42, 0.4);
+            }
+            QPushButton:hover {
+                background-color: rgba(59, 130, 246, 0.18);
+                border-color: #3b82f6;
+            }
+        """)
+        self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", get_current_theme_color()))
+        self.btn_inspect.setIconSize(QSize(17, 17))
+        self.btn_inspect.clicked.connect(self.action_inspect)
+        actions_layout.addWidget(self.btn_inspect)
+
         # Download button
         self.btn_download = QPushButton()
-        self.btn_download.setToolTip(tr("start_download", "Download"))
-        self.btn_download.setFixedSize(32, 32)
-        self.btn_download.setFlat(True)
+        self.btn_download.setToolTip(tr("search_quick_download_tooltip", "Quick download with best quality"))
+        self.btn_download.setFixedSize(34, 34)
+        self.btn_download.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_download.setStyleSheet("""
-            QPushButton { border-radius: 6px; border: none; background: transparent; }
-            QPushButton:hover { background-color: rgba(128, 128, 128, 0.2); }
+            QPushButton {
+                border-radius: 8px;
+                border: 1px solid rgba(59, 130, 246, 0.4);
+                background: rgba(59, 130, 246, 0.15);
+            }
+            QPushButton:hover {
+                background-color: #3b82f6;
+                border-color: #60a5fa;
+            }
         """)
-        self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", get_current_theme_color()))
-        self.btn_download.setIconSize(QSize(18, 18))
+        self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", "#3b82f6"))
+        self.btn_download.setIconSize(QSize(17, 17))
         self.btn_download.clicked.connect(self.action_download)
-        layout.addWidget(self.btn_download)
+        actions_layout.addWidget(self.btn_download)
+
+        layout.addLayout(actions_layout)
+        self.update_theme()
+
+    def action_inspect(self):
+        if self.inspect_callback:
+            self.inspect_callback(self.url)
+        elif self.download_callback:
+            self.action_download()
         
     def action_download(self):
         if self.download_callback:
@@ -980,9 +1097,123 @@ class SearchResultCard(QFrame):
         placeholder_icon = get_colored_icon(f"assets/icons/{icon_name}", get_current_theme_color())
         self.thumb_lbl.setPixmap(placeholder_icon.pixmap(QSize(24, 24)))
                 
-    def update_icon_colors(self, icon_color):
-        self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
-        if not self.has_real_thumbnail and not self.thumb_lbl.spinner.isVisible():
-            icon_name = "package.svg" if self.is_playlist else "video.svg"
-            self.thumb_lbl.setPixmap(get_colored_icon(f"assets/icons/{icon_name}", icon_color).pixmap(QSize(24, 24)))
+    def update_icon_colors(self, icon_color=None):
+        if icon_color == "#f1f5f9":
+            self.update_theme(is_dark=True)
+        elif icon_color == "#0f172a":
+            self.update_theme(is_dark=False)
+        else:
+            self.update_theme()
+
+    def update_theme(self, is_dark=None):
+        from utils.theme import get_accent_hex, hex_to_rgb
+        if is_dark is None:
+            if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
+                is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+            else:
+                win = self.window()
+                if win and hasattr(win, 'theme_manager'):
+                    self.main_app = win
+                    is_dark = (win.theme_manager.get_actual_theme() == "dark")
+                else:
+                    from utils.helpers import get_current_theme_color
+                    is_dark = (get_current_theme_color() == "#f1f5f9")
+            
+        accent = get_accent_hex()
+        rgb = hex_to_rgb(accent)
+
+        if is_dark:
+            card_bg = "#1e293b"
+            card_border = "rgba(51, 65, 85, 0.7)"
+            card_hover_bg = "#243249"
+            card_hover_border = accent
+            title_color = "#f8fafc"
+            meta_color = "#94a3b8"
+            thumb_border = "rgba(51, 65, 85, 0.8)"
+            btn_inspect_bg = "rgba(15, 23, 42, 0.6)"
+            btn_inspect_border = "rgba(148, 163, 184, 0.25)"
+            btn_inspect_hover_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.2)"
+            btn_dl_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.18)"
+            btn_dl_border = accent
+            btn_dl_hover_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.35)"
+        else:
+            card_bg = "#ffffff"
+            card_border = "#cbd5e1"
+            card_hover_bg = "#f8fafc"
+            card_hover_border = accent
+            title_color = "#0f172a"
+            meta_color = "#64748b"
+            thumb_border = "#cbd5e1"
+            btn_inspect_bg = "#f8fafc"
+            btn_inspect_border = "#cbd5e1"
+            btn_inspect_hover_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.15)"
+            btn_dl_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12)"
+            btn_dl_border = accent
+            btn_dl_hover_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.28)"
+
+        self.setStyleSheet(f"""
+            QFrame#SearchResultCard {{
+                background-color: {card_bg};
+                border: 1.5px solid {card_border};
+                border-radius: 12px;
+            }}
+            QFrame#SearchResultCard:hover {{
+                background-color: {card_hover_bg};
+                border: 1.5px solid {card_hover_border};
+            }}
+        """)
+
+        self.title_label.setStyleSheet(f"color: {title_color}; font-weight: bold; background: transparent; border: none;")
+        self.uploader_lbl.setStyleSheet(f"color: {meta_color}; font-size: 11px; background: transparent; border: none;")
+        if hasattr(self, 'views_lbl'):
+            self.views_lbl.setStyleSheet(f"color: {meta_color}; font-size: 11px; background: transparent; border: none;")
+
+        if hasattr(self, 'thumb_lbl'):
+            self.thumb_lbl.setStyleSheet(f"border-radius: 6px; border: 1px solid {thumb_border}; background-color: {'#111827' if is_dark else '#f1f5f9'};")
+            if not self.has_real_thumbnail and not self.thumb_lbl.spinner.isVisible():
+                icon_name = "package.svg" if self.is_playlist else "video.svg"
+                self.thumb_lbl.setPixmap(get_colored_icon(f"assets/icons/{icon_name}", meta_color).pixmap(QSize(24, 24)))
+
+        if hasattr(self, 'btn_inspect'):
+            self.btn_inspect.setObjectName("btn_search_inspect")
+            self.btn_inspect.setStyleSheet(f"""
+                QPushButton#btn_search_inspect {{
+                    border-radius: 8px;
+                    border: 1.5px solid {btn_inspect_border};
+                    background-color: {btn_inspect_bg};
+                }}
+                QPushButton#btn_search_inspect:hover {{
+                    background-color: {btn_inspect_hover_bg};
+                    border-color: {accent};
+                }}
+            """)
+            self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", meta_color))
+
+        if hasattr(self, 'btn_download'):
+            self.btn_download.setObjectName("btn_search_download")
+            self.btn_download.setStyleSheet(f"""
+                QPushButton#btn_search_download {{
+                    border-radius: 8px;
+                    border: 1.5px solid {btn_dl_border};
+                    background-color: {btn_dl_bg};
+                }}
+                QPushButton#btn_search_download:hover {{
+                    background-color: {btn_dl_hover_bg};
+                    border-color: {accent};
+                }}
+            """)
+            self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", accent))
+
+        if hasattr(self, 'badge'):
+            badge_text = tr("badge_playlist", "Playlist") if self.is_playlist else tr("badge_video", "Video")
+            self.badge.setText(badge_text)
+            self.badge.setStyleSheet(f"""
+                background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12);
+                color: {accent};
+                border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.35);
+                border-radius: 4px;
+                padding: 1px 6px;
+                font-size: 10px;
+                font-weight: bold;
+            """)
 

@@ -55,7 +55,20 @@ STRINGS = {
     "step_3_title": "3. Choose & Download",
     "step_3_sub": "Pick format/quality and click Download",
     
+    # Rename & Clipboard hints
+    "rename_dialog_title": "Rename File",
+    "rename_dialog_prompt": "Enter the new file name:",
+    "rename_btn_tooltip": "Rename file before downloading",
+    "clipboard_detected_badge": "Link Detected in Clipboard",
+    "clipboard_detected_action": "Inspect & Download Now",
+    "supported_platforms_title": "Supported Platforms",
+    "supported_platforms_sub": "Click any platform to focus and search",
+    "platform_hint_prefix": "Paste link from or search",
+    "search_quick_download_tooltip": "Quick download with best quality",
+    "search_inspect_tooltip": "Inspect and choose quality/format",
+
     # صناديق الرسائل (Message Boxes)
+    "err_live_stream_not_supported": "Live streams are not supported for downloading. Please wait until the stream finishes.",
     "playlist_detected_title": "Playlist Detected",
     "playlist_detected_msg": "This video is part of a playlist.\nWould you like to process the entire playlist or just this specific video?",
     "btn_all_playlist": "All playlist",
@@ -69,6 +82,12 @@ STRINGS = {
     "btn_resume_all": "Resume All",
     "btn_cancel_all": "Cancel All",
     "btn_clear": "Clear",
+    "btn_clear_finished": "Clear Finished",
+    "active_downloads_title": "Active Downloads",
+    "all_downloads_title": "Downloads Queue",
+    "btn_play_file": "Play File",
+    "tooltip_play_file": "Play File Now",
+    "clipboard_quick_download": "Download Copied Link Now",
     
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "Waiting in queue...",

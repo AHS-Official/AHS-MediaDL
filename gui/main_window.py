@@ -447,6 +447,8 @@ class VideoDownloader(QWidget):
         else:
             self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
             QApplication.instance().setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        if hasattr(self, 'theme_manager'):
+            self.theme_manager.set_theme_mode(theme_name)
         try:
             qss_content = get_style_sheet(theme_name, font_family, font_size, is_rtl=is_rtl)
             self.setStyleSheet(qss_content)

@@ -55,7 +55,20 @@ STRINGS = {
     "step_3_title": "3. اختر وحمّل",
     "step_3_sub": "اختر الصيغة والجودة ثم اضغط تنزيل",
     
+    # تعديل الاسم والروابط المكتشفة
+    "rename_dialog_title": "إعادة تسمية الملف",
+    "rename_dialog_prompt": "أدخل الاسم الجديد للملف:",
+    "rename_btn_tooltip": "تعديل اسم الملف قبل التنزيل",
+    "clipboard_detected_badge": "رابط مكتشف في الحافظة",
+    "clipboard_detected_action": "فحص وتحميل الرابط الآن",
+    "supported_platforms_title": "المنصات المدعومة",
+    "supported_platforms_sub": "انقر على أي منصة للتركيز والبحث المباشر",
+    "platform_hint_prefix": "الصق رابط من أو ابحث في",
+    "search_quick_download_tooltip": "تنزيل سريع فوري",
+    "search_inspect_tooltip": "فحص واختيار الجودة والصيغة",
+
     # صناديق الرسائل (Message Boxes)
+    "err_live_stream_not_supported": "عذراً، البث المباشر غير مدعوم للتحميل. يرجى الانتظار حتى ينتهي البث.",
     "playlist_detected_title": "تم اكتشاف قائمة تشغيل",
     "playlist_detected_msg": "هذا الفيديو جزء من قائمة تشغيل.\nهل تريد معالجة القائمة بالكامل أم هذا الفيديو فقط؟",
     "btn_all_playlist": "القائمة بالكامل",
@@ -69,6 +82,12 @@ STRINGS = {
     "btn_resume_all": "استئناف الكل",
     "btn_cancel_all": "إلغاء الكل",
     "btn_clear": "تنظيف القائمة",
+    "btn_clear_finished": "مسح المكتمل",
+    "active_downloads_title": "التحميلات الجارية",
+    "all_downloads_title": "قائمة التنزيلات",
+    "btn_play_file": "تشغيل الملف",
+    "tooltip_play_file": "تشغيل الملف الآن",
+    "clipboard_quick_download": "تحميل الرابط المنسوخ فوراً",
     
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "في انتظار دور المعالجة...",

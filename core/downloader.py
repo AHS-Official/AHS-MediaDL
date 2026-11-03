@@ -383,9 +383,8 @@ class DownloadWorker(QThread):
         current_time = time.time()
         if (current_time - self.last_update_time > 0.5) or (display_percent != self.last_percent):
             self.progress_signal.emit(display_percent)
-            speed_lbl = tr("status_speed", "Speed")
-            eta_lbl = tr("status_eta", "ETA")
-            status_text = f"{phase_label} {downloaded_clean} / {total_clean} | {speed_lbl}: {speed_clean} | {eta_lbl}: {eta_clean}"
+            self.current_speed_str = speed_clean
+            status_text = f"DOWNLOADING | {downloaded_clean} / {total_clean} | {speed_clean} | {eta_clean}"
             self.status_signal.emit(status_text)
             self.last_update_time = current_time
             self.last_percent = display_percent

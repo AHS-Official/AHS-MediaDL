@@ -174,6 +174,12 @@ class SearchWorker(QThread):
                     bad_titles = ['[private video]', '[deleted video]', '[unavailable video]']
                     if not title or title.lower() in bad_titles:
                         continue
+                    # Filter out live streams (both active, upcoming, or 0/None duration)
+                    is_live = entry.get('is_live') is True
+                    live_status = str(entry.get('live_status', '')).lower()
+                    dur = entry.get('duration')
+                    if is_live or live_status in ('is_live', 'is_upcoming') or dur is None or dur <= 0:
+                        continue
                     thumb = entry.get('thumbnail')
                     if not thumb and entry.get('thumbnails'):
                         thumb = entry.get('thumbnails')[0].get('url')
@@ -349,8 +355,8 @@ class InspectWorker(QThread):
         subtitles_dict = {}
         try:
             info = run_ytdlp_json(extra_args)
-            if info.get('is_live'):
-                raise Exception("Live streams are not supported for downloading.")
+            if info.get('is_live') or str(info.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
+                raise Exception(tr("err_live_stream_not_supported", "Live streams are not supported for downloading."))
 
             if 'entries' in info:
                 title = info.get('title', 'Unknown Playlist')
@@ -362,6 +368,8 @@ class InspectWorker(QThread):
                         video_title = entry.get('title', '')
                         bad_titles = ['[private video]', '[deleted video]', '[unavailable video]']
                         if not video_title or video_title.lower() in bad_titles:
+                            continue
+                        if entry.get('is_live') is True or str(entry.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
                             continue
                         entries.append({
                             'id': entry.get('id'),
