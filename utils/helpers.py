@@ -2,6 +2,9 @@
 Utility functions and system helpers for AHS-MediaDL.
 """
 
+# Cache for colored icons to avoid re-reading SVGs on every update
+_icon_cache = {}
+
 import os
 import sys
 import re
@@ -80,16 +83,23 @@ def clean_and_shorten_title(title: str, limit: int = 150) -> str:
 def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     """
     Reads an SVG icon file and dynamically recolors 'currentColor' to the given hex color.
-    
-    :param relative_path: Relative path to SVG icon file.
-    :param color_hex: Target hex color string (e.g. "#f1f5f9").
-    :return: QIcon object with colored SVG pixmap, or fallback QIcon.
+    Uses caching to improve performance significantly.
     """
     from PyQt6.QtGui import QIcon, QPixmap
     from PyQt6.QtCore import QByteArray
+
+    global _icon_cache
+    cache_key = (relative_path, color_hex)
+    
+    # لو الأيقونة موجودة في الكاش، رجعها فوراً
+    if cache_key in _icon_cache:
+        return QIcon(_icon_cache[cache_key])
+
+    # تحديد المسار
     path = resource_path(relative_path)
     if not os.path.exists(path):
         return QIcon()
+        
     try:
         with open(path, 'r', encoding='utf-8') as f:
             svg_content = f.read()
@@ -97,10 +107,13 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
         ba = QByteArray(colored_svg.encode('utf-8'))
         pixmap = QPixmap()
         if pixmap.loadFromData(ba, 'SVG'):
+            # احفظ الأيقونة في الكاش عشان المرة الجاية
+            _icon_cache[cache_key] = pixmap
             return QIcon(pixmap)
     except Exception as e:
         from utils.logger import logger
         logger.warning(f"Error coloring icon {relative_path}: {e}")
+        
     return QIcon(path)
 
 def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
