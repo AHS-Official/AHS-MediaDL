@@ -923,7 +923,6 @@ class SearchPage(QWidget):
                 worker.progress_signal.connect(new_card.update_progress)
                 worker.status_signal.connect(new_card.update_status)
                 worker.finished_signal.connect(new_card.set_save_path)
-                worker.sub_notification_signal.connect(self.main_app.handle_subtitle_notification)
                 new_card.set_worker(worker)
                 new_card.btn_reload.clicked.connect(
                     lambda checked=False, c=new_card, u=vid_url, f=format_code, s=save_path, sb=new_card.sub_lang, ips=is_playlist_sub:
