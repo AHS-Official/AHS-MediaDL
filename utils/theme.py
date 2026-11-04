@@ -5,6 +5,7 @@
 ╚══════════════════════════════════════════════════════════════╝
 """
 import os
+import time
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication
 
@@ -103,6 +104,9 @@ LIGHT = {
     "empty_state_badge_border": ACCENTS["blue"]["badge_border_light"]
 }
 
+# كاش لحفظ اللون الحالي عشان منقراش الهارد ديسك كل ثانية
+_accent_cache = {"name": None, "hex": None, "hover": None, "ts": 0.0}
+
 def load_accent_theme():
     try:
         from managers.settings_manager import SettingsManager
@@ -111,12 +115,26 @@ def load_accent_theme():
         return "orange"
 
 def get_accent_hex():
+    global _accent_cache
+    now = time.monotonic()
+    # لو الكاش لسه جديد (أقل من ثانية) ومحفوظ فيه لون، رجعه فوراً
+    if now - _accent_cache["ts"] < 1.0 and _accent_cache["hex"]:
+        return _accent_cache["hex"]
+        
     accent_name = load_accent_theme()
-    return ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hex"]
+    if accent_name != _accent_cache["name"] or not _accent_cache["hex"]:
+        _accent_cache["name"] = accent_name
+        _accent_cache["hex"] = ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hex"]
+        _accent_cache["hover"] = ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hover_hex"]
+    
+    _accent_cache["ts"] = now
+    return _accent_cache["hex"]
 
 def get_accent_hover_hex():
-    accent_name = load_accent_theme()
-    return ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hover_hex"]
+    global _accent_cache
+    # بنستدعي get_accent_hex الأول عشان نتأكد إن الكاش محدث
+    get_accent_hex()
+    return _accent_cache["hover"]
 
 def hex_to_rgb(hex_str):
     hex_str = hex_str.lstrip('#')
