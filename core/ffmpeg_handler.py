@@ -6,6 +6,8 @@ import subprocess
 import time
 import glob
 import re
+import threading
+import queue
 from utils.locales import tr
 from utils.helpers import get_data_path, convert_to_lrc
 from utils.logger import logger
@@ -60,20 +62,39 @@ def run_with_cancellation(cmd, cancel_check=None, worker=None, status_prefix=Non
     """
     if 'stdout' not in kwargs:
         kwargs['stdout'] = subprocess.DEVNULL
-    if 'stderr' not in kwargs:
-        kwargs['stderr'] = subprocess.PIPE
+    
+    # قراءة stderr في Thread منفصل عشان التطبيق مايهنجش لو ffmpeg كتب رسايل كتير
+    if worker is not None and total_duration > 0:
+        if 'stderr' not in kwargs:
+            kwargs['stderr'] = subprocess.PIPE
+    else:
+        kwargs['stderr'] = subprocess.DEVNULL
+
     if 'text' not in kwargs and 'universal_newlines' not in kwargs:
         kwargs['text'] = True
     if sys.platform == 'win32' and 'creationflags' not in kwargs:
         kwargs['creationflags'] = 0x08000000
 
-    # Inject -stats_period 0.5 into ffmpeg commands so stderr.readline() never blocks for long
     if cmd and "ffmpeg" in os.path.basename(cmd[0]).lower() and "-stats_period" not in cmd:
         cmd = [cmd[0], "-stats_period", "0.5"] + cmd[1:]
         
     process = subprocess.Popen(cmd, **kwargs)
     time_pattern = re.compile(r'time=(\d+):(\d+):(\d+\.\d+|\d+)')
     last_pct = -1
+
+    stderr_queue = queue.Queue() if worker is not None and total_duration > 0 else None
+
+    def _read_stderr():
+        try:
+            for line in iter(process.stderr.readline, ''):
+                if isinstance(line, bytes):
+                    line = line.decode('utf-8', errors='ignore')
+                stderr_queue.put(line)
+        except Exception:
+            pass
+
+    if stderr_queue is not None:
+        threading.Thread(target=_read_stderr, daemon=True).start()
 
     try:
         while process.poll() is None:
@@ -85,12 +106,10 @@ def run_with_cancellation(cmd, cancel_check=None, worker=None, status_prefix=Non
                     pass
                 raise Exception("DOWNLOAD_CANCELLED")
 
-            if worker and total_duration > 0 and process.stderr:
+            if stderr_queue is not None:
                 try:
-                    line = process.stderr.readline()
-                    if line:
-                        if isinstance(line, bytes):
-                            line = line.decode('utf-8', errors='ignore')
+                    while True:
+                        line = stderr_queue.get_nowait()
                         match = time_pattern.search(line)
                         if match:
                             h, m, s = float(match.group(1)), float(match.group(2)), float(match.group(3))
@@ -100,19 +119,24 @@ def run_with_cancellation(cmd, cancel_check=None, worker=None, status_prefix=Non
                                 last_pct = pct
                                 if status_prefix:
                                     worker.status_signal.emit(f"{status_prefix} ({pct}%)")
-                except Exception:
+                except queue.Empty:
                     pass
 
             time.sleep(0.05)
     finally:
-        if process.stdout:
-            process.stdout.close()
-        if process.stderr:
-            process.stderr.close()
+        try:
+            if process.stdout:
+                process.stdout.close()
+        except Exception:
+            pass
+        try:
+            if process.stderr:
+                process.stderr.close()
+        except Exception:
+            pass
         process.wait()
         
     return process
-
 
 def is_ffmpeg_available():
     """
