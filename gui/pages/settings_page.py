@@ -9,31 +9,6 @@ from utils.locales import tr
 from utils.helpers import resource_path, get_colored_icon, get_current_theme_color
 from gui.components.buttons import ToggleSwitch
 
-class EngineUpdateWorker(QThread):
-    status_signal = pyqtSignal(str)
-    finished_signal = pyqtSignal(bool, str)
-
-    def __init__(self, current_version):
-        super().__init__()
-        self.current_version = current_version
-
-    def run(self):
-        import urllib.request
-        import json
-        import subprocess
-        import sys
-        
-        self.status_signal.emit(tr("engine_checking", "Checking..."))
-        from managers.binary_manager import BinaryManager
-        latest_version = BinaryManager.get_latest_yt_dlp_version()
-        if latest_version and latest_version.lstrip('v') == str(self.current_version).lstrip('v'):
-            self.finished_signal.emit(True, "up_to_date")
-            return
-
-        self.status_signal.emit(tr("engine_updating", "Updating engine..."))
-        success, res = BinaryManager.update_yt_dlp_binary()
-        self.finished_signal.emit(success, res)
-
 class SettingsPage(QWidget):
 
     def __init__(self, main_app):
@@ -1156,10 +1131,6 @@ class SettingsPage(QWidget):
         self.autoplay_info_icon.setEnabled(is_embedded)
         self.external_sub_lbl.setVisible(not is_embedded)
         self.external_sub_combo.setVisible(not is_embedded)
-
-    def toggle_audio_sub_widgets(self):
-        """ دالة باقية للتوافق — الـ audio sub widgets دائماً ظاهرة الآن """
-        pass
 
     def load_output_settings(self):
         """ قراءة تفضيلات صيغة الملف الخارج والترجمات المتقدمة """

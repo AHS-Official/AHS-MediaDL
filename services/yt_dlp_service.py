@@ -36,12 +36,6 @@ def get_ytdlp_cli_args():
     args += ["--extractor-args", "youtube:player_client=default,ios"]
     return args
 
-
-def load_cookies_opts():
-    """Backwards-compatible helper returning a dictionary for legacy callers."""
-    return {}
-
-
 def run_ytdlp_json(extra_args: list, cancel_check=None) -> dict:
     """
     Executes yt-dlp.exe with --dump-single-json and parses the stdout JSON dict.
@@ -105,25 +99,8 @@ def run_ytdlp_json(extra_args: list, cancel_check=None) -> dict:
         return json.loads(stdout[idx_start:idx_end + 1])
     return json.loads(stdout)
 
-
-class SafeYoutubeDL:
-    """Stub class preserved for backwards compatibility."""
-    def __init__(self, *args, **kwargs):
-        pass
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        pass
-
-    def extract_info(self, url, download=False):
-        return run_ytdlp_json(["--flat-playlist", url])
-
-
 class ThumbnailRunnableSignals(QObject):
     thumb_loaded = pyqtSignal(int, bytes)
-
 
 class ThumbnailRunnable(QRunnable):
     def __init__(self, index, thumbnail_url):

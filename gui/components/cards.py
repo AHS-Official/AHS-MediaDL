@@ -131,19 +131,20 @@ class DownloadCard(QFrame):
 
             right_str = ""
             if speed_part and eta_part:
-                right_str = f"🚀 {speed_part}    ⌛ {eta_part}"
+                right_str = f"{speed_part} | {eta_part}"
             elif speed_part:
-                right_str = f"🚀 {speed_part}"
+                right_str = f"{speed_part}"
             elif eta_part:
-                right_str = f"⌛ {eta_part}"
+                right_str = f"{eta_part}"
 
             self.right_status_label.setText(right_str)
             self.right_status_label.show()
 
             from utils.theme import get_accent_hex
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/download.svg", get_accent_hex()).pixmap(14, 14))
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/rocket.svg", get_accent_hex()).pixmap(14, 14))
             self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/download.svg"
+            self.current_status_icon_path = "assets/icons/rocket.svg"
+            
             self.status_label.style().unpolish(self.status_label)
             self.status_label.style().polish(self.status_label)
             return
@@ -189,26 +190,48 @@ class DownloadCard(QFrame):
         # 3. Processing stage
         if "⚙️" in msg or "Processing" in msg or "معالجة" in msg:
             self.status_label.setObjectName("StatusLabelActive")
-            self.status_label.setText(tr("status_processing", "⚙️ Processing... please wait."))
+            self.status_label.setText(f"{self.current_percent}% • " + tr("status_processing", "جاري المعالجة..."))
             self.right_status_label.setText("")
             self.right_status_label.hide()
             from utils.theme import get_accent_hex
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/settings.svg", get_accent_hex()).pixmap(14, 14))
+            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", get_accent_hex()).pixmap(14, 14))
             self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/settings.svg"
+            self.current_status_icon_path = "assets/icons/hourglass.svg"
             self.status_label.style().unpolish(self.status_label)
             self.status_label.style().polish(self.status_label)
             return
 
-        # 4. Determine state
-        is_done = ("✅" in msg or 
-                   "Done" in msg or 
-                   "اكتمل" in msg or 
-                   "Completed" in msg or
-                   msg.strip() == tr("status_done", "Download Completed").strip() or
-                   msg.strip() == tr("status_cover_failed", "Downloaded (Warning: Cover failed)").strip())
-        is_error = ("❌" in msg or "Error" in msg or "خطأ" in msg or "Canceled" in msg or "إلغاء" in msg)
-        is_paused = ("⏸️" in msg or "Paused" in msg or "مؤقتاً" in msg)
+                # 4. Determine state
+        is_done = (
+            msg.startswith(tr("status_done", "✅ Done!")) or
+            msg.startswith(tr("status_cover_failed", "Downloaded (Warning: Cover failed)")) or
+            "✅" in msg or 
+            "Done" in msg or 
+            "اكتمل" in msg or 
+            "Completed" in msg or 
+            "تم التنزيل" in msg or
+            "تم التحميل (تنبيه" in msg
+        )
+        
+        is_error = (
+            msg.startswith(tr("status_cancelled", "❌ Canceled")) or
+            msg.startswith(tr("status_error_conn", "❌ Connection lost! Check your internet connection.")) or
+            msg.startswith(tr("status_error_prefix", "❌ Error: ")) or
+            msg.startswith(tr("status_ffmpeg_missing", "❌ Error: FFmpeg is missing! Please install FFmpeg to support this format.")) or
+            "❌" in msg or 
+            "Error" in msg or 
+            "خطأ" in msg or 
+            "Canceled" in msg or 
+            "إلغاء" in msg or
+            "تم الإلغاء" in msg
+        )
+        
+        is_paused = (
+            msg.startswith(tr("status_paused", "⏸️ Paused")) or
+            "⏸️" in msg or 
+            "Paused" in msg or 
+            "مؤقتاً" in msg
+        )
 
         if is_done:
             self.status_label.setObjectName("StatusLabelDone")
@@ -232,11 +255,16 @@ class DownloadCard(QFrame):
                 import hashlib
                 url = getattr(self, 'url', 'N/A')
                 url_hash = hashlib.md5(url.encode('utf-8')).hexdigest()
+                
                 thumb_path = os.path.join(thumb_dir, f"{url_hash}.png")
-                pixmap = self.thumb_label.pixmap()
-                if pixmap and not pixmap.isNull():
-                    pixmap.save(thumb_path, "PNG")
-
+                if getattr(self, 'has_real_thumbnail', False):
+                    pixmap = self.thumb_label.pixmap()
+                    if pixmap and not pixmap.isNull():
+                        pixmap.save(thumb_path, "PNG")
+                    else:
+                        thumb_path = ""
+                else:
+                    thumb_path = ""
                 done_msg = f"{tr('status_done', 'Download Completed')} ({size_str})"
                 self.status_label.setText(done_msg)
                 self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/check.svg", "#10b981").pixmap(14, 14))

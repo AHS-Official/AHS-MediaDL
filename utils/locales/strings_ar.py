@@ -90,11 +90,11 @@ STRINGS = {
     "clipboard_quick_download": "تحميل الرابط المنسوخ فوراً",
     
     # حالات خيوط المعالجة (Workers Status)
-    "status_waiting_queue": "في انتظار دور المعالجة...",
-    "status_processing": "⚙️ جاري المعالجة...",
+    "status_waiting_queue": "جاري التحميل...",
+    "status_processing": "جاري المعالجة...",
     "status_downloading": "⏳ جاري التحميل...",
     "status_downloading_video": "⏳ جاري تحميل الفيديو...",
-    "status_downloading_audio": "⏳ جاري تحميل الصوت...",
+    "status_downloading_audio": "جاري تحميل الصوت...",
     "status_downloading_subs": "⏳ جاري تنزيل ملفات الترجمة...",
     "status_speed": "السرعة",
     "status_eta": "الوقت المتبقي",

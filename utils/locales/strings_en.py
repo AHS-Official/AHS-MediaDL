@@ -91,7 +91,7 @@ STRINGS = {
     
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "Waiting in queue...",
-    "status_processing": "⚙️ Processing...",
+    "status_processing": "Processing...",
     "status_downloading": "⏳ Downloading...",
     "status_downloading_video": "⏳ Downloading video...",
     "status_downloading_audio": "⏳ Downloading audio...",

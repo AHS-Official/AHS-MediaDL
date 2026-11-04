@@ -173,15 +173,23 @@ class BinaryManager:
     @classmethod
     def update_yt_dlp_binary(cls) -> Tuple[bool, str]:
         """
-        Runs `yt-dlp -U` or downloads the latest binary.
+        Updates yt-dlp ONLY in the app's own bin/ folder.
+        - If yt-dlp exists in bin/: runs self-update (-U) on that copy.
+        - If yt-dlp is NOT in bin/ (even if it exists in PATH):
+          downloads a fresh copy into bin/ without touching PATH.
         Returns (success: bool, new_version_or_message: str).
         """
-        bin_path = cls.get_binary_path("yt-dlp")
-        if bin_path:
+        target_dir = cls.get_preferred_bin_dir()
+        os.makedirs(target_dir, exist_ok=True)
+        exe_name = "yt-dlp.exe" if os.name == "nt" else "yt-dlp"
+        bin_ytdlp_path = os.path.join(target_dir, exe_name)
+
+        # Case 1: yt-dlp exists in OUR bin/ → try self-update on it only
+        if os.path.isfile(bin_ytdlp_path):
             try:
                 creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
                 proc = subprocess.run(
-                    [bin_path, "-U"],
+                    [bin_ytdlp_path, "-U"],
                     capture_output=True,
                     text=True,
                     timeout=60,
@@ -190,25 +198,20 @@ class BinaryManager:
                 new_ver = cls.get_local_version("yt-dlp")
                 if proc.returncode == 0:
                     return (True, new_ver)
-                # If error message indicates already up to date
-                combined_out = (proc.stdout or "") + (proc.stderr or "")
-                if "up to date" in combined_out.lower() or "latest version" in combined_out.lower():
+                combined_out = ((proc.stdout or "") + (proc.stderr or "")).lower()
+                if "up to date" in combined_out or "latest version" in combined_out:
                     return (True, new_ver)
             except Exception as e:
-                logger.warning(f"Self-update failed for yt-dlp: {e}")
+                logger.warning(f"Self-update failed for yt-dlp in bin/: {e}")
 
-        # Fallback: direct download
-        target_dir = cls.get_preferred_bin_dir()
-        os.makedirs(target_dir, exist_ok=True)
-        dest_file = os.path.join(target_dir, "yt-dlp.exe" if os.name == "nt" else "yt-dlp")
+        # Case 2: download fresh copy into bin/ (does NOT modify PATH copy)
         try:
-            url = YT_DLP_DOWNLOAD_URL
             headers = {"User-Agent": "Mozilla/5.0"}
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=30) as resp, open(dest_file, "wb") as f:
+            req = urllib.request.Request(YT_DLP_DOWNLOAD_URL, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as resp, open(bin_ytdlp_path, "wb") as f:
                 shutil.copyfileobj(resp, f)
             if os.name != "nt":
-                os.chmod(dest_file, 0o755)
+                os.chmod(bin_ytdlp_path, 0o755)
             new_ver = cls.get_local_version("yt-dlp")
             return (True, new_ver)
         except Exception as e:
