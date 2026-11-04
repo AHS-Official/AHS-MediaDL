@@ -114,7 +114,18 @@ class DownloadManager(QObject):
         while len(self.active_workers) < self.max_concurrent and self.waiting_workers:
             worker = self.waiting_workers.pop(0)
             self.active_workers.append(worker)
+            
+            # تجنب تكرار ربط الإشارة لو التحميل رجع للطابور بعد انقطاع النت
+            try:
+                worker.finished.disconnect(self.on_worker_finished)
+            except (TypeError, RuntimeError):
+                pass
             worker.finished.connect(self.on_worker_finished)
+            
+            # لو التحميل ده كان متوقف مؤقتاً بسبب الشبكة، نرجعه يكمل
+            if getattr(worker, 'is_paused', False):
+                worker.resume()
+                
             worker.start()
             self.download_started.emit(worker)
             started_any = True
@@ -141,6 +152,15 @@ class DownloadManager(QObject):
 
     def _on_connection_lost(self):
         self.is_paused_by_network = True
+        # إيقاف مؤقت لكل التحميلات النشطة وإرجاعها لطابور الانتظار
+        for worker in list(self.active_workers):
+            try:
+                if not sip.isdeleted(worker) and worker.isRunning():
+                    worker.pause()
+                self.remove_worker(worker)
+                self.waiting_workers.insert(0, worker)
+            except Exception:
+                pass
         self.network_paused.emit()
 
     def _on_connection_restored(self):
