@@ -9,7 +9,7 @@ from utils.locales import tr
 from utils.helpers import get_data_path
 from utils.logger import logger
 from managers.binary_manager import BinaryManager
-from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args, load_cookies_opts
+from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
 
 
 class DownloadWorker(QThread):
@@ -53,6 +53,8 @@ class DownloadWorker(QThread):
         self.subtitle_status = None
         self.downloaded_sub_lang = ""
         self.proc = None
+        self.current_speed_bps = 0.0  # <--- ضيف السطرين دول
+        self.current_speed_str = "N/A"
 
     def pause(self):
         self.is_paused = True
@@ -70,6 +72,18 @@ class DownloadWorker(QThread):
 
     def clean_ansi(self, text):
         return re.sub(r'\x1b\[[0-9;]*m', '', str(text)).strip()
+
+    def _parse_speed_to_bps(self, speed_str):
+        """Converts strings like '1.2MiB/s' to float bytes per second."""
+        if not speed_str or speed_str == "N/A": return 0.0
+        match = re.search(r'([\d.]+)\s*([KMG]?i?B/s)', speed_str)
+        if not match: return 0.0
+        val = float(match.group(1))
+        unit = match.group(2).upper()
+        if 'G' in unit: return val * 1024 * 1024 * 1024
+        if 'M' in unit: return val * 1024 * 1024
+        if 'K' in unit: return val * 1024
+        return val
 
     def cleanup_files(self):
         time.sleep(0.5)
@@ -337,16 +351,18 @@ class DownloadWorker(QThread):
             return
 
         if status_clean == "finished":
+            self.current_speed_bps = 0.0  # تصفير السرعة
             expected_files = getattr(self, 'expected_files_count', 1)
             if expected_files >= 2:
                 self.finished_files_count += 1
                 if self.finished_files_count < expected_files:
                     self.download_phase = 2
                     self.last_percent = max(self.last_percent, 85)
+                    self.progress_signal.emit(self.last_percent)
                     return
             self.last_percent = 99
             self.progress_signal.emit(99)
-            self.status_signal.emit(tr("status_processing", "⚙️ Processing... please wait."))
+            self.status_signal.emit(tr("status_processing", "جاري المعالجة..."))
             return
 
         format_code_str = str(getattr(self, 'format_code', ''))
@@ -365,17 +381,13 @@ class DownloadWorker(QThread):
 
         if is_audio:
             display_percent = 1 + int((percent_raw / 100.0) * 98.0)
-            phase_label = tr("status_downloading_audio", "⏳ Downloading audio...")
         elif is_two_parts:
             if self.download_phase == 1:
                 display_percent = 1 + int((percent_raw / 100.0) * 84.0)
-                phase_label = tr("status_downloading_video", "⏳ Downloading video...")
             else:
                 display_percent = 86 + int((percent_raw / 100.0) * 13.0)
-                phase_label = tr("status_downloading_audio", "⏳ Downloading audio...")
         else:
             display_percent = 1 + int((percent_raw / 100.0) * 98.0)
-            phase_label = tr("status_downloading_video", "⏳ Downloading video...")
 
         display_percent = max(self.last_percent, display_percent)
         display_percent = min(99, max(1, display_percent))
@@ -384,6 +396,7 @@ class DownloadWorker(QThread):
         if (current_time - self.last_update_time > 0.5) or (display_percent != self.last_percent):
             self.progress_signal.emit(display_percent)
             self.current_speed_str = speed_clean
+            self.current_speed_bps = self._parse_speed_to_bps(speed_clean)
             status_text = f"DOWNLOADING | {downloaded_clean} / {total_clean} | {speed_clean} | {eta_clean}"
             self.status_signal.emit(status_text)
             self.last_update_time = current_time
@@ -447,12 +460,7 @@ class DownloadWorker(QThread):
                 error_lines.append(line_str)
 
             if line_str.startswith("download-progress:"):
-                self._parse_progress_line(line_str)
-            elif any(marker in line_str for marker in ["[Merger]", "[FFmpeg]", "[Metadata]", "[EmbedThumbnail]", "Deleting original file"]):
-                if self.last_percent < 99:
-                    self.last_percent = 99
-                    self.progress_signal.emit(99)
-                    self.status_signal.emit(tr("status_processing", "⚙️ Processing... please wait."))
+                self._parse_progress_line(line_str) 
 
         rc = self.proc.wait()
         if self.is_cancelled:
@@ -578,6 +586,9 @@ class DownloadWorker(QThread):
 
                     try:
                         self.finished_files_count = 0
+                        self.last_percent = -1
+                        self.last_raw_percent = -1
+                        self.progress_signal.emit(0)
                         fallback_args = self._build_cli_args(base, format_override=fallback_fmt)
                         self._run_download_process(fallback_args)
                         if not self.is_cancelled:
@@ -609,6 +620,7 @@ class DownloadWorker(QThread):
         self._execute_download(cli_args, video_title)
 
     def emit_done_status(self):
+        self.current_speed_bps = 0.0
         self.last_percent = 100
         self.progress_signal.emit(100)
         status_str = tr("status_done", "✅ Done!")
