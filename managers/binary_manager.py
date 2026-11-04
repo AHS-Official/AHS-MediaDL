@@ -202,7 +202,7 @@ class BinaryManager:
         os.makedirs(target_dir, exist_ok=True)
         dest_file = os.path.join(target_dir, "yt-dlp.exe" if os.name == "nt" else "yt-dlp")
         try:
-            url = DOWNLOAD_URLS["yt-dlp"]
+            url = YT_DLP_DOWNLOAD_URL
             headers = {"User-Agent": "Mozilla/5.0"}
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=30) as resp, open(dest_file, "wb") as f:
