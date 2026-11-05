@@ -523,41 +523,73 @@ class EmptyStateWidget(QWidget):
         self.title_label.setStyleSheet(f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;")
         self.glow_ring.set_accent(acc)
 
-
 class MultiLineElidedLabel(QLabel):
     """Label يعرض نصاً يلتف حتى سطرين كحد أقصى، ويضع نقاط الحذف (...) في النهاية."""
     def __init__(self, text="", parent=None):
         super().__init__(text, parent)
         self._full_text = text
+        self._cache_key = None
+        self._cached_lines = None
         self.setToolTip(text)
         self.setSizePolicy(self.sizePolicy().Policy.Expanding, self.sizePolicy().Policy.Preferred)
 
     def setText(self, text):
         self._full_text = text
         self.setToolTip(text)
+        self._invalidate_cache()
         super().setText(text)
         self.update()
 
-    def sizeHint(self):
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._invalidate_cache()
+
+    def _invalidate_cache(self):
+        self._cache_key = None
+        self._cached_lines = None
+
+    def _ensure_layout(self):
+        """Builds and caches the line segments based on current width and text."""
+        current_key = (self._full_text, self.width(), self.font().pointSize(), self.font().family())
+        if current_key == self._cache_key and self._cached_lines is not None:
+            return
+        
         metrics = self.fontMetrics()
-        if not self._full_text:
-            return QSize(self.width(), 0)
+        width = self.width() if self.width() > 0 else 200
         
         text_layout = QTextLayout(self._full_text, self.font())
+        text_layout.setTextOption(QTextOption(self.alignment()))
         text_layout.beginLayout()
-        count = 0
-        width = self.width() if self.width() > 0 else 200
+        
+        raw_lines = []
         while True:
             line = text_layout.createLine()
             if not line.isValid():
                 break
             line.setLineWidth(width)
-            count += 1
-            if count >= 2:
-                break
+            raw_lines.append((line.textStart(), line.textLength()))
+        
         text_layout.endLayout()
         
-        return QSize(self.width(), metrics.lineSpacing() * max(1, count))
+        rendered = []
+        for i in range(min(len(raw_lines), 2)):
+            start, length = raw_lines[i]
+            if i == 1 and len(raw_lines) > 2:
+                remaining_text = self._full_text[start:]
+                elided = metrics.elidedText(remaining_text, Qt.TextElideMode.ElideRight, width)
+                rendered.append(elided)
+            else:
+                rendered.append(self._full_text[start:start+length])
+        
+        self._cache_key = current_key
+        self._cached_lines = rendered
+
+    def sizeHint(self):
+        metrics = self.fontMetrics()
+        if not self._full_text:
+            return QSize(self.width(), 0)
+        self._ensure_layout()
+        return QSize(self.width(), metrics.lineSpacing() * max(1, len(self._cached_lines)))
 
     def minimumSizeHint(self):
         metrics = self.fontMetrics()
@@ -566,38 +598,15 @@ class MultiLineElidedLabel(QLabel):
     def paintEvent(self, event):
         painter = QPainter(self)
         metrics = self.fontMetrics()
-        
-        text_layout = QTextLayout(self._full_text, self.font())
-        # Let alignment match parent or default to AlignLeading
-        text_layout.setTextOption(QTextOption(self.alignment()))
-        text_layout.beginLayout()
-        
-        lines = []
         width = self.width()
-        while True:
-            line = text_layout.createLine()
-            if not line.isValid():
-                break
-            line.setLineWidth(width)
-            lines.append(line)
+        line_height = metrics.lineSpacing()
         
-        text_layout.endLayout()
+        self._ensure_layout()
+        if not self._cached_lines:
+            return
         
         y = 0
-        line_height = metrics.lineSpacing()
-        for i in range(min(len(lines), 2)):
-            line = lines[i]
-            start = line.textStart()
-            length = line.textLength()
-            
+        for line_text in self._cached_lines:
             rect = QRect(0, y, width, line_height)
-            if i == 1 and len(lines) > 2:
-                remaining_text = self._full_text[start:]
-                elided = metrics.elidedText(remaining_text, Qt.TextElideMode.ElideRight, width)
-                painter.drawText(rect, self.alignment(), elided)
-            else:
-                line_text = self._full_text[start:start+length]
-                painter.drawText(rect, self.alignment(), line_text)
-                
+            painter.drawText(rect, self.alignment(), line_text)
             y += line_height
-
