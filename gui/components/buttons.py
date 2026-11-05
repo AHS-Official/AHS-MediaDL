@@ -40,7 +40,8 @@ class ToggleSwitch(QAbstractButton):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        track_color = QColor("#3b82f6") if self.isChecked() else QColor("#475569")
+        from utils.theme import get_accent_hex
+        track_color = QColor(get_accent_hex()) if self.isChecked() else QColor("#475569")
         if not self.isEnabled():
             track_color = QColor(128, 128, 128, 60)
         painter.setBrush(QBrush(track_color))
@@ -133,7 +134,8 @@ class DownloadProgressButton(QPushButton):
             pen_track = QPen(QColor(128, 128, 128, 40), 2)
             painter.setPen(pen_track)
             painter.drawEllipse(2, 2, 28, 28)
-            pen_arc = QPen(QColor("#3b82f6"), 2)
+            from utils.theme import get_accent_hex
+            pen_arc = QPen(QColor(get_accent_hex()), 2)
             pen_arc.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen_arc)
             span_angle = -int(self.percentage * 3.6 * 16)
@@ -164,11 +166,12 @@ class NetworkSpeedWidget(QPushButton):
         accent_hex = get_accent_hex()
         
         if self.is_connected:
+            from utils.helpers import hex_to_rgba
             icon = get_colored_icon("assets/icons/wifi.svg", accent_hex)
             self.setStyleSheet(f"""
                 QPushButton#NetworkSpeedWidget {{
-                    background-color: rgba(59, 130, 246, 0.08);
-                    border: 1px solid rgba(59, 130, 246, 0.2);
+                    background-color: {hex_to_rgba(accent_hex, 0.08)};
+                    border: 1px solid {hex_to_rgba(accent_hex, 0.2)};
                     border-radius: 15px;
                     padding: 2px 10px;
                     color: {accent_hex};
@@ -176,7 +179,7 @@ class NetworkSpeedWidget(QPushButton):
                     font-weight: bold;
                 }}
                 QPushButton#NetworkSpeedWidget:hover {{
-                    background-color: rgba(59, 130, 246, 0.16);
+                    background-color: {hex_to_rgba(accent_hex, 0.16)};
                     border-color: {accent_hex};
                 }}
             """)
