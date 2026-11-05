@@ -169,10 +169,12 @@ class PackagesDialog(QDialog):
 
         # Auto-collect Checkbox Switch
         is_auto_collect = False
+        self._settings_connected = False
         if hasattr(self.parent_page.main_app, 'settings_manager'):
             mgr = self.parent_page.main_app.settings_manager
             is_auto_collect = mgr.get("auto_collect_links", True)
             mgr.setting_changed.connect(self._on_setting_changed_externally)
+            self._settings_connected = True
         
         self.auto_collect_sw = QCheckBox(tr("auto_collect_links_label", "Auto-collect copied links"))
         self.auto_collect_sw.setToolTip(tr("auto_collect_links_tooltip"))
@@ -408,3 +410,13 @@ class PackagesDialog(QDialog):
             self.parent_page.inspect_custom_links(collected_urls)
         else:
             self.close()
+
+    def closeEvent(self, event):
+        if getattr(self, '_settings_connected', False):
+            try:
+                self.parent_page.main_app.settings_manager.setting_changed.disconnect(
+                    self._on_setting_changed_externally
+                )
+            except (TypeError, RuntimeError):
+                pass
+        super().closeEvent(event) 
