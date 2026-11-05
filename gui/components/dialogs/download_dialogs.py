@@ -567,6 +567,7 @@ class PlaylistSelectionDialog(QDialog):
                 self.loaded_pixmap = pix
                 if self.playlist_widget:
                     self.playlist_widget.loaded_pixmap = pix
+                    self.playlist_widget.set_playlist_thumbnail(pix)
 
     def update_playlist_thumb(self, index, data):
         """delegate للـ PlaylistPanel."""
