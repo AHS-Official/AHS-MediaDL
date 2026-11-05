@@ -17,6 +17,80 @@ from utils.theme import get_accent_hex
 from utils.locales import tr
 import re
 
+# ── Module-level parsers (shared by QualityTileWidget and SingleVideoPanel) ────
+
+_SIZE_PATTERN = re.compile(
+    r'(?:[-–—~]|\s)*\(?\s*~?\s*(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB|Bytes))\s*\)?\s*$',
+    re.IGNORECASE
+)
+_UNKNOWN_PATTERN = re.compile(
+    r'(?:[-–—~]|\s)*\(?\s*(?:Size\s+)?Unknown\s*\)?\s*$',
+    re.IGNORECASE
+)
+
+def parse_format_title(format_info):
+    """Extracts a clean display title (e.g. '1080p', 'M4A (128kbps)') from a format_info dict."""
+    label = format_info.get('label', '')
+    clean = label.replace("🎬", "").replace("🎵", "").strip()
+    m = _SIZE_PATTERN.search(clean)
+    if m:
+        title_raw = clean[:m.start()].rstrip(' -–—~')
+    else:
+        m_unk = _UNKNOWN_PATTERN.search(clean)
+        if m_unk:
+            title_raw = clean[:m_unk.start()].rstrip(' -–—~')
+        else:
+            title_raw = clean
+
+    is_audio = (format_info.get('type') == 'audio' or str(format_info.get('format_code', '')).startswith('audio:'))
+    if is_audio:
+        m_audio = re.search(r'([A-Za-z0-9]+)\s*\(([^)]+)\)', title_raw, re.IGNORECASE)
+        if m_audio:
+            codec = m_audio.group(1).upper()
+            bitrate = m_audio.group(2).strip()
+            return f"{codec} ({bitrate})"
+        parts = [p.strip() for p in title_raw.split("-")]
+        return parts[0] if parts else title_raw
+
+    mapping = {
+        "4320": "8K",
+        "2160": "4K",
+        "1440": "2K",
+        "1080": "1080p",
+        "720": "720p",
+        "480": "480p",
+        "360": "360p",
+        "240": "240p",
+        "144": "144p",
+    }
+    for res, clean_name in mapping.items():
+        if res in title_raw:
+            return clean_name
+
+    m_res = re.search(r'(\d{3,4})p?', title_raw)
+    if m_res:
+        res_num = m_res.group(1)
+        if res_num in mapping:
+            return mapping[res_num]
+        return f"{res_num}p"
+
+    clean_fallback = title_raw.replace("-", " ").strip()
+    clean_fallback = re.sub(r'\s+', ' ', clean_fallback)
+    return clean_fallback if clean_fallback else label
+
+
+def parse_format_size(format_info):
+    """Extracts a clean size string (e.g. '155.7 MB') from a format_info dict."""
+    label = format_info.get('label', '')
+    clean = label.replace("🎬", "").replace("🎵", "").strip()
+    m = _SIZE_PATTERN.search(clean)
+    if m:
+        return m.group(1).strip()
+    m_unk = _UNKNOWN_PATTERN.search(clean)
+    if m_unk or "unknown" in clean.lower():
+        return tr("size_unknown", "Unknown")
+    return ""
+
 
 class QualityTileWidget(QFrame):
     """
@@ -89,76 +163,11 @@ class QualityTileWidget(QFrame):
         self.size_lbl.setFont(size_font)
         main_layout.addWidget(self.size_lbl)
 
-    _SIZE_PATTERN = re.compile(
-        r'(?:[-–—~]|\s)*\(?\s*~?\s*(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB|Bytes))\s*\)?\s*$',
-        re.IGNORECASE
-    )
-    _UNKNOWN_PATTERN = re.compile(
-        r'(?:[-–—~]|\s)*\(?\s*(?:Size\s+)?Unknown\s*\)?\s*$',
-        re.IGNORECASE
-    )
-
     def _parse_clean_title(self):
-        label = self.format_info.get('label', '')
-        clean = label.replace("🎬", "").replace("🎵", "").strip()
-        m = self._SIZE_PATTERN.search(clean)
-        if m:
-            title_raw = clean[:m.start()].rstrip(' -–—~')
-        else:
-            m_unk = self._UNKNOWN_PATTERN.search(clean)
-            if m_unk:
-                title_raw = clean[:m_unk.start()].rstrip(' -–—~')
-            else:
-                title_raw = clean
-
-        # Audio formats: format & bitrate, e.g. "M4A (128kbps)" or "MP3 (320kbps)"
-        is_audio = (self.format_info.get('type') == 'audio' or str(self.format_info.get('format_code', '')).startswith('audio:'))
-        if is_audio:
-            m_audio = re.search(r'([A-Za-z0-9]+)\s*\(([^)]+)\)', title_raw, re.IGNORECASE)
-            if m_audio:
-                codec = m_audio.group(1).upper()
-                bitrate = m_audio.group(2).strip()
-                return f"{codec} ({bitrate})"
-            parts = [p.strip() for p in title_raw.split("-")]
-            return parts[0] if parts else title_raw
-
-        # Video formats: map to real actual resolutions (1080p, 720p, 480p, etc.)
-        mapping = {
-            "4320": "8K",
-            "2160": "4K",
-            "1440": "2K",
-            "1080": "1080p",
-            "720": "720p",
-            "480": "480p",
-            "360": "360p",
-            "240": "240p",
-            "144": "144p",
-        }
-        for res, clean_name in mapping.items():
-            if res in title_raw:
-                return clean_name
-
-        m_res = re.search(r'(\d{3,4})p?', title_raw)
-        if m_res:
-            res_num = m_res.group(1)
-            if res_num in mapping:
-                return mapping[res_num]
-            return f"{res_num}p"
-
-        clean_fallback = title_raw.replace("-", " ").strip()
-        clean_fallback = re.sub(r'\s+', ' ', clean_fallback)
-        return clean_fallback if clean_fallback else label
+        return parse_format_title(self.format_info)
 
     def _parse_clean_size(self):
-        label = self.format_info.get('label', '')
-        clean = label.replace("🎬", "").replace("🎵", "").strip()
-        m = self._SIZE_PATTERN.search(clean)
-        if m:
-            return m.group(1).strip()
-        m_unk = self._UNKNOWN_PATTERN.search(clean)
-        if m_unk or "unknown" in clean.lower():
-            return tr("size_unknown", "Unknown")
-        return ""
+        return parse_format_size(self.format_info)
 
     def _update_check_icon(self):
         accent_hex = get_accent_hex()

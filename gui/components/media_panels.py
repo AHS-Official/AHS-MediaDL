@@ -408,10 +408,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
     def _on_quality_tile_selected(self, global_idx, fmt_info):
         self._current_selected_format = fmt_info
-        from gui.components.quality_tiles import QualityTileWidget
-        tile_helper = QualityTileWidget(0, fmt_info)
-        title_name = tile_helper._parse_clean_title()
-        size_str = tile_helper._parse_clean_size()
+        from gui.components.quality_tiles import parse_format_title, parse_format_size
+        title_name = parse_format_title(fmt_info)
+        size_str = parse_format_size(fmt_info)
         badge_prefix = tr('selected_quality_badge', 'Selected Quality:')
         accent = get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
