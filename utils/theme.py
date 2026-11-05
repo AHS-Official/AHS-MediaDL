@@ -180,7 +180,7 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
     sidebar_no_border  = "border-right" if is_rtl else "border-left"
     btn_checked_border = "border-right" if is_rtl else "border-left"
     btn_unchecked_border = "border-left" if is_rtl else "border-right"
-    sidebar_align = "left"
+    sidebar_align = "right" if is_rtl else "left"
 
     # ── card shadow/glow for dark vs light ──
     if theme_mode == "dark":
@@ -291,7 +291,7 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
         padding: 4px;
     }}
     DownloadCard:hover, HistoryCard:hover, QFrame#MediaInfoCard:hover, QFrame#DownloadSettingsCard:hover {{
-        border: 1.5px solid rgba(59, 130, 246, 0.5);
+        border: 1.5px solid {c['accent_hex']};
     }}
 
     /* ═══════════════════════════════════════════
@@ -314,9 +314,9 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
        TOOLTIP
     ═══════════════════════════════════════════ */
     QToolTip {{
-        background-color: #1e2d45;
-        color: #e2e8f0;
-        border: 1px solid #2d4266;
+        background-color: {c['bg_card']};
+        color: {c['text_primary']};
+        border: 1px solid {c['border']};
         border-radius: 8px;
         padding: 5px 10px;
         font-weight: 500;
@@ -420,7 +420,7 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
         max-height: 8px;
     }}
     QProgressBar::chunk {{
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3b82f6, stop:1 #60a5fa);
+        background: {c['accent']};
         border-radius: 5px;
     }}
 
