@@ -439,44 +439,6 @@ class DownloadCard(QFrame):
     def set_save_path(self, path):
         self.save_path = path
 
-class PlaylistThumbnail(ResponsiveImage):
-    clicked = pyqtSignal()
-
-    def __init__(self):
-        super().__init__()
-        self.video_count = 0
-
-    def set_count(self, count):
-        self.video_count = count
-        if count > 0:
-            self.setCursor(Qt.CursorShape.PointingHandCursor)
-        else:
-            self.setCursor(Qt.CursorShape.ArrowCursor)
-        self.update()
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and self.video_count > 0:
-            self.clicked.emit()
-        super().mousePressEvent(event)
-
-    def paintEvent(self, event):
-        super().paintEvent(event) 
-        if self.video_count > 0 and hasattr(self, '_pixmap') and self._pixmap:
-            painter = QPainter(self)
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            scaled_size = self._pixmap.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio).size()
-            x = (self.width() - scaled_size.width()) // 2
-            y = (self.height() - scaled_size.height()) // 2
-            box_w = 120
-            box_h = 35
-            painter.fillRect(x, y + scaled_size.height() - box_h, box_w, box_h, QColor(0, 0, 0, 180)) 
-            painter.setPen(Qt.GlobalColor.white)
-            font = painter.font()
-            font.setBold(True)
-            font.setPointSize(font.pointSize() + 1)
-            painter.setFont(font)
-            painter.drawText(x, y + scaled_size.height() - box_h, box_w, box_h, Qt.AlignmentFlag.AlignCenter, f"▶ {self.video_count} Videos")
-
 class HistoryCard(QFrame):
     selection_changed = pyqtSignal()
     request_selection_mode = pyqtSignal(object)
