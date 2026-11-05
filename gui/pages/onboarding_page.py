@@ -32,7 +32,7 @@ class OnboardingPage(QWidget):
         
         self.btn_restart = QPushButton(tr("btn_restart", "إعادة التشغيل الآن / Restart Now"), self)
         self.btn_restart.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_restart.setStyleSheet("background-color: #e3a32e; color: #1e1f22; font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
+        self.btn_restart.setStyleSheet("font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", "#1e1f22"))
         self.btn_restart.hide()
         self.btn_restart.clicked.connect(self.restart_application)
@@ -91,11 +91,11 @@ class OnboardingPage(QWidget):
         accent_hover = self.main_app.theme_manager.get_accent_hover_hex()
         is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         
-        bg_color = "#1e1e2e" if is_dark else "#ffffff"
-        border_color = "#32324e" if is_dark else "#e2e8f0"
-        text_color = "#f8f8f2" if is_dark else "#1a202c"
-        sub_text_color = "#a0aec0" if is_dark else "#718096"
-        card_bg = "#252538" if is_dark else "#f8fafc"
+        bg_color = "#0f172a" if is_dark else "#ffffff"
+        border_color = "#334155" if is_dark else "#cbd5e1"
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        sub_text_color = "#94a3b8" if is_dark else "#64748b"
+        card_bg = "#1e293b" if is_dark else "#f8fafc"
 
         style = f"""
         OnboardingPage {{
@@ -149,7 +149,13 @@ class OnboardingPage(QWidget):
                 background-color: {accent_hover};
             }}
         """)
-        
+
+        # Style restart button with accent
+        if hasattr(self, 'btn_restart'):
+            self.btn_restart.setStyleSheet(f"background-color: {accent_hex}; color: #ffffff; font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
+            from utils.helpers import get_colored_icon
+            self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
+
         # Style accent chooser buttons
         if hasattr(self, 'accent_buttons'):
             for name, btn in self.accent_buttons.items():
