@@ -15,7 +15,6 @@ from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
 class DownloadWorker(QThread):
     status_signal = pyqtSignal(str)
     progress_signal = pyqtSignal(int)
-    sub_notification_signal = pyqtSignal(str, str, str)
     finished_signal = pyqtSignal(str)
     thumb_loaded_signal = pyqtSignal(bytes)
 
@@ -224,15 +223,9 @@ class DownloadWorker(QThread):
             lang_name = get_full_language_name(chosen_sub_lang)
             self.subtitle_status = "downloaded"
             self.downloaded_sub_lang = lang_name
-            if chosen_sub_type in ["secondary_manual", "secondary_auto_orig"]:
-                self.sub_notification_signal.emit("secondary", video_title, lang_name)
-            elif chosen_sub_type in ["fallback_manual", "fallback_auto_orig"]:
-                self.sub_notification_signal.emit("fallback", video_title, lang_name)
         else:
             self.sub_lang = None
-            if subtitles_dict:
-                self.sub_notification_signal.emit("none", video_title, "")
-
+            
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
         args = get_ytdlp_cli_args()
         args += [
@@ -548,8 +541,7 @@ class DownloadWorker(QThread):
                 self.subtitle_status = "failed"
                 self.sub_lang = None
                 self.status_signal.emit(tr("status_sub_failed_retrying", "⚠️ Subtitle failed, downloading video..."))
-                self.sub_notification_signal.emit("failed_fallback", video_title, "")
-
+               
                 base_path, _ = os.path.splitext(self.save_path)
                 fallback_args = self._build_cli_args(base_path, skip_subs=True)
                 try:

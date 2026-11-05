@@ -329,7 +329,6 @@ class VideoDownloader(QWidget):
                 worker.progress_signal.connect(new_card.update_progress)
                 worker.status_signal.connect(new_card.update_status)
                 worker.finished_signal.connect(new_card.set_save_path)
-                worker.sub_notification_signal.connect(self.handle_subtitle_notification)
                 new_card.set_worker(worker)
                 
                 new_card.btn_reload.clicked.connect(
@@ -415,10 +414,6 @@ class VideoDownloader(QWidget):
         msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
         msg_box.button(QMessageBox.StandardButton.Ok).setText(tr("btn_done", "Done"))
         msg_box.show()
-
-    def handle_subtitle_notification(self, type_noti, title, lang_name):
-        """ 🔔 معالجة إشعارات الترجمة تم تعطيلها لصالح عرضها مباشرة على البطاقة """
-        pass
 
     def show_notification(self, title, message, icon=None):
         """ إظهار إشعار سطح المكتب للمستخدم عند اكتمال التنزيل (إذا تم تفعيلها) """
