@@ -422,6 +422,10 @@ STRINGS = {
     "fetching_subtitles": "جاري فحص الترجمة...",
     "setup_checking_tools": "جاري فحص الأدوات المفقودة...",
     "setup_connecting": "جاري الاتصال بالخادم...",
+        "warning": "تحذير",
+    "error": "خطأ",
+    "select_at_least_one": "الرجاء تحديد فيديو واحد على الأقل للتحميل.",
+    "playlist_detected_in_single": "هذا الرابط عبارة عن قائمة تشغيل. يرجى استخدام محمل قوائم التشغيل.",
 }
 
 

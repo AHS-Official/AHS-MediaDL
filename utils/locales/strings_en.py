@@ -422,4 +422,8 @@ STRINGS = {
     "fetching_subtitles": "Fetching subtitles...",
     "setup_checking_tools": "Checking missing tools...",
     "setup_connecting": "Connecting to server...",
+    "warning": "Warning",
+    "error": "Error",
+    "select_at_least_one": "Please select at least one video to download.",
+    "playlist_detected_in_single": "This link is a playlist. Please use the playlist downloader.",
 }
