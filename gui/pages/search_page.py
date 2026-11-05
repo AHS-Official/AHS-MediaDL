@@ -969,7 +969,7 @@ class SearchPage(QWidget):
             new_card.sub_lang = sub_lang
             new_card.is_playlist_sub = False
             new_card.media_type = "audio" if format_code.startswith("audio:") else "video"
-            new_card.duration = self.duration_label.text().replace(tr("duration_prefix"), "") if self.duration_label.text() else "00:00"
+            new_card.duration = getattr(self.preview_widget, 'duration_str', '00:00') or '00:00'
             self.main_app.cards_layout.insertWidget(0, new_card)
             worker = DownloadWorker(url, format_code, save_path, sub_lang=sub_lang)
             worker.progress_signal.connect(new_card.update_progress)
