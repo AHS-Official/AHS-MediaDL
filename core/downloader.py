@@ -21,9 +21,10 @@ class DownloadWorker(QThread):
 
     NETWORK_ERRORS = [
         "connection broken", "connection aborted", "connection reset", "connreset", "timeout",
-        "getaddrinfo", "unreachable", "temporary failure", "http error 50", "http error 403", "403: forbidden",
+        "getaddrinfo", "unreachable", "temporary failure", "http error 50",
         "handshake", "remote end closed", "connectionpool", "connection pool", "max retries",
-        "failed to establish", "urllib", "socket", "dns", "httpconnection", "httpsconnection", "ssl"
+        "failed to establish", "urllib", "socket", "dns", "httpconnection", "httpsconnection",
+        "ssl error", "sslerror"
     ]
 
     def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
