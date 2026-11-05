@@ -1210,10 +1210,12 @@ class SettingsPage(QWidget):
             self.check_restart_required()
 
     def _guard_active_downloads(self) -> bool:
-        """Returns True if safe to proceed, False if active downloads prevent updating."""
+        """Returns True if safe to proceed, False if active or waiting downloads prevent updating."""
         if hasattr(self.main_app, 'download_manager'):
-            active = getattr(self.main_app.download_manager, 'active_workers', [])
-            if active and len(active) > 0:
+            dm = self.main_app.download_manager
+            active = getattr(dm, 'active_workers', [])
+            waiting = getattr(dm, 'waiting_workers', [])
+            if (active and len(active) > 0) or (waiting and len(waiting) > 0):
                 QMessageBox.warning(
                     self,
                     tr("settings_title"),

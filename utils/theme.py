@@ -182,14 +182,6 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
     btn_unchecked_border = "border-left" if is_rtl else "border-right"
     sidebar_align = "right" if is_rtl else "left"
 
-    # ── card shadow/glow for dark vs light ──
-    if theme_mode == "dark":
-        card_shadow = f"rgba(0, 0, 0, 0.55)"
-        card_hover_border = acc["accent_hex"]
-    else:
-        card_shadow = f"rgba(0, 0, 0, 0.08)"
-        card_hover_border = acc["accent_hex"]
-
     return f"""
     /* ═══════════════════════════════════════════
        BASE
