@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt, QSize, QThreadPool
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
+from utils.download_factory import create_download_card
 from utils.theme import get_accent_hex
 from utils.locales import tr
 
@@ -337,22 +338,20 @@ class QualitySelectionDialog(QDialog):
         if self.sub_cb.isVisible() and self.sub_cb.isChecked():
             sub_lang = self.sub_combo.currentData()
         thumb_pix = self.loaded_pixmap if self.loaded_pixmap else None
-        new_card = DownloadCard(self.title_label.toolTip(), thumb_pix, save_path)
-        new_card.url = self.url
-        new_card.format_code = format_code
-        new_card.sub_lang = sub_lang
-        new_card.is_playlist_sub = False
-        new_card.media_type = "audio" if format_code.startswith("audio:") else "video"
-        new_card.duration = self.duration_str
-        self.main_app.cards_layout.insertWidget(0, new_card)
-        worker = DownloadWorker(self.url, format_code, save_path, sub_lang=sub_lang)
-        worker.progress_signal.connect(new_card.update_progress)
-        worker.status_signal.connect(new_card.update_status)
-        worker.finished_signal.connect(new_card.set_save_path)
-        new_card.set_worker(worker)
-        new_card.btn_reload.clicked.connect(lambda checked=False, c=new_card, u=self.url, f=format_code, s=save_path, sb=sub_lang, app=self.main_app: app.download_manager.reload_download(c, u, f, s, sb))
-        self.main_app.download_manager.add_worker(worker)
-        new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+        
+        create_download_card(
+            main_app=self.main_app,
+            url=self.url,
+            title=self.title_label.toolTip(),
+            format_code=format_code,
+            save_path=save_path,
+            sub_lang=sub_lang,
+            is_playlist_sub=False,
+            media_type="audio" if format_code.startswith("audio:") else "video",
+            duration=self.duration_str,
+            thumbnail_pixmap=thumb_pix
+        )
+        
         self.main_app.page_downloads.check_empty_state()
         self.main_app.download_manager.process_queue()
         self.accept()
@@ -688,27 +687,20 @@ class PlaylistSelectionDialog(QDialog):
                 else:
                     thumb_pixmap = None
             is_playlist_sub = self.sub_cb.isChecked()
-            new_card = DownloadCard(final_title, thumb_pixmap, save_path)
-            new_card.url = vid_url
-            new_card.format_code = format_code
+            _sub_lang = None
             if is_playlist_sub:
                 from managers.settings_manager import SettingsManager
-                mgr = SettingsManager()
-                new_card.sub_lang = mgr.get("primary_sub_lang", "ar")
-            else:
-                new_card.sub_lang = None
-            new_card.is_playlist_sub = is_playlist_sub
-            new_card.media_type = "audio" if format_code.startswith("audio:") else "video"
-            new_card.duration = tr("playlist_item_duration")
-            self.main_app.cards_layout.insertWidget(0, new_card)
-            worker = DownloadWorker(vid_url, format_code, save_path, sub_lang=new_card.sub_lang, is_playlist_sub=is_playlist_sub)
-            worker.progress_signal.connect(new_card.update_progress)
-            worker.status_signal.connect(new_card.update_status)
-            worker.finished_signal.connect(new_card.set_save_path)
-            new_card.set_worker(worker)
-            new_card.btn_reload.clicked.connect(lambda checked=False, c=new_card, u=vid_url, f=format_code, s=save_path, sb=new_card.sub_lang, ips=is_playlist_sub, app=self.main_app: app.download_manager.reload_download(c, u, f, s, sb, ips))
-            self.main_app.download_manager.add_worker(worker)
-            new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
-        self.main_app.page_downloads.check_empty_state()
-        self.main_app.download_manager.process_queue()
-        self.accept()
+                _sub_lang = SettingsManager().get("primary_sub_lang", "ar")
+                
+            create_download_card(
+                main_app=self.main_app,
+                url=vid_url,
+                title=final_title,
+                format_code=format_code,
+                save_path=save_path,
+                sub_lang=_sub_lang,
+                is_playlist_sub=is_playlist_sub,
+                media_type="audio" if format_code.startswith("audio:") else "video",
+                duration=tr("playlist_item_duration"),
+                thumbnail_pixmap=thumb_pixmap
+            )
