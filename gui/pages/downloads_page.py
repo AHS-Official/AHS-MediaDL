@@ -231,9 +231,10 @@ class DownloadsPage(QWidget):
         self.btn_pause_all.setText(tr("btn_resume_all", "Resume All") if is_pausing else tr("btn_pause_all", "Pause All"))
         for widget in self.get_download_cards():
             if widget.btn_pause.isVisible():
-                if is_pausing and widget.btn_pause.toolTip() == tr("tooltip_pause", "Pause"):
+                is_widget_paused = getattr(widget, '_is_paused', False)
+                if is_pausing and not is_widget_paused:
                     widget.btn_pause.click()
-                elif not is_pausing and widget.btn_pause.toolTip() == tr("tooltip_resume", "Resume"):
+                elif not is_pausing and is_widget_paused:
                     widget.btn_pause.click()
 
     def action_cancel_all(self):

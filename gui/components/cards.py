@@ -15,6 +15,7 @@ class DownloadCard(QFrame):
         super().__init__()
         self.save_path = save_path
         self.current_percent = 0
+        self._is_paused = False
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
         self.setMinimumHeight(110)
@@ -326,7 +327,7 @@ class DownloadCard(QFrame):
         self.status_label.style().polish(self.status_label)
 
     def update_icon_colors(self, icon_color):
-        self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg" if self.btn_pause.toolTip() == tr("tooltip_pause", "Pause") else "assets/icons/play.svg", icon_color))
+        self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg" if self._is_paused else "assets/icons/pause.svg", icon_color))
         self.btn_cancel.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
         self.btn_reload.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
         if hasattr(self, 'btn_play'):
@@ -345,13 +346,15 @@ class DownloadCard(QFrame):
 
     def action_pause_resume(self):
         icon_color = get_current_theme_color()
-        if self.btn_pause.toolTip() == tr("tooltip_pause", "Pause"):
+        if not self._is_paused:
+            self._is_paused = True
             self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_resume", "Resume"))
             self.status_label.setText(tr("status_paused", "⏸️ Paused"))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.pause()
         else:
+            self._is_paused = False
             self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
             self.status_label.setText(tr("status_resuming", "⏳ Resuming..."))
