@@ -71,9 +71,9 @@ class QualitySelectionDialog(QDialog):
             }}  
         """)
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(0)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0)
 
         # Loading Widget
         self.loading_widget = QWidget()
@@ -101,7 +101,7 @@ class QualitySelectionDialog(QDialog):
         """)
         loading_layout.addWidget(self.loading_lbl)
         loading_layout.addWidget(self.progress_bar)
-        self.layout.addWidget(self.loading_widget)
+        self.main_layout.addWidget(self.loading_widget)
 
         # Error Widget
         self.error_widget = QWidget()
@@ -118,7 +118,7 @@ class QualitySelectionDialog(QDialog):
         self.btn_err_close = QPushButton(tr("btn_cancel", "Close"))
         self.btn_err_close.clicked.connect(self.reject)
         error_layout.addWidget(self.btn_err_close)
-        self.layout.addWidget(self.error_widget)
+        self.main_layout.addWidget(self.error_widget)
 
         # Scroll Area for Content
         self.scroll_area = QScrollArea(self)
@@ -179,7 +179,7 @@ class QualitySelectionDialog(QDialog):
         self.btn_dl = self.preview_widget.download_btn
 
         self.scroll_area.setWidget(self.content_widget)
-        self.layout.addWidget(self.scroll_area)
+        self.main_layout.addWidget(self.scroll_area)
 
         # عرض الكارت فوراً بالبيانات المتوفرة وحالة التحميل المسبقة
         if self.placeholder_title or (self.placeholder_pixmap and not self.placeholder_pixmap.isNull()):
@@ -408,9 +408,9 @@ class PlaylistSelectionDialog(QDialog):
             }}
         """)
 
-        self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(0, 0, 0, 0)
-        self.layout.setSpacing(0)
+        self.main_layout = QVBoxLayout(self)
+        self.main_layout.setContentsMargins(0, 0, 0, 0)
+        self.main_layout.setSpacing(0)
 
         # Loading Widget
         self.loading_widget = QWidget()
@@ -437,7 +437,7 @@ class PlaylistSelectionDialog(QDialog):
         """)
         loading_layout.addWidget(self.loading_lbl)
         loading_layout.addWidget(self.progress_bar)
-        self.layout.addWidget(self.loading_widget)
+        self.main_layout.addWidget(self.loading_widget)
 
         # Error Widget
         self.error_widget = QWidget()
@@ -454,7 +454,7 @@ class PlaylistSelectionDialog(QDialog):
         self.btn_err_close = QPushButton(tr("btn_cancel", "Close"))
         self.btn_err_close.clicked.connect(self.reject)
         error_layout.addWidget(self.btn_err_close)
-        self.layout.addWidget(self.error_widget)
+        self.main_layout.addWidget(self.error_widget)
 
         # Scroll Area for Content
         self.scroll_area = QScrollArea(self)
@@ -511,7 +511,7 @@ class PlaylistSelectionDialog(QDialog):
         self.btn_dl       = self.playlist_widget.download_btn
 
         self.scroll_area.setWidget(self.content_widget)
-        self.layout.addWidget(self.scroll_area)
+        self.main_layout.addWidget(self.scroll_area)
 
         # عرض الكارت فوراً بالبيانات المتوفرة وحالة التحميل المسبقة
         if self.placeholder_title or (self.placeholder_pixmap and not self.placeholder_pixmap.isNull()):
