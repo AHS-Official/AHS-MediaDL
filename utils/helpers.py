@@ -7,6 +7,10 @@ import threading
 _icon_cache = {}
 _icon_cache_lock = threading.Lock()
 
+# Cache for system theme to avoid slow gsettings calls on every navigation
+_system_theme_cache = {"theme": None, "ts": 0.0}
+_system_theme_lock = threading.Lock()
+
 import os
 import sys
 import re
@@ -161,25 +165,21 @@ def detect_system_theme() -> str:
     
     :return: Theme string 'dark' or 'light'.
     """
-    if sys.platform.startswith("linux"):
-        is_dark = False
-        try:
-            import subprocess
-            res = subprocess.run(
-                ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1
-            )
-            if res.returncode == 0:
-                val = res.stdout.strip().strip("'").strip('"')
-                if "dark" in val.lower():
-                    is_dark = True
-        except Exception:
-            pass
-            
-        if not is_dark:
+    import time
+    global _system_theme_cache
+    
+    with _system_theme_lock:
+        now = time.monotonic()
+        # كاش لمدة 5 ثواني لتجنب بطء استدعاء gsettings المتكرر
+        if _system_theme_cache["theme"] and (now - _system_theme_cache["ts"] < 5.0):
+            return _system_theme_cache["theme"]
+
+        if sys.platform.startswith("linux"):
+            is_dark = False
             try:
+                import subprocess
                 res = subprocess.run(
-                    ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+                    ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1
                 )
                 if res.returncode == 0:
@@ -188,12 +188,29 @@ def detect_system_theme() -> str:
                         is_dark = True
             except Exception:
                 pass
-        return "dark" if is_dark else "light"
-    else:
-        from PyQt6.QtGui import QGuiApplication
-        from PyQt6.QtCore import Qt
-        scheme = QGuiApplication.styleHints().colorScheme()
-        return "dark" if scheme == Qt.ColorScheme.Dark else "light"
+                
+            if not is_dark:
+                try:
+                    res = subprocess.run(
+                        ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
+                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1
+                    )
+                    if res.returncode == 0:
+                        val = res.stdout.strip().strip("'").strip('"')
+                        if "dark" in val.lower():
+                            is_dark = True
+                except Exception:
+                    pass
+            result = "dark" if is_dark else "light"
+        else:
+            from PyQt6.QtGui import QGuiApplication
+            from PyQt6.QtCore import Qt
+            scheme = QGuiApplication.styleHints().colorScheme()
+            result = "dark" if scheme == Qt.ColorScheme.Dark else "light"
+            
+        _system_theme_cache["theme"] = result
+        _system_theme_cache["ts"] = now
+        return result
 
 def hex_to_rgba(hex_color: str, alpha: float = 1.0) -> str:
     """
