@@ -1077,58 +1077,39 @@ class SearchPage(QWidget):
         self.load_more_spinner.hide()
         
         btn_idx = self.search_results_layout.indexOf(self.load_more_btn)
+        
+        # نحدد مكان الإضافة: لو زرار "تحميل المزيد" مش موجود نضيف في الآخر، لو موجود نضيف قبله
+        insert_idx = btn_idx if btn_idx != -1 else self.search_results_layout.count()
+        
+        for i, entry in enumerate(results):
+            card = SearchResultCard(
+                title=entry.get('title'),
+                url=entry.get('url'),
+                uploader=entry.get('uploader'),
+                duration_sec=entry.get('duration'),
+                view_count=entry.get('view_count'),
+                thumbnail_url=entry.get('thumbnail'),
+                download_callback=self.on_search_download_requested,
+                is_playlist=entry.get('is_playlist', False),
+                parent=self.search_results_container,
+                inspect_callback=self.inspect_from_search,
+                main_app=self.main_app
+            )
+            card.update_icon_colors(icon_color)
+            self.search_results_layout.insertWidget(insert_idx, card)
+            self.search_card_widgets.append(card)
+            insert_idx += 1
+            
+            thumb_param = entry.get('thumbnail') or entry.get('id')
+            if thumb_param:
+                runnable = ThumbnailRunnable(start_index + i, thumb_param)
+                runnable.signals.thumb_loaded.connect(self.update_search_card_thumbnail)
+                QThreadPool.globalInstance().start(runnable)
+                
+        # لو الزرار مكانش موجود في الـ Layout، نضيفه دلوقتي في الآخر
         if btn_idx == -1:
-            for i, entry in enumerate(results):
-                card = SearchResultCard(
-                    title=entry.get('title'),
-                    url=entry.get('url'),
-                    uploader=entry.get('uploader'),
-                    duration_sec=entry.get('duration'),
-                    view_count=entry.get('view_count'),
-                    thumbnail_url=entry.get('thumbnail'),
-                    download_callback=self.on_search_download_requested,
-                    is_playlist=entry.get('is_playlist', False),
-                    parent=self.search_results_container,
-                    inspect_callback=self.inspect_from_search,
-                    main_app=self.main_app
-                )
-                card.update_icon_colors(icon_color)
-                self.search_results_layout.addWidget(card)
-                self.search_card_widgets.append(card)
-                
-                thumb_param = entry.get('thumbnail') or entry.get('id')
-                if thumb_param:
-                    runnable = ThumbnailRunnable(start_index + i, thumb_param)
-                    runnable.signals.thumb_loaded.connect(self.update_search_card_thumbnail)
-                    QThreadPool.globalInstance().start(runnable)
-                    
             self.search_results_layout.addWidget(self.load_more_btn)
-        else:
-            for i, entry in enumerate(results):
-                card = SearchResultCard(
-                    title=entry.get('title'),
-                    url=entry.get('url'),
-                    uploader=entry.get('uploader'),
-                    duration_sec=entry.get('duration'),
-                    view_count=entry.get('view_count'),
-                    thumbnail_url=entry.get('thumbnail'),
-                    download_callback=self.on_search_download_requested,
-                    is_playlist=entry.get('is_playlist', False),
-                    parent=self.search_results_container,
-                    inspect_callback=self.inspect_from_search,
-                    main_app=self.main_app
-                )
-                card.update_icon_colors(icon_color)
-                self.search_results_layout.insertWidget(btn_idx, card)
-                self.search_card_widgets.append(card)
-                btn_idx += 1
-                
-                thumb_param = entry.get('thumbnail') or entry.get('id')
-                if thumb_param:
-                    runnable = ThumbnailRunnable(start_index + i, thumb_param)
-                    runnable.signals.thumb_loaded.connect(self.update_search_card_thumbnail)
-                    QThreadPool.globalInstance().start(runnable)
-                    
+            
         self.load_more_btn.show()
         if hasattr(self, '_saved_scroll_val'):
             QTimer.singleShot(50, lambda: self.search_scroll_area.verticalScrollBar().setValue(self._saved_scroll_val))
