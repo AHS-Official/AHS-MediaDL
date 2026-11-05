@@ -2,6 +2,7 @@ import os
 import json
 import time
 import shutil
+import threading
 from PyQt6.QtCore import QObject, pyqtSignal
 from utils.helpers import get_data_path
 from utils.logger import logger
@@ -23,6 +24,7 @@ class SettingsManager(QObject):
         super().__init__(parent)
         self.__class__._initialized = True
 
+        self._lock = threading.RLock()
         self.settings_file = get_data_path(os.path.join('data', 'settings.json'))
         self.defaults = {
             "last_save_dir": os.path.join(os.path.expanduser("~"), "Downloads"),
@@ -66,97 +68,110 @@ class SettingsManager(QObject):
         }
         self.data = {}
         self._last_mtime = 0.0
+        self._last_sync_check = 0.0
         self.load()
 
     def _sync_if_modified_externally(self):
-        """يحدث البيانات في الذاكرة إذا تم تعديل الملف من عملية أخرى (مثل النافذة الرئيسية والـ Listener)."""
-        try:
-            if os.path.exists(self.settings_file):
-                mtime = os.path.getmtime(self.settings_file)
-                if mtime > self._last_mtime:
-                    self.load()
-        except OSError:
-            pass
+        with self._lock:
+            now = time.time()
+            if now - self._last_sync_check < 1.0:
+                return
+            self._last_sync_check = now
+            
+            try:
+                if os.path.exists(self.settings_file):
+                    mtime = os.path.getmtime(self.settings_file)
+                    if mtime > self._last_mtime:
+                        self.load()
+            except OSError:
+                pass
 
     def load(self):
-        os.makedirs(os.path.dirname(self.settings_file), exist_ok=True)
-        if not os.path.exists(self.settings_file):
-            self.data = dict(self.defaults)
-            self.save_data(self.data)
-            return
-            
-        max_retries = 3
-        for attempt in range(max_retries):
-            try:
-                with open(self.settings_file, 'r', encoding='utf-8') as f:
-                    loaded_data = json.load(f)
+        with self._lock:
+            os.makedirs(os.path.dirname(self.settings_file), exist_ok=True)
+            if not os.path.exists(self.settings_file):
                 self.data = dict(self.defaults)
-                if isinstance(loaded_data, dict):
-                    self.data.update(loaded_data)
-                self._last_mtime = os.path.getmtime(self.settings_file)
+                self.save_data(self.data)
                 return
-            except json.JSONDecodeError as e:
-                logger.error(f"Settings file corrupted, backing up: {e}")
-                bak_file = self.settings_file + ".bak"
+                
+            max_retries = 3
+            for attempt in range(max_retries):
                 try:
-                    shutil.copy2(self.settings_file, bak_file)
-                except Exception:
-                    pass
-                self.data = dict(self.defaults)
-                return
-            except PermissionError as e:
-                if attempt < max_retries - 1:
-                    time.sleep(0.2)
-                else:
-                    logger.error(f"Permission denied reading settings after retries: {e}")
+                    with open(self.settings_file, 'r', encoding='utf-8') as f:
+                        loaded_data = json.load(f)
+                    self.data = dict(self.defaults)
+                    if isinstance(loaded_data, dict):
+                        self.data.update(loaded_data)
+                    self._last_mtime = os.path.getmtime(self.settings_file)
+                    return
+                except json.JSONDecodeError as e:
+                    logger.error(f"Settings file corrupted, backing up: {e}")
+                    bak_file = self.settings_file + ".bak"
+                    try:
+                        shutil.copy2(self.settings_file, bak_file)
+                    except Exception:
+                        pass
+                    self.data = dict(self.defaults)
+                    return
+                except PermissionError as e:
+                    if attempt < max_retries - 1:
+                        time.sleep(0.2)
+                    else:
+                        logger.error(f"Permission denied reading settings after retries: {e}")
+                        if not self.data:
+                            self.data = dict(self.defaults)
+                        return
+                except Exception as e:
+                    logger.error(f"Error loading settings: {e}")
                     if not self.data:
                         self.data = dict(self.defaults)
                     return
-            except Exception as e:
-                logger.error(f"Error loading settings: {e}")
-                if not self.data:
-                    self.data = dict(self.defaults)
-                return
 
     def get(self, key, default=None):
-        self._sync_if_modified_externally()
-        if default is None:
-            default = self.defaults.get(key)
-        return self.data.get(key, default)
+        with self._lock:
+            self._sync_if_modified_externally()
+            if default is None:
+                default = self.defaults.get(key)
+            return self.data.get(key, default)
 
     def set(self, key, value, save_immediately=True):
-        old_val = self.data.get(key)
-        self.data[key] = value
-        if save_immediately:
-            self.save()
+        with self._lock:
+            old_val = self.data.get(key)
+            self.data[key] = value
+            if save_immediately:
+                self.save()
         if old_val != value:
             self.setting_changed.emit(key, value)
 
     def set_many(self, updates_dict):
-        """تحديث عدة إعدادات دفعة واحدة وحفظها على القرص في عملية كتابة واحدة فقط."""
-        changed_items = []
-        for key, value in updates_dict.items():
-            old_val = self.data.get(key)
-            self.data[key] = value
-            if old_val != value:
-                changed_items.append((key, value))
-        self.save()
+        with self._lock:
+            changed_items = []
+            for key, value in updates_dict.items():
+                old_val = self.data.get(key)
+                self.data[key] = value
+                if old_val != value:
+                    changed_items.append((key, value))
+            self.save()
         for key, value in changed_items:
             self.setting_changed.emit(key, value)
 
     def get_all(self):
-        self._sync_if_modified_externally()
-        return self.data
+        with self._lock:
+            self._sync_if_modified_externally()
+            return dict(self.data)
 
     def get_current_download_dir(self) -> str:
-        """إرجاع مسار الحفظ النشط الحالي بحسب تفضيل المستخدم في الإعدادات."""
-        self._sync_if_modified_externally()
-        dl_type = self.get("download_path_type", "downloads")
-        if dl_type == "custom" and self.get("custom_path"):
-            return self.get("custom_path")
-        return self.get("last_save_dir") or os.path.join(os.path.expanduser("~"), "Downloads")
+        with self._lock:
+            self._sync_if_modified_externally()
+            dl_type = self.get("download_path_type", "downloads")
+            if dl_type == "custom" and self.get("custom_path"):
+                return self.get("custom_path")
+            return self.get("last_save_dir") or os.path.join(os.path.expanduser("~"), "Downloads")
 
-    def save_data(self, data):
+    def save_data(self, data_to_save):
+        with self._lock:
+            snapshot = dict(data_to_save)
+            
         try:
             tmp_file = self.settings_file + '.tmp'
             max_retries = 3
@@ -164,7 +179,7 @@ class SettingsManager(QObject):
             for attempt in range(max_retries):
                 try:
                     with open(tmp_file, 'w', encoding='utf-8') as f:
-                        json.dump(data, f, ensure_ascii=False, indent=4)
+                        json.dump(snapshot, f, ensure_ascii=False, indent=4)
                         f.flush()
                         os.fsync(f.fileno())
                     break
@@ -177,7 +192,8 @@ class SettingsManager(QObject):
             for attempt in range(max_retries):
                 try:
                     os.replace(tmp_file, self.settings_file)
-                    self._last_mtime = os.path.getmtime(self.settings_file)
+                    with self._lock:
+                        self._last_mtime = os.path.getmtime(self.settings_file)
                     break
                 except PermissionError:
                     if attempt < max_retries - 1:
@@ -188,8 +204,10 @@ class SettingsManager(QObject):
             logger.error(f"Error saving settings: {e}")
 
     def save(self):
-        self.save_data(self.data)
+        with self._lock:
+            self.save_data(self.data)
 
     def reset_to_defaults(self):
-        self.data = dict(self.defaults)
-        self.save()
+        with self._lock:
+            self.data = dict(self.defaults)
+            self.save()
