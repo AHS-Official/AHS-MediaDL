@@ -25,6 +25,7 @@ from utils.helpers import (
     clean_and_shorten_title, get_colored_icon, get_current_theme_color, hex_to_rgba
 )
 from utils.theme import get_accent_hex
+from utils.download_factory import create_download_card
 from utils.locales import tr
 
 
@@ -913,25 +914,20 @@ class SearchPage(QWidget):
                     pix.loadFromData(self.current_pl_image)
                     thumb_pixmap = pix
                 is_playlist_sub = self.playlist_widget.sub_cb.isVisible() and self.playlist_widget.sub_cb.isChecked()
-                new_card = DownloadCard(final_title, thumb_pixmap, save_path)
-                new_card.url = vid_url
-                new_card.format_code = format_code
-                new_card.sub_lang = mgr.get("primary_sub_lang", "ar") if is_playlist_sub else None
-                new_card.is_playlist_sub = is_playlist_sub
-                new_card.media_type = "audio" if format_code.startswith("audio:") else "video"
-                new_card.duration = tr("playlist_item_duration")
-                self.main_app.cards_layout.insertWidget(0, new_card)
-                worker = DownloadWorker(vid_url, format_code, save_path, sub_lang=new_card.sub_lang, is_playlist_sub=is_playlist_sub)
-                worker.progress_signal.connect(new_card.update_progress)
-                worker.status_signal.connect(new_card.update_status)
-                worker.finished_signal.connect(new_card.set_save_path)
-                new_card.set_worker(worker)
-                new_card.btn_reload.clicked.connect(
-                    lambda checked=False, c=new_card, u=vid_url, f=format_code, s=save_path, sb=new_card.sub_lang, ips=is_playlist_sub:
-                    self.main_app.download_manager.reload_download(c, u, f, s, sb, ips)
+                _sub_lang = mgr.get("primary_sub_lang", "ar") if is_playlist_sub else None
+                
+                create_download_card(
+                    main_app=self.main_app,
+                    url=vid_url,
+                    title=final_title,
+                    format_code=format_code,
+                    save_path=save_path,
+                    sub_lang=_sub_lang,
+                    is_playlist_sub=is_playlist_sub,
+                    media_type="audio" if format_code.startswith("audio:") else "video",
+                    duration=tr("playlist_item_duration"),
+                    thumbnail_pixmap=thumb_pixmap
                 )
-                self.main_app.download_manager.add_worker(worker)
-                new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
             self.main_app.page_downloads.check_empty_state()
             self.is_playlist_mode = False
             self.selected_playlist_entries.clear()
@@ -963,25 +959,21 @@ class SearchPage(QWidget):
             self.main_app.last_save_dir = os.path.dirname(save_path)
             self.main_app.save_settings(self.main_app.last_save_dir)
             sub_lang = self.preview_widget.get_selected_sub_lang()
-            new_card = DownloadCard(self.title_label.toolTip(), self.thumb_label._pixmap, save_path)
-            new_card.url = url
-            new_card.format_code = format_code
-            new_card.sub_lang = sub_lang
-            new_card.is_playlist_sub = False
-            new_card.media_type = "audio" if format_code.startswith("audio:") else "video"
-            new_card.duration = getattr(self.preview_widget, 'duration_str', '00:00') or '00:00'
-            self.main_app.cards_layout.insertWidget(0, new_card)
-            worker = DownloadWorker(url, format_code, save_path, sub_lang=sub_lang)
-            worker.progress_signal.connect(new_card.update_progress)
-            worker.status_signal.connect(new_card.update_status)
-            worker.finished_signal.connect(new_card.set_save_path)
-            new_card.set_worker(worker)
-            new_card.btn_reload.clicked.connect(
-                lambda checked=False, c=new_card, u=url, f=format_code, s=save_path, sb=sub_lang:
-                self.main_app.download_manager.reload_download(c, u, f, s, sb)
+            duration_val = getattr(self.preview_widget, 'duration_str', '00:00') or '00:00'
+            thumb_pix = self.thumb_label._pixmap if hasattr(self.thumb_label, '_pixmap') else None
+            
+            create_download_card(
+                main_app=self.main_app,
+                url=url,
+                title=self.title_label.toolTip(),
+                format_code=format_code,
+                save_path=save_path,
+                sub_lang=sub_lang,
+                is_playlist_sub=False,
+                media_type="audio" if format_code.startswith("audio:") else "video",
+                duration=duration_val,
+                thumbnail_pixmap=thumb_pix
             )
-            self.main_app.download_manager.add_worker(worker)
-            new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
             self.main_app.page_downloads.check_empty_state()
 
         self.on_text_changed("")
