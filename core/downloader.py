@@ -470,6 +470,20 @@ class DownloadWorker(QThread):
             err_summary = "\n".join(error_lines) if error_lines else f"Download failed with exit code {rc}"
             raise Exception(err_summary)
 
+    def _finalize_download(self):
+        """Post-process the downloaded file (subtitles, merging) and emit completion signals."""
+        if self.is_cancelled:
+            return
+        self.save_path = process_download_post_processing(
+            self, self.save_path, self.sub_lang, self.format_code,
+            cancel_check=lambda: getattr(self, 'is_cancelled', False)
+        )
+        if self.is_cancelled:
+            return
+        self.finished_signal.emit(self.save_path)
+        self.emit_done_status()
+
+
     def _execute_download(self, cli_args, video_title):
         try:
             if getattr(self, 'needs_thumbnail', False):
@@ -521,15 +535,7 @@ class DownloadWorker(QThread):
             if not success and last_error:
                 raise last_error
 
-            if not self.is_cancelled:
-                self.save_path = process_download_post_processing(
-                    self, self.save_path, self.sub_lang, self.format_code,
-                    cancel_check=lambda: getattr(self, 'is_cancelled', False)
-                )
-
-            if not self.is_cancelled:
-                self.finished_signal.emit(self.save_path)
-                self.emit_done_status()
+            self._finalize_download()
 
         except Exception as e:
             raw_err = str(e)
@@ -548,14 +554,7 @@ class DownloadWorker(QThread):
                 fallback_args = self._build_cli_args(base_path, skip_subs=True)
                 try:
                     self._run_download_process(fallback_args)
-                    if not self.is_cancelled:
-                        self.save_path = process_download_post_processing(
-                            self, self.save_path, self.sub_lang, self.format_code,
-                            cancel_check=lambda: getattr(self, 'is_cancelled', False)
-                        )
-                    if not self.is_cancelled:
-                        self.finished_signal.emit(self.save_path)
-                        self.emit_done_status()
+                    self._finalize_download()
                 except Exception as retry_e:
                     retry_raw_err = str(retry_e)
                     retry_err_msg = self.clean_ansi(retry_raw_err)
@@ -592,14 +591,7 @@ class DownloadWorker(QThread):
                         self.progress_signal.emit(0)
                         fallback_args = self._build_cli_args(base, format_override=fallback_fmt)
                         self._run_download_process(fallback_args)
-                        if not self.is_cancelled:
-                            self.save_path = process_download_post_processing(
-                                self, self.save_path, self.sub_lang, self.format_code,
-                                cancel_check=lambda: getattr(self, 'is_cancelled', False)
-                            )
-                        if not self.is_cancelled:
-                            self.finished_signal.emit(self.save_path)
-                            self.emit_done_status()
+                        self._finalize_download()
                     except Exception as retry_e:
                         retry_raw_err = str(retry_e)
                         retry_err_msg = self.clean_ansi(retry_raw_err)
