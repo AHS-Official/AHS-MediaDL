@@ -90,11 +90,11 @@ STRINGS = {
     "clipboard_quick_download": "Download Copied Link Now",
     
     # حالات خيوط المعالجة (Workers Status)
-    "status_waiting_queue": "Waiting in queue...",
+    "status_waiting_queue": "Downloading...",
     "status_processing": "Processing...",
     "status_downloading": "⏳ Downloading...",
     "status_downloading_video": "⏳ Downloading video...",
-    "status_downloading_audio": "⏳ Downloading audio...",
+    "status_downloading_audio": "Downloading audio...",
     "status_downloading_subs": "⏳ Downloading subtitles...",
     "status_speed": "Speed",
     "status_eta": "ETA",
@@ -419,5 +419,7 @@ STRINGS = {
     "playlist_selected_count": "Selected: {} of {} videos",
     "playlist_videos_count": "{} videos",
     "playlist_calculating": "Calculating...",
-    "fetching_subtitles": "Fetching subtitles..."
+    "fetching_subtitles": "Fetching subtitles...",
+    "setup_checking_tools": "Checking missing tools...",
+    "setup_connecting": "Connecting to server...",
 }

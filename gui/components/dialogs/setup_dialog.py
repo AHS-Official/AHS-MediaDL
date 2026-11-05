@@ -15,6 +15,7 @@ from PyQt6.QtGui import QIcon, QPixmap
 
 from managers.binary_manager import BinaryManager, BinaryDownloaderWorker
 from utils.helpers import resource_path, get_current_theme_color, get_colored_icon
+from utils.theme import get_accent_hex
 from utils.locales import tr
 from utils.logger import logger
 
@@ -66,7 +67,7 @@ class SetupDialog(QDialog):
                 height: 18px;
             }}
             QProgressBar::chunk {{
-                background-color: #3b82f6;
+                background-color: {get_accent_hex()};
                 border-radius: 5px;
             }}
             QPushButton {{
@@ -119,7 +120,7 @@ class SetupDialog(QDialog):
         card_layout.addWidget(self.p_bar)
 
         # Status text
-        self.lbl_status = QLabel("⏳ Checking missing tools...", self)
+        self.lbl_status = QLabel("⏳ " + tr("setup_checking_tools", "Checking missing tools..."), self)
         self.lbl_status.setStyleSheet("font-size: 11px;")
         card_layout.addWidget(self.lbl_status)
 
@@ -128,7 +129,7 @@ class SetupDialog(QDialog):
         self.btn_layout.setSpacing(10)
 
         self.btn_retry = QPushButton(tr("setup_retry", "Retry"), self)
-        self.btn_retry.setStyleSheet("background-color: #3b82f6; color: white; border: none;")
+        self.btn_retry.setStyleSheet(f"background-color: {get_accent_hex()}; color: white; border: none;")
         self.btn_retry.clicked.connect(self.start_download)
         self.btn_retry.hide()
         self.btn_layout.addWidget(self.btn_retry)
@@ -160,7 +161,7 @@ class SetupDialog(QDialog):
 
         self.btn_retry.hide()
         self.btn_browse.hide()
-        self.lbl_status.setText("⏳ Connecting to server...")
+        self.lbl_status.setText("⏳ " + tr("setup_connecting", "Connecting to server..."))
         self.lbl_status.setStyleSheet("font-size: 11px;")
         self.p_bar.setValue(5)
 

@@ -419,7 +419,9 @@ STRINGS = {
     "playlist_selected_count": "المحدد: {} من {} فيديو",
     "playlist_videos_count": "{} فيديو",
     "playlist_calculating": "جاري الحساب...",
-    "fetching_subtitles": "جاري فحص الترجمة..."
+    "fetching_subtitles": "جاري فحص الترجمة...",
+    "setup_checking_tools": "جاري فحص الأدوات المفقودة...",
+    "setup_connecting": "جاري الاتصال بالخادم...",
 }
 
 
