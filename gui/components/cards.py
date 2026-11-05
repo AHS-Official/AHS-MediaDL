@@ -659,9 +659,13 @@ class HistoryCard(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.bg_frame.setGeometry(0, 0, self.width(), self.height())
-        self.content_frame.setGeometry(self._current_x, 0, self.width(), self.height())
-
+        new_size = (self.width(), self.height())
+        # نحدث الجيومتري بس لو الحجم اتغير فعلاً
+        if getattr(self, '_last_resize', None) != new_size:
+            self._last_resize = new_size
+            self.bg_frame.setGeometry(0, 0, self.width(), self.height())
+            self.content_frame.setGeometry(self._current_x, 0, self.width(), self.height())
+ 
     def set_selection_mode(self, enabled):
         self.selection_mode = enabled
         if enabled:
