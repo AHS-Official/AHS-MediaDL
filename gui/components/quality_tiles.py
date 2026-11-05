@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
 from PyQt6.QtGui import QColor, QPainter, QPen, QBrush, QFont
 
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
 from utils.theme import get_accent_hex
 from utils.locales import tr
 import re
@@ -206,7 +206,7 @@ class QualityTileWidget(QFrame):
             if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
                 return p.main_app.theme_manager.get_actual_theme() == "dark"
             p = p.parent()
-        return get_current_theme_color() == "#f1f5f9"
+        return is_dark_theme()  # Fallback to global theme check
 
     def _apply_style(self):
         is_dark = self._get_is_dark()
@@ -339,7 +339,7 @@ class QualityTileSkeleton(QFrame):
             if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
                 return p.main_app.theme_manager.get_actual_theme() == "dark"
             p = p.parent()
-        return get_current_theme_color() == "#f1f5f9"
+        return is_dark_theme()
 
     def _apply_style(self):
         is_dark = self._get_is_dark()
@@ -612,7 +612,7 @@ class SkeletonVideoCard(QFrame):
             if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
                 return p.main_app.theme_manager.get_actual_theme() == "dark"
             p = p.parent()
-        return get_current_theme_color() == "#f1f5f9"
+        return is_dark_theme()
 
     def _pulse_tick(self):
         self._alpha += 4 * self._direction

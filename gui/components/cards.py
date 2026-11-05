@@ -980,10 +980,13 @@ class SearchResultCard(QFrame):
             """)
         else:
             self.badge.setText(tr("badge_video", "Video"))
-            self.badge.setStyleSheet("""
-                background-color: rgba(59, 130, 246, 0.12);
-                color: #3b82f6;
-                border: 1px solid rgba(59, 130, 246, 0.25);
+            from utils.theme import get_accent_hex, hex_to_rgb
+            _acc = get_accent_hex()
+            _rgb = hex_to_rgb(_acc)
+            self.badge.setStyleSheet(f"""
+                background-color: rgba({_rgb[0]}, {_rgb[1]}, {_rgb[2]}, 0.12);
+                color: {_acc};
+                border: 1px solid rgba({_rgb[0]}, {_rgb[1]}, {_rgb[2]}, 0.25);
                 border-radius: 4px;
                 padding: 1px 6px;
                 font-size: 10px;

@@ -14,7 +14,7 @@ from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 
 from managers.binary_manager import BinaryManager, BinaryDownloaderWorker
-from utils.helpers import resource_path, get_current_theme_color, get_colored_icon
+from utils.helpers import resource_path, get_current_theme_color, get_colored_icon, is_dark_theme
 from utils.theme import get_accent_hex
 from utils.locales import tr
 from utils.logger import logger
@@ -36,7 +36,7 @@ class SetupDialog(QDialog):
         self.start_download()
 
     def initUI(self):
-        is_dark = get_current_theme_color() == "#f1f5f9"
+        is_dark = is_dark_theme()
         bg_color = "#0b0f19" if is_dark else "#f8fafc"
         bg_card = "#131926" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"

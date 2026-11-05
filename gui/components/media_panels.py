@@ -22,7 +22,7 @@ from gui.components.common import (
 from gui.components.quality_tiles import QualityGridWidget
 from utils.helpers import (
     get_colored_icon, get_current_theme_color,
-    get_full_language_name, clean_and_shorten_title
+    get_full_language_name, clean_and_shorten_title, is_dark_theme
 )
 from utils.theme import get_accent_hex
 from utils.locales import tr
@@ -1088,8 +1088,7 @@ class PlaylistItemSkeleton(QFrame):
             if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
                 return p.main_app.theme_manager.get_actual_theme() == "dark"
             p = p.parent()
-        return get_current_theme_color() == "#f1f5f9"
-
+        return is_dark_theme()
     def _apply_style(self):
         is_dark = self._get_is_dark()
         a_frac = self._alpha / 255.0

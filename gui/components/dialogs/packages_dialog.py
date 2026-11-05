@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QCheckBox, QWidget, QMenu, QApplication)
 from PyQt6.QtCore import Qt, QSize, QUrl
 from PyQt6.QtGui import QDesktopServices, QAction
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
 from utils.theme import get_accent_hex
 from utils.locales import tr
 
@@ -93,7 +93,7 @@ class PackagesDialog(QDialog):
 
     def initUI(self):
         acc = get_accent_hex()
-        is_dark = get_current_theme_color() == "#f1f5f9"
+        is_dark = is_dark_theme()
         bg_color = "#0b0f19" if is_dark else "#f8fafc"
         bg_card = "#131926" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
@@ -179,17 +179,18 @@ class PackagesDialog(QDialog):
         self.auto_collect_sw = QCheckBox(tr("auto_collect_links_label", "Auto-collect copied links"))
         self.auto_collect_sw.setToolTip(tr("auto_collect_links_tooltip"))
         self.auto_collect_sw.setChecked(is_auto_collect)
-        self.auto_collect_sw.setStyleSheet("""
-            QCheckBox {
-                color: #94a3b8;
+        sub_text_color = "#94a3b8" if is_dark else "#64748b"
+        self.auto_collect_sw.setStyleSheet(f"""
+            QCheckBox {{
+                color: {sub_text_color};
                 font-size: 12px;
                 font-weight: bold;
                 background: transparent;
-            }
-            QCheckBox::indicator {
+            }}
+            QCheckBox::indicator {{
                 width: 16px;
                 height: 16px;
-            }
+            }}
         """)
         self.auto_collect_sw.toggled.connect(self._on_auto_collect_toggled)
         top_layout.addWidget(self.auto_collect_sw)
@@ -269,22 +270,28 @@ class PackagesDialog(QDialog):
 
         url = widget.url
         menu = QMenu(self)
-        menu.setStyleSheet("""
-            QMenu {
-                background-color: #1e293b;
-                color: #f8fafc;
-                border: 1px solid #334155;
+        from utils.helpers import is_dark_theme
+        menu_is_dark = is_dark_theme()
+        menu_bg = "#1e293b" if menu_is_dark else "#ffffff"
+        menu_text = "#f8fafc" if menu_is_dark else "#0f172a"
+        menu_border = "#334155" if menu_is_dark else "#cbd5e1"
+        acc_hex = get_accent_hex()
+        menu.setStyleSheet(f"""
+            QMenu {{
+                background-color: {menu_bg};
+                color: {menu_text};
+                border: 1px solid {menu_border};
                 border-radius: 8px;
                 padding: 4px;
-            }
-            QMenu::item {
+            }}
+            QMenu::item {{
                 padding: 6px 16px;
                 border-radius: 4px;
-            }
-            QMenu::item:selected {
-                background-color: #3b82f6;
+            }}
+            QMenu::item:selected {{
+                background-color: {acc_hex};
                 color: #ffffff;
-            }
+            }}
         """)
 
         copy_act = QAction(get_colored_icon("assets/icons/clipboard.svg", "#ffffff"), tr("ctx_copy_link", "Copy Link"), self)

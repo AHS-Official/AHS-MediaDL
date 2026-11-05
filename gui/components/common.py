@@ -4,7 +4,7 @@ from datetime import datetime
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame, QPushButton
 from PyQt6.QtCore import Qt, QSize, QTimer, QRect
 from PyQt6.QtGui import QPainter, QColor, QPen, QTextLayout, QTextOption
-from utils.helpers import get_colored_icon, get_current_theme_color, resource_path
+from utils.helpers import get_colored_icon, get_current_theme_color, resource_path, is_dark_theme
 
 def get_relative_time(upload_date_str):
     """يُحوِّل صيغة تاريخ الـ yt-dlp (YYYYMMDD) إلى صيغة نسبية مثل 'قبل 9 أيام'."""

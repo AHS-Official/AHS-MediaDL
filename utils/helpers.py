@@ -251,9 +251,10 @@ def open_file_or_folder(path: str, select_file: bool = False) -> None:
         else:
             subprocess.Popen(['open', path])
 
-def get_current_theme_color() -> str:
+def is_dark_theme() -> bool:
     """
-    Returns default icon/text color hex based on active settings theme in memory.
+    Returns True if the current theme is dark, False if light.
+    Robust detection that survives hex value changes.
     """
     try:
         from managers.settings_manager import SettingsManager
@@ -262,7 +263,13 @@ def get_current_theme_color() -> str:
         theme = "auto"
     if theme == "auto":
         theme = detect_system_theme()
-    return "#f1f5f9" if theme == "dark" else "#0f172a"
+    return theme == "dark"
+
+def get_current_theme_color() -> str:
+    """
+    Returns default icon/text color hex based on active settings theme.
+    """
+    return "#f1f5f9" if is_dark_theme() else "#0f172a"
 
 def get_full_language_name(code: str) -> str:
     """

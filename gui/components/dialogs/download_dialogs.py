@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
 from PyQt6.QtCore import Qt, QSize, QThreadPool
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
+from utils.theme import get_accent_hex
 from utils.locales import tr
 
 
@@ -43,7 +44,8 @@ class QualitySelectionDialog(QDialog):
         self.center_on_parent()
 
     def initUI(self):
-        is_dark = get_current_theme_color() == "#f1f5f9"
+        is_dark = is_dark_theme()
+        accent = get_accent_hex()
         bg_card = "#0d1527" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
         text_color = "#f1f5f9" if is_dark else "#0f172a"
@@ -65,8 +67,8 @@ class QualitySelectionDialog(QDialog):
             }} 
             QPushButton:hover {{ 
                 background-color: rgba(59, 130, 246, 0.1);
-                border: 1px solid #3b82f6;
-            }} 
+                border: 1px solid {accent};
+            }}  
         """)
 
         self.layout = QVBoxLayout(self)
@@ -93,7 +95,7 @@ class QualitySelectionDialog(QDialog):
                 border: none;
             }}
             QProgressBar::chunk {{
-                background-color: #3b82f6;
+                background-color: {accent};
                 border-radius: 4px;
             }}
         """)
@@ -379,7 +381,8 @@ class PlaylistSelectionDialog(QDialog):
         self.center_on_parent()
 
     def initUI(self):
-        is_dark = get_current_theme_color() == "#f1f5f9"
+        is_dark = is_dark_theme()
+        accent = get_accent_hex()
         self.bg_color = "#0d1527" if is_dark else "#ffffff"
         self.bg_card  = "#0d1527" if is_dark else "#ffffff"
         self.border_color = "#1e293b" if is_dark else "#e2e8f0"
@@ -401,7 +404,7 @@ class PlaylistSelectionDialog(QDialog):
             }}
             QPushButton:hover {{
                 background-color: rgba(59, 130, 246, 0.1);
-                border: 1px solid #3b82f6;
+                border: 1px solid {accent};
             }}
         """)
 
@@ -428,7 +431,7 @@ class PlaylistSelectionDialog(QDialog):
                 border-radius: 4px; border: none;
             }}
             QProgressBar::chunk {{
-                background-color: #3b82f6;
+                background-color: {accent};
                 border-radius: 4px;
             }}
         """)
