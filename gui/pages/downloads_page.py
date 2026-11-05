@@ -188,20 +188,26 @@ class DownloadsPage(QWidget):
     def _refresh_stats(self):
         if not self.isVisible():
             return
+        from PyQt6 import sip
         cards = self.get_download_cards()
         active_count = 0
-        latest_speed = ""
+        total_speed_bps = 0.0
         for card in cards:
             if hasattr(card, 'btn_cancel') and card.btn_cancel.isVisible():
                 active_count += 1
-                if hasattr(card, 'worker') and card.worker and hasattr(card.worker, 'current_speed_str'):
-                    sp = getattr(card.worker, 'current_speed_str', '')
-                    if sp and sp not in ("N/A", "0B/s", "0.0B/s"):
-                        latest_speed = sp
+                worker = getattr(card, 'worker', None)
+                if worker and not sip.isdeleted(worker):
+                    total_speed_bps += float(getattr(worker, 'current_speed_bps', 0) or 0)
 
         if active_count > 0:
-            if latest_speed:
-                self.lbl_total_speed.setText(f"🚀 {latest_speed}")
+            if total_speed_bps > 0:
+                kb = total_speed_bps / 1024
+                mb = kb / 1024
+                if mb >= 1.0:
+                    speed_str = f"{mb:.1f} MB/s"
+                else:
+                    speed_str = f"{kb:.0f} KB/s"
+                self.lbl_total_speed.setText(f"🚀 {speed_str}")
                 self.lbl_total_speed.show()
             else:
                 self.lbl_total_speed.hide()
