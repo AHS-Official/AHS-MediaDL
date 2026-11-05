@@ -12,7 +12,6 @@ from utils.locales import tr
 from utils.helpers import get_colored_icon, get_current_theme_color
 from utils.theme import get_accent_hex, hex_to_rgb
 
-
 class DeleteConfirmDialog(QDialog):
     """نافذة تأكيد مخصصة للاختيار بين حذف السجل فقط أو حذف السجل مع الملف الأصلي من القرص."""
     def __init__(self, count=1, parent=None):
@@ -26,15 +25,21 @@ class DeleteConfirmDialog(QDialog):
 
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
+        is_dark = (get_current_theme_color() == "#f1f5f9")
+        
+        bg_color = "#0f172a" if is_dark else "#ffffff"
+        border_color = "#1e293b" if is_dark else "#e2e8f0"
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        text_secondary = "#94a3b8" if is_dark else "#64748b"
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: #0f172a;
-                border: 1px solid #1e293b;
+                background-color: {bg_color};
+                border: 1px solid {border_color};
                 border-radius: 12px;
             }}
             QLabel {{
-                color: #f8fafc;
+                color: {text_color};
                 border: none;
                 background: transparent;
             }}
@@ -58,7 +63,6 @@ class DeleteConfirmDialog(QDialog):
         icon_lbl.setPixmap(get_colored_icon("assets/icons/trash.svg", "#ef4444").pixmap(28, 28))
         header_layout.addWidget(icon_lbl)
 
-
         title_lbl = QLabel(tr("delete_dialog_title", "Confirm Delete"))
         t_font = title_lbl.font()
         t_font.setBold(True)
@@ -72,7 +76,7 @@ class DeleteConfirmDialog(QDialog):
         msg_text = tr("delete_dialog_msg", "How would you like to delete the selected items ({count})?").format(count=count)
         body_lbl = QLabel(msg_text)
         body_lbl.setWordWrap(True)
-        body_lbl.setStyleSheet("color: #94a3b8; font-size: 13px;")
+        body_lbl.setStyleSheet(f"color: {text_secondary}; font-size: 13px;")
         layout.addWidget(body_lbl)
 
         # Action Buttons
@@ -81,48 +85,40 @@ class DeleteConfirmDialog(QDialog):
 
         # Option 1: Delete history only
         self.btn_hist_only = QPushButton(tr("btn_delete_history_only", "Delete from History Only"))
-        self.btn_hist_only.setStyleSheet("""
-            QPushButton {
-                background-color: #1e293b;
-                color: #f8fafc;
-                border: 1px solid #334155;
-            }
-            QPushButton:hover {
-                background-color: #334155;
-                border-color: #475569;
-            }
-        """)
+        if is_dark:
+            self.btn_hist_only.setStyleSheet("""
+                QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+                QPushButton:hover { background-color: #334155; border-color: #475569; }
+            """)
+        else:
+            self.btn_hist_only.setStyleSheet("""
+                QPushButton { background-color: #f1f5f9; color: #0f172a; border: 1px solid #cbd5e1; }
+                QPushButton:hover { background-color: #e2e8f0; border-color: #94a3b8; }
+            """)
         self.btn_hist_only.clicked.connect(self._on_hist_only)
         btns_layout.addWidget(self.btn_hist_only)
 
         # Option 2: Delete history and file
         self.btn_hist_and_file = QPushButton(tr("btn_delete_history_and_file", "Delete from History & Disk"))
         self.btn_hist_and_file.setStyleSheet("""
-            QPushButton {
-                background-color: #ef4444;
-                color: #ffffff;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #dc2626;
-            }
+            QPushButton { background-color: #ef4444; color: #ffffff; border: none; }
+            QPushButton:hover { background-color: #dc2626; }
         """)
         self.btn_hist_and_file.clicked.connect(self._on_hist_and_file)
         btns_layout.addWidget(self.btn_hist_and_file)
 
         # Option 3: Cancel
         self.btn_cancel = QPushButton(tr("btn_cancel_selection", "Cancel"))
-        self.btn_cancel.setStyleSheet("""
-            QPushButton {
-                background-color: transparent;
-                color: #94a3b8;
-                border: 1px solid transparent;
-            }
-            QPushButton:hover {
-                color: #f8fafc;
-                background-color: rgba(255, 255, 255, 0.05);
-            }
-        """)
+        if is_dark:
+            self.btn_cancel.setStyleSheet("""
+                QPushButton { background-color: transparent; color: #94a3b8; border: 1px solid transparent; }
+                QPushButton:hover { color: #f8fafc; background-color: rgba(255, 255, 255, 0.05); }
+            """)
+        else:
+            self.btn_cancel.setStyleSheet("""
+                QPushButton { background-color: transparent; color: #64748b; border: 1px solid transparent; }
+                QPushButton:hover { color: #0f172a; background-color: rgba(0, 0, 0, 0.05); }
+            """)
         self.btn_cancel.clicked.connect(self.reject)
         btns_layout.addWidget(self.btn_cancel)
 
@@ -150,15 +146,24 @@ class DetailsDialog(QDialog):
 
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
+        is_dark = (get_current_theme_color() == "#f1f5f9")
+        
+        bg_color = "#0f172a" if is_dark else "#ffffff"
+        border_color = "#1e293b" if is_dark else "#e2e8f0"
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        text_secondary = "#94a3b8" if is_dark else "#64748b"
+        container_bg = "#1e293b" if is_dark else "#f8fafc"
+        btn_bg = "#334155" if is_dark else "#e2e8f0"
+        btn_border = "#475569" if is_dark else "#cbd5e1"
 
         self.setStyleSheet(f"""
             QDialog {{
-                background-color: #0f172a;
-                border: 1px solid #1e293b;
+                background-color: {bg_color};
+                border: 1px solid {border_color};
                 border-radius: 12px;
             }}
             QLabel {{
-                color: #f8fafc;
+                color: {text_color};
                 border: none;
                 background: transparent;
             }}
@@ -174,7 +179,7 @@ class DetailsDialog(QDialog):
         layout.setContentsMargins(24, 20, 24, 20)
         layout.setSpacing(16)
 
-        # Header Area (Info Icon + Title + Media Badge)
+        # Header Area
         top_layout = QHBoxLayout()
         top_layout.setSpacing(10)
 
@@ -196,7 +201,7 @@ class DetailsDialog(QDialog):
         media_type = item_data.get('type', 'video')
         type_str = tr("badge_video", "Video") if media_type == 'video' else tr("badge_audio", "Audio")
         badge_lbl = QLabel(type_str)
-        badge_color = acc if media_type == 'video' else "#3b82f6"
+        badge_color = acc
         b_rgb = hex_to_rgb(badge_color)
         badge_lbl.setStyleSheet(f"""
             background-color: rgba({b_rgb[0]}, {b_rgb[1]}, {b_rgb[2]}, 0.15);
@@ -214,16 +219,13 @@ class DetailsDialog(QDialog):
         thumb_path = item_data.get('thumb_path', '')
         preview_frame = QFrame()
         preview_frame.setObjectName("PreviewFrame")
-        preview_frame.setStyleSheet("""
-            QFrame#PreviewFrame {
-                background-color: #1e293b;
+        preview_frame.setStyleSheet(f"""
+            QFrame#PreviewFrame {{
+                background-color: {container_bg};
                 border-radius: 10px;
                 border: none;
-            }
-            QLabel {
-                border: none;
-                background: transparent;
-            }
+            }}
+            QLabel {{ border: none; background: transparent; }}
         """)
         p_layout = QHBoxLayout(preview_frame)
         p_layout.setContentsMargins(12, 12, 12, 12)
@@ -231,7 +233,7 @@ class DetailsDialog(QDialog):
 
         thumb_lbl = QLabel()
         thumb_lbl.setFixedSize(120, 68)
-        thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #0f172a; border: none;")
+        thumb_lbl.setStyleSheet(f"border-radius: 6px; background-color: {bg_color}; border: none;")
         thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         from PyQt6.QtGui import QPixmap, QPainter, QColor
@@ -256,14 +258,13 @@ class DetailsDialog(QDialog):
 
         p_layout.addWidget(thumb_lbl)
 
-        # Title inside preview box
         from gui.components.common import MultiLineElidedLabel
         title_box = MultiLineElidedLabel(item_data.get('title', tr("unknown_title")))
         tb_font = title_box.font()
         tb_font.setBold(True)
         tb_font.setPointSize(tb_font.pointSize() + 1)
         title_box.setFont(tb_font)
-        title_box.setStyleSheet("color: #f8fafc; border: none; background: transparent;")
+        title_box.setStyleSheet(f"color: {text_color}; border: none; background: transparent;")
         p_layout.addWidget(title_box, 1)
 
         layout.addWidget(preview_frame)
@@ -271,34 +272,30 @@ class DetailsDialog(QDialog):
         # Detail Rows Container
         details_container = QFrame()
         details_container.setObjectName("DetailsContainer")
-        details_container.setStyleSheet("""
-            QFrame#DetailsContainer {
-                background-color: #1e293b;
+        details_container.setStyleSheet(f"""
+            QFrame#DetailsContainer {{
+                background-color: {container_bg};
                 border-radius: 10px;
                 border: none;
-            }
-            QLabel {
-                border: none;
-                background: transparent;
-            }
+            }}
+            QLabel {{ border: none; background: transparent; }}
         """)
         dc_layout = QVBoxLayout(details_container)
         dc_layout.setContentsMargins(16, 16, 16, 16)
         dc_layout.setSpacing(12)
 
-        # Row helper
         def add_row(label_text, value_text, copy_btn=False, open_btn=False, action_fn=None):
             row = QHBoxLayout()
             row.setSpacing(10)
             lbl = QLabel(f"<b>{label_text}:</b>")
-            lbl.setStyleSheet("color: #94a3b8; font-size: 12px; border: none; background: transparent;")
+            lbl.setStyleSheet(f"color: {text_secondary}; font-size: 12px; border: none; background: transparent;")
             lbl.setFixedWidth(110)
             row.addWidget(lbl)
 
             val = QLabel(value_text)
             val.setWordWrap(True)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            val.setStyleSheet("color: #e2e8f0; font-size: 12px; border: none; background: transparent;")
+            val.setStyleSheet(f"color: {text_color}; font-size: 12px; border: none; background: transparent;")
             row.addWidget(val, 1)
 
             if copy_btn:
@@ -310,9 +307,7 @@ class DetailsDialog(QDialog):
                         background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.2);
                         color: {acc}; border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.4);
                     }}
-                    QPushButton:hover {{
-                        background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.35);
-                    }}
+                    QPushButton:hover {{ background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.35); }}
                 """)
                 if action_fn:
                     btn_c.clicked.connect(action_fn)
@@ -322,11 +317,9 @@ class DetailsDialog(QDialog):
                 btn_o = QPushButton(tr("details_open_folder", "Open Folder"))
                 btn_o.setIcon(get_colored_icon("assets/icons/folder-open.svg", "#ffffff"))
                 btn_o.setIconSize(QSize(15, 15))
-                btn_o.setStyleSheet("""
-                    QPushButton {
-                        background-color: #334155; color: #f8fafc; border: 1px solid #475569;
-                    }
-                    QPushButton:hover { background-color: #475569; }
+                btn_o.setStyleSheet(f"""
+                    QPushButton {{ background-color: {btn_bg}; color: {text_color}; border: 1px solid {btn_border}; }}
+                    QPushButton:hover {{ background-color: {btn_border}; }}
                 """)
                 if action_fn:
                     btn_o.clicked.connect(action_fn)
@@ -341,35 +334,31 @@ class DetailsDialog(QDialog):
         if item_data.get('duration'):
             add_row(tr("details_duration", "Duration"), item_data.get('duration'))
 
-        # Source URL
         url = item_data.get('url', '')
         if url:
             add_row(tr("details_source_link", "Source Link"), url, copy_btn=True, action_fn=self._copy_link)
 
-        # Save Path
         save_path = item_data.get('save_path', '')
         if save_path:
             add_row(tr("details_save_path", "Save Path"), save_path, open_btn=True, action_fn=self._open_folder)
 
         layout.addWidget(details_container)
 
-        # Footer Area (Single Cancel / Close Button)
+        # Footer Area
         footer_layout = QHBoxLayout()
         footer_layout.addStretch()
 
         btn_cancel = QPushButton(tr("btn_cancel_selection", "Cancel"))
         btn_cancel.setFixedSize(110, 36)
-        btn_cancel.setStyleSheet("""
-            QPushButton {
-                background-color: #334155;
-                color: #f8fafc;
-                border: 1px solid #475569;
+        btn_cancel.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {btn_bg};
+                color: {text_color};
+                border: 1px solid {btn_border};
                 border-radius: 8px;
                 font-weight: bold;
-            }
-            QPushButton:hover {
-                background-color: #475569;
-            }
+            }}
+            QPushButton:hover {{ background-color: {btn_border}; }}
         """)
         btn_cancel.clicked.connect(self.reject)
         footer_layout.addWidget(btn_cancel)
@@ -397,8 +386,6 @@ class DetailsDialog(QDialog):
                 subprocess.Popen(['xdg-open', folder_path])
             elif sys.platform == 'darwin':
                 subprocess.Popen(['open', folder_path])
-
-
 
 class HistoryPage(QWidget):
 
