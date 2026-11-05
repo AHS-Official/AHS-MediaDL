@@ -160,16 +160,17 @@ class DownloadsPopup(QFrame):
         self.p_bar.setMinimumHeight(10)
         self.p_bar.setMaximumHeight(10)
         self.p_bar.setTextVisible(False)
-        self.p_bar.setStyleSheet("""
-            QProgressBar {
+        from utils.theme import get_accent_hex
+        self.p_bar.setStyleSheet(f"""
+            QProgressBar {{
                 background-color: rgba(128, 128, 128, 0.15);
                 border-radius: 5px;
                 border: none;
-            }
-            QProgressBar::chunk {
-                background-color: #3b82f6;
+            }}
+            QProgressBar::chunk {{
+                background-color: {get_accent_hex()};
                 border-radius: 5px;
-            }
+            }}
         """)
         layout.addWidget(self.p_bar)
         bottom_layout = QHBoxLayout()
@@ -488,9 +489,21 @@ class NetworkStatsDialog(QFrame):
         
     def _setup_ui(self):
         accent_hex = get_accent_hex()
+        from managers.settings_manager import SettingsManager
+        from utils.helpers import detect_system_theme
+        
+        theme = SettingsManager().get("theme", "auto")
+        if theme == "auto":
+            theme = detect_system_theme()
+        is_dark = (theme == "dark")
+        
+        text_color = "white" if is_dark else "#0f172a"
+        sub_text = "#94a3b8" if is_dark else "#64748b"
+        line_color = "rgba(255, 255, 255, 0.1)" if is_dark else "rgba(0, 0, 0, 0.1)"
+        
         self.setStyleSheet(f"""
             QLabel {{
-                color: white;
+                color: {text_color};
                 background: transparent;
                 border: none;
             }}
@@ -501,7 +514,7 @@ class NetworkStatsDialog(QFrame):
             }}
             QLabel#SubTitle {{
                 font-size: 11px;
-                color: #94a3b8;
+                color: {sub_text};
             }}
             QLabel#Value {{
                 font-size: 13px;
@@ -526,7 +539,7 @@ class NetworkStatsDialog(QFrame):
         self.lbl_tx_speed = QLabel("↑ 0 KB/s")
         self.lbl_rx_speed.setObjectName("Value")
         self.lbl_tx_speed.setObjectName("Value")
-        self.lbl_tx_speed.setStyleSheet("color: #94a3b8;")
+        self.lbl_tx_speed.setStyleSheet(f"color: {sub_text};")
         speeds_layout.addWidget(self.lbl_rx_speed)
         speeds_layout.addStretch()
         speeds_layout.addWidget(self.lbl_tx_speed)
@@ -534,7 +547,7 @@ class NetworkStatsDialog(QFrame):
         
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet("background-color: rgba(255, 255, 255, 0.1); border: none;")
+        line.setStyleSheet(f"background-color: {line_color}; border: none;")
         layout.addWidget(line)
         
         session_layout = QHBoxLayout()
@@ -582,10 +595,26 @@ class NetworkStatsDialog(QFrame):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setBrush(QColor(30, 41, 59, 250))
-        painter.setPen(QPen(QColor(255, 255, 255, 40), 1))
+        
+        from managers.settings_manager import SettingsManager
+        from utils.helpers import detect_system_theme
+        
+        theme = SettingsManager().get("theme", "auto")
+        if theme == "auto":
+            theme = detect_system_theme()
+        is_dark = (theme == "dark")
+        
+        if is_dark:
+            bg_color = QColor(30, 41, 59, 250)
+            border_color = QColor(255, 255, 255, 40)
+        else:
+            bg_color = QColor(248, 250, 252, 250)
+            border_color = QColor(0, 0, 0, 40)
+            
+        painter.setBrush(bg_color)
+        painter.setPen(QPen(border_color, 1))
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 12, 12)
-
+    
     def showEvent(self, event):
         self.refresh_stats()
         self.update_timer.start(1000)
