@@ -22,8 +22,9 @@ from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, Playl
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from gui.components.quality_tiles import SkeletonVideoCard
 from utils.helpers import (
-    clean_and_shorten_title, get_colored_icon, get_current_theme_color
+    clean_and_shorten_title, get_colored_icon, get_current_theme_color, hex_to_rgba
 )
+from utils.theme import get_accent_hex
 from utils.locales import tr
 
 
@@ -453,23 +454,24 @@ class SearchPage(QWidget):
         self.load_more_btn.clicked.connect(self.load_more_results)
         self.load_more_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.load_more_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.load_more_btn.setStyleSheet("""
-            QPushButton {
+        self.load_more_btn.setStyleSheet(f"""
+            QPushButton {{
                 background: transparent;
-                color: #3b82f6;
+                color: {get_accent_hex()};
                 border: none;
                 padding: 6px 12px;
                 font-size: 14px;
                 font-weight: bold;
                 text-decoration: underline;
-            }
-            QPushButton:hover {
-                color: #2563eb;
-            }
-            QPushButton:disabled {
+            }}
+            QPushButton:hover {{
+                color: {get_accent_hex()};
+                opacity: 0.8;
+            }}
+            QPushButton:disabled {{
                 color: gray;
                 text-decoration: none;
-            }
+            }}
         """)
         self.load_more_btn.hide()
         page_search_layout.addWidget(self.load_more_btn)
@@ -1251,7 +1253,7 @@ class SearchPage(QWidget):
                     border-radius: 25px;
                 }}
                 QFrame#SearchCapsule:hover {{
-                    border-color: rgba(59, 130, 246, 0.5);
+                    border-color: {hex_to_rgba(accent_hex, 0.5)};
                 }}
             """)
 
@@ -1267,7 +1269,7 @@ class SearchPage(QWidget):
             """)
 
         if hasattr(self, 'smart_paste_btn'):
-            paste_hover = "rgba(59, 130, 246, 0.15)" if is_dark else "rgba(59, 130, 246, 0.1)"
+            paste_hover = hex_to_rgba(accent_hex, 0.15 if is_dark else 0.1)
             self.smart_paste_btn.setStyleSheet(f"""
                 QPushButton#btn_smart_paste {{
                     background: transparent;
@@ -1284,13 +1286,13 @@ class SearchPage(QWidget):
         if hasattr(self, 'inspect_btn'):
             self.inspect_btn.setStyleSheet(f"""
                 QPushButton#btn_capsule_inspect {{
-                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3b82f6, stop:1 #1d4ed8);
+                    background: {accent_hex};
                     border: none;
-                    border-radius: 19px;
-                }}
-                QPushButton#btn_capsule_inspect:hover {{
-                    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #60a5fa, stop:1 #2563eb);
-                }}
+                border-radius: 19px;
+            }}
+            QPushButton#btn_capsule_inspect:hover {{
+                background: {hex_to_rgba(accent_hex, 0.8)};
+            }}
             """)
 
         if hasattr(self, 'guide_welcome_title'):
@@ -1300,8 +1302,8 @@ class SearchPage(QWidget):
 
         # Clipboard Card
         if hasattr(self, 'clipboard_card'):
-            clip_bg = "rgba(59, 130, 246, 0.08)" if is_dark else "rgba(59, 130, 246, 0.06)"
-            clip_border = "rgba(59, 130, 246, 0.35)" if is_dark else "rgba(59, 130, 246, 0.4)"
+            clip_bg = hex_to_rgba(accent_hex, 0.08)
+            clip_border = hex_to_rgba(accent_hex, 0.35)
             self.clipboard_card.setStyleSheet(f"""
                 QFrame#ClipboardHeroCard {{
                     background-color: {clip_bg};
@@ -1378,7 +1380,7 @@ class SearchPage(QWidget):
             }}
             QFrame#PlatformCard:hover {{
                 border: 1.5px solid {accent_hex};
-                background-color: {'rgba(59, 130, 246, 0.08)' if is_dark else '#f0fdf4'};
+                background-color: {hex_to_rgba(accent_hex, 0.08) if is_dark else hex_to_rgba(accent_hex, 0.05)};
             }}
         """
         if hasattr(self, 'platform_cards'):
@@ -1401,11 +1403,11 @@ class SearchPage(QWidget):
                 font-size: 12px;
             }}
             QPushButton#btn_cancel_inline:hover {{
-                background-color: rgba(59, 130, 246, 0.1);
-                border: 1px solid #3b82f6;
+                background-color: {hex_to_rgba(accent_hex, 0.1)};
+                border: 1px solid {accent_hex};
             }}
             QPushButton#btn_download_inline {{
-                background-color: #3b82f6;
+                background-color: {accent_hex};
                 color: white;
                 border: none;
                 border-radius: 8px;
