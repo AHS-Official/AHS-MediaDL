@@ -1,9 +1,11 @@
 """
 Utility functions and system helpers for AHS-MediaDL.
 """
+import threading
 
 # Cache for colored icons to avoid re-reading SVGs on every update
 _icon_cache = {}
+_icon_cache_lock = threading.Lock()
 
 import os
 import sys
@@ -92,8 +94,9 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     cache_key = (relative_path, color_hex)
     
     # لو الأيقونة موجودة في الكاش، رجعها فوراً
-    if cache_key in _icon_cache:
-        return QIcon(_icon_cache[cache_key])
+    with _icon_cache_lock:
+        if cache_key in _icon_cache:
+            return QIcon(_icon_cache[cache_key])
 
     # تحديد المسار
     path = resource_path(relative_path)
@@ -108,7 +111,8 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
         pixmap = QPixmap()
         if pixmap.loadFromData(ba, 'SVG'):
             # احفظ الأيقونة في الكاش عشان المرة الجاية
-            _icon_cache[cache_key] = pixmap
+            with _icon_cache_lock:
+                _icon_cache[cache_key] = pixmap
             return QIcon(pixmap)
     except Exception as e:
         from utils.logger import logger
