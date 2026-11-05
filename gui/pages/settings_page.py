@@ -46,14 +46,15 @@ class SettingsPage(QWidget):
         self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")
         top_bar.addWidget(self.title_lbl)
         self.toast_label = QLabel("")
-        self.toast_label.setStyleSheet("color: #e3a32e; font-weight: bold; margin-left: 15px;")
+        from utils.theme import get_accent_hex
+        self.toast_label.setStyleSheet(f"color: {get_accent_hex()}; font-weight: bold; margin-left: 15px;")
         top_bar.addWidget(self.toast_label)
         top_bar.addStretch()
         self.btn_restart = QPushButton(tr("btn_restart", "Restart Now"))
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()))
         self.btn_restart.setIconSize(QSize(16, 16))
         self.btn_restart.setMinimumWidth(140)
-        self.btn_restart.setStyleSheet("background-color: #e3a32e; color: #1e1f22; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
+        self.btn_restart.setStyleSheet(f"background-color: {get_accent_hex()}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
         self.btn_restart.hide()
         self.btn_restart.clicked.connect(self.restart_application)
         top_bar.addWidget(self.btn_restart)
@@ -1034,6 +1035,14 @@ class SettingsPage(QWidget):
     def update_accent_colors(self):
         from utils.theme import get_accent_hex
         acc = get_accent_hex()
+        
+        # ✅ جديد: تحديث زرار إعادة التشغيل والتوست
+        if hasattr(self, 'toast_label'):
+            self.toast_label.setStyleSheet(f"color: {acc}; font-weight: bold; margin-left: 15px;")
+        if hasattr(self, 'btn_restart'):
+            self.btn_restart.setStyleSheet(f"background-color: {acc}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
+        
+        # الكود القديم بتاع عناوين المجموعات
         if hasattr(self, 'group_box_titles'):
             for title in self.group_box_titles:
                 title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {acc}; margin-bottom: 5px; background: transparent; border: none;")
