@@ -1107,10 +1107,21 @@ class SearchResultCard(QFrame):
                 'duration': getattr(self, 'duration_sec', 0),
                 'entries_count': str(self.view_count) if getattr(self, 'is_playlist', False) else '',
             }
+            
+            import inspect
             try:
-                self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist, extra)
-            except TypeError:
-                self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist)
+                # نتحقق من بصمة الدالة بأمان قبل النداء بدل ما نمسك TypeError
+                sig = inspect.signature(self.download_callback)
+                params = list(sig.parameters.values())
+                accepts_extra = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params) or len(params) >= 5
+                
+                if accepts_extra:
+                    self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist, extra)
+                else:
+                    self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist)
+            except Exception as e:
+                from utils.logger import logger
+                logger.error(f"Error calling download_callback: {e}")
             
     def update_thumbnail(self, image_data):
         if image_data:
