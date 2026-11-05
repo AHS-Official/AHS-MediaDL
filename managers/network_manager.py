@@ -25,7 +25,11 @@ class _PingRunnable(QRunnable):
                 break
             except Exception:
                 pass
-        self.signals.result.emit(connected)
+        try:
+            self.signals.result.emit(connected)
+        except RuntimeError:
+            # التطبيق بيتقفل والـ signals اتمسحت، تجاهل بهدوء
+            pass
 
 class NetworkManager(QObject):
     connection_restored = pyqtSignal()
