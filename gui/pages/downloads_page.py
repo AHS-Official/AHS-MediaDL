@@ -284,11 +284,11 @@ class DownloadsPage(QWidget):
         self.check_empty_state()
 
     def update_theme(self):
-        is_dark = True
+        from utils.helpers import is_dark_theme
         if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
             is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         else:
-            is_dark = (get_current_theme_color() == "#f1f5f9")
+            is_dark = is_dark_theme()
 
         accent = get_accent_hex()
         rgb = hex_to_rgb(accent)

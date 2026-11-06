@@ -449,11 +449,12 @@ class VideoDownloader(QWidget):
             self.setStyleSheet(qss_content)
         except Exception:
             pass
+        from utils.theme import DARK, LIGHT
         actual_theme = theme_name
         if theme_name == "auto":
             from utils.helpers import detect_system_theme
             actual_theme = detect_system_theme()
-        icon_color = "#f1f5f9" if actual_theme == "dark" else "#0f172a"
+        icon_color = DARK["text_primary"] if actual_theme == "dark" else LIGHT["text_primary"]
         # Refresh nav icons with accent for active button
         self._refresh_nav_icons()
         menu_icon = "assets/icons/collapse.svg" if self.sidebar_expanded else "assets/icons/expand.svg"

@@ -1109,16 +1109,13 @@ class SearchResultCard(QFrame):
         self.thumb_lbl.setPixmap(placeholder_icon.pixmap(QSize(24, 24)))
                 
     def update_icon_colors(self, icon_color=None):
-        if icon_color == "#f1f5f9":
-            self.update_theme(is_dark=True)
-        elif icon_color == "#0f172a":
-            self.update_theme(is_dark=False)
-        else:
-            self.update_theme()
+        from utils.helpers import is_dark_theme
+        self.update_theme(is_dark=is_dark_theme())
 
     def update_theme(self, is_dark=None):
         from utils.theme import get_accent_hex, hex_to_rgb
         if is_dark is None:
+            from utils.helpers import is_dark_theme
             if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
                 is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
             else:
@@ -1127,8 +1124,7 @@ class SearchResultCard(QFrame):
                     self.main_app = win
                     is_dark = (win.theme_manager.get_actual_theme() == "dark")
                 else:
-                    from utils.helpers import get_current_theme_color
-                    is_dark = (get_current_theme_color() == "#f1f5f9")
+                    is_dark = is_dark_theme()
             
         accent = get_accent_hex()
         rgb = hex_to_rgb(accent)

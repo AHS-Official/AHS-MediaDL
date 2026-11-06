@@ -23,11 +23,12 @@ class DeleteConfirmDialog(QDialog):
         self.setFixedWidth(420)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
 
+        from utils.helpers import is_dark_theme
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
-        is_dark = (get_current_theme_color() == "#f1f5f9")
+        is_dark = is_dark_theme()
         
-        bg_color = "#0f172a" if is_dark else "#ffffff"
+        bg_color = "#17223a" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
         text_color = "#f8fafc" if is_dark else "#0f172a"
         text_secondary = "#94a3b8" if is_dark else "#64748b"
@@ -144,9 +145,10 @@ class DetailsDialog(QDialog):
         self.setFixedWidth(540)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
 
+        from utils.helpers import is_dark_theme
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
-        is_dark = (get_current_theme_color() == "#f1f5f9")
+        is_dark = is_dark_theme()
         
         bg_color = "#0f172a" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
