@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize
 from gui.components.cards import HistoryCard
 from utils.locales import tr
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
 from utils.theme import get_accent_hex, hex_to_rgb
 
 class DeleteConfirmDialog(QDialog):
@@ -408,14 +408,17 @@ class HistoryPage(QWidget):
         self.selection_bar.setObjectName("SelectionBar")
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
+        _is_dark = is_dark_theme()
+        _bar_bg = "#1e293b" if _is_dark else "#f1f5f9"
+        _bar_text = "#f8fafc" if _is_dark else "#0f172a"
         self.selection_bar.setStyleSheet(f"""
             QFrame#SelectionBar {{
-                background-color: #1e293b;
+                background-color: {_bar_bg};
                 border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.3);
                 border-radius: 8px;
             }}
             QLabel {{
-                color: #f8fafc;
+                color: {_bar_text};
                 font-weight: bold;
                 font-size: 13px;
             }}

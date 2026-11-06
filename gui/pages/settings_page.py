@@ -3,7 +3,7 @@ import os
 import sys
 import json
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QComboBox, QCheckBox, QSpinBox, QFontDialog, QMessageBox, QDoubleSpinBox, QFrame, QSplitter, QScrollArea, QFileDialog, QSlider
-from PyQt6.QtCore import Qt, QSize, QThread, pyqtSignal
+from PyQt6.QtCore import QTimer, Qt, QSize, QThread, pyqtSignal
 from PyQt6.QtGui import QFontDatabase, QIcon                                                 
 from utils.locales import tr                          
 from utils.helpers import resource_path, get_colored_icon, get_current_theme_color
@@ -14,6 +14,10 @@ class SettingsPage(QWidget):
     def __init__(self, main_app):
         super().__init__()
         self.main_app = main_app
+        self._appearance_debounce = QTimer(self)
+        self._appearance_debounce.setSingleShot(True)
+        self._appearance_debounce.setInterval(300)
+        self._appearance_debounce.timeout.connect(self._do_save_appearance)
         self.initUI()
 
     def create_group_box(self, title_text):
@@ -790,6 +794,10 @@ class SettingsPage(QWidget):
             "font_size": self.size_slider.value()
         })
         self.check_restart_required()
+        self._appearance_debounce.start()
+
+    def _do_save_appearance(self):
+        mgr = self.main_app.settings_manager
         self.main_app.apply_appearance(mgr.get("theme"), mgr.get("font_family"), mgr.get("font_size"))
 
     def toggle_path_widgets_visibility(self):

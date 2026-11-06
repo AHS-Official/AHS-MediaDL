@@ -197,6 +197,8 @@ class DownloadsPage(QWidget):
             if hasattr(card, 'btn_cancel') and not card.btn_cancel.isHidden():
                 active_count += 1
                 worker = getattr(card, 'worker', None)
+                if worker and getattr(worker, 'is_paused', False):
+                    continue
                 if worker and not sip.isdeleted(worker):
                     total_speed_bps += float(getattr(worker, 'current_speed_bps', 0) or 0)
 

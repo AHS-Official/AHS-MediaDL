@@ -604,6 +604,8 @@ class VideoDownloader(QWidget):
             from PyQt6 import sip
             if is_connected and hasattr(self.download_manager, 'active_workers'):
                 for worker in self.download_manager.active_workers:
+                    if getattr(worker, 'is_paused', False):
+                        continue
                     if not sip.isdeleted(worker) and hasattr(worker, 'isRunning') and worker.isRunning():
                         total_speed_bps += float(getattr(worker, 'current_speed_bps', 0) or 0)
                         
