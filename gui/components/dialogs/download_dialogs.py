@@ -704,3 +704,8 @@ class PlaylistSelectionDialog(QDialog):
                 duration=tr("playlist_item_duration"),
                 thumbnail_pixmap=thumb_pixmap
             )
+        
+        # ── إصلاح A1: بدء التحميلات وإغلاق الـ dialog ──
+        self.main_app.page_downloads.check_empty_state()
+        self.main_app.download_manager.process_queue()
+        self.accept()
