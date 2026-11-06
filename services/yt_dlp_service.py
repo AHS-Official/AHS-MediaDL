@@ -105,6 +105,7 @@ class ThumbnailRunnableSignals(QObject):
 class ThumbnailRunnable(QRunnable):
     def __init__(self, index, thumbnail_url):
         super().__init__()
+        self.setAutoDelete(False)
         self.index = index
         self.thumbnail_url = thumbnail_url
         self.signals = ThumbnailRunnableSignals()

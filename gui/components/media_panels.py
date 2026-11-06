@@ -1349,6 +1349,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.main_app = main_app
         self.is_dialog = is_dialog
         self.pl_checkboxes = []
+        self._thumb_runnables = []
         self.has_custom_pl_thumb = False
         self.loaded_pixmap = None
         self.clean_title = "playlist"
@@ -2022,6 +2023,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             if thumb_param:
                 runnable = ThumbnailRunnable(index, thumb_param)
                 runnable.signals.thumb_loaded.connect(self.update_playlist_thumb)
+                self._thumb_runnables.append(runnable)
                 QThreadPool.globalInstance().start(runnable)
 
     def update_playlist_thumb(self, index, data):
@@ -2045,6 +2047,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
                     label.hide_loading()
 
     def _clear_items(self):
+        self._thumb_runnables.clear()
         while self.pl_items_layout.count():
             item = self.pl_items_layout.takeAt(0)
             widget = item.widget()

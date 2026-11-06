@@ -44,6 +44,7 @@ class SearchPage(QWidget):
         self.clean_title = "video"
         # Search state
         self.search_card_widgets = []
+        self._thumb_runnables = []
         self.search_worker = None
         self.inspect_worker = None
         self.video_offset = 1
@@ -1100,6 +1101,7 @@ class SearchPage(QWidget):
             if thumb_param:
                 runnable = ThumbnailRunnable(start_index + i, thumb_param)
                 runnable.signals.thumb_loaded.connect(self.update_search_card_thumbnail)
+                self._thumb_runnables.append(runnable)
                 QThreadPool.globalInstance().start(runnable)
                 
         # لو الزرار مكانش موجود في الـ Layout، نضيفه دلوقتي في الآخر
@@ -1174,6 +1176,7 @@ class SearchPage(QWidget):
                         if sub_item.widget() not in (self.load_more_btn, self.load_more_spinner):
                             sub_item.widget().deleteLater()
         self.search_card_widgets.clear()
+        self._thumb_runnables.clear()
         self.load_more_btn.hide()
         self.load_more_spinner.hide()
 
