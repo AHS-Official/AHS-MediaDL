@@ -714,6 +714,10 @@ class SearchPage(QWidget):
         self.inspect_worker.start()
 
     def on_inspect_success(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
+        # ── إصلاح A12: reset playlist state عند فحص فيديو منفرد ──
+        self.is_playlist_mode = False
+        self.selected_playlist_entries = []
+        # ── نهاية الإصلاح ──
         if hasattr(self, 'skeleton_card'):
             self.skeleton_card.hide()
         self.preview_widget.populate(title, duration_secs, image_data, format_list, subtitles_dict, extra_info)
