@@ -444,7 +444,12 @@ class SettingsPage(QWidget):
         mix_limit_layout = QHBoxLayout()
         self.mix_label = QLabel(tr("mix_limit_lbl", "Maximum videos to fetch from Mix/Auto Playlists:"))
         self.mix_combo = QComboBox()
-        self.mix_combo.addItems(["25", "50", "100", "200", "400", tr("mix_custom", "Custom")])
+        self.mix_combo.addItem("25", 25)
+        self.mix_combo.addItem("50", 50)
+        self.mix_combo.addItem("100", 100)
+        self.mix_combo.addItem("200", 200)
+        self.mix_combo.addItem("400", 400)
+        self.mix_combo.addItem(tr("mix_custom", "Custom"), -1)
         self.mix_combo.setFixedWidth(110)
         self.mix_custom_spin = QSpinBox()
         self.mix_custom_spin.setRange(1, 500)
@@ -452,7 +457,7 @@ class SettingsPage(QWidget):
         self.mix_custom_spin.hide()
         
         def on_mix_combo_changed():
-            if self.mix_combo.currentText() == tr("mix_custom", "Custom"):
+            if self.mix_combo.currentData() == -1:
                 self.mix_custom_spin.show()
             else:
                 self.mix_custom_spin.hide()
@@ -858,13 +863,16 @@ class SettingsPage(QWidget):
         self.concurrent_spin.setValue(mgr.get("custom_concurrent_value", 3))
         self.quality_fallback_cb.setChecked(mgr.get("quality_fallback", True))
         limit_val = mgr.get("mix_playlist_limit", 50)
-        str_val = str(limit_val)
-        std_opts = ["25", "50", "100", "200", "400"]
-        if str_val in std_opts:
-            self.mix_combo.setCurrentText(str_val)
+        std_opts = [25, 50, 100, 200, 400]
+        if limit_val in std_opts:
+            idx = self.mix_combo.findData(limit_val)
+            if idx != -1:
+                self.mix_combo.setCurrentIndex(idx)
             self.mix_custom_spin.hide()
         else:
-            self.mix_combo.setCurrentText(tr("mix_custom", "Custom"))
+            idx = self.mix_combo.findData(-1)
+            if idx != -1:
+                self.mix_combo.setCurrentIndex(idx)
             self.mix_custom_spin.setValue(limit_val)
             self.mix_custom_spin.show()
         
@@ -895,11 +903,8 @@ class SettingsPage(QWidget):
     def save_downloads_settings(self):
         """ حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة """
         mgr = self.main_app.settings_manager
-        mix_limit = (
-            self.mix_custom_spin.value()
-            if self.mix_combo.currentText() == tr("mix_custom", "Custom")
-            else int(self.mix_combo.currentText())
-        )
+        mix_data = self.mix_combo.currentData()
+        mix_limit = self.mix_custom_spin.value() if mix_data == -1 else mix_data
         mgr.set_many({
             "download_path_type": self.path_combo.currentData(),
             "custom_path": getattr(self, 'custom_selected_path', ''),
