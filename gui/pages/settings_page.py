@@ -681,7 +681,7 @@ class SettingsPage(QWidget):
         
         mgr = self.main_app.settings_manager
         if not hasattr(self, '_setting_signal_connected'):
-            mgr.setting_changed.connect(self._on_setting_changed_externally)
+            mgr.setting_changed.connect(self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection)
             self._setting_signal_connected = True
 
         lang = mgr.get("language", "system")
@@ -1022,6 +1022,41 @@ class SettingsPage(QWidget):
             self.video_container_lbl.setText(tr("video_container_label", "Video Container Format:"))
         if hasattr(self, 'audio_container_lbl'):
             self.audio_container_lbl.setText(tr("audio_container_label", "Audio Container Format:"))
+
+        if hasattr(self, 'lang_combo'):
+            self.lang_combo.setItemText(0, tr("lang_system", "System (Default)"))
+            self.lang_combo.setItemText(1, tr("lang_en", "English"))
+            self.lang_combo.setItemText(2, tr("lang_ar", "العربية"))
+        
+        if hasattr(self, 'theme_combo'):
+            self.theme_combo.setItemText(0, tr("theme_system", "System"))
+            self.theme_combo.setItemText(1, tr("theme_light", "Light"))
+            self.theme_combo.setItemText(2, tr("theme_dark", "Dark"))
+        
+        if hasattr(self, 'accent_combo'):
+            self.accent_combo.setItemText(0, tr("accent_orange", "Orange (Default)"))
+            self.accent_combo.setItemText(1, tr("accent_blue", "Blue"))
+            self.accent_combo.setItemText(2, tr("accent_purple", "Purple"))
+            self.accent_combo.setItemText(3, tr("accent_green", "Green"))
+        
+        if hasattr(self, 'scale_combo'):
+            self.scale_combo.setItemText(0, tr("scale_auto", "Auto"))
+        
+        if hasattr(self, 'path_combo'):
+            self.path_combo.setItemText(0, tr("path_downloads", "Save in Downloads"))
+            self.path_combo.setItemText(1, tr("path_always_ask", "Always Ask"))
+            self.path_combo.setItemText(2, tr("path_custom", "Custom"))
+        
+        if hasattr(self, 'speed_combo'):
+            self.speed_combo.setItemText(0, tr("speed_unlimited", "Unlimited"))
+            self.speed_combo.setItemText(4, tr("speed_custom", "Custom"))
+        
+        if hasattr(self, 'mix_combo'):
+            self.mix_combo.setItemText(5, tr("mix_custom", "Custom"))
+        
+        if hasattr(self, 'cookies_src_combo'):
+            self.cookies_src_combo.setItemText(0, tr("cookies_none", "None"))
+            self.cookies_src_combo.setItemText(8, tr("cookies_custom", "Custom Cookies File (.txt)"))
 
     def update_icon_colors(self, icon_color):
         self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", icon_color))

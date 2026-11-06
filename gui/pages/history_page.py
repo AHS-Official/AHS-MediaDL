@@ -678,3 +678,19 @@ class HistoryPage(QWidget):
                 QLabel {{ color: #f8fafc; font-weight: bold; font-size: 13px; }}
                 QPushButton {{ border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: bold; }}
             """)
+
+    def retranslate_ui(self):
+        if hasattr(self, 'btn_select_all'):
+            self.btn_select_all.setText(tr("btn_select_all", "Select All"))
+        if hasattr(self, 'btn_cancel_selection'):
+            self.btn_cancel_selection.setText(tr("btn_cancel_selection", "Cancel"))
+        
+        if hasattr(self, 'empty_state_widget'):
+            self.empty_state_widget.title_label.setText(tr("empty_history_title", "No Download History"))
+            if hasattr(self.empty_state_widget, 'subtitle_label'):
+                self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub", "Completed downloads will be recorded here."))
+            if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
+                self.empty_state_widget._action_btn.setText(tr("btn_start_download", "Start Downloading"))
+            
+        if hasattr(self, 'update_selection_bar_ui'):
+            self.update_selection_bar_ui()

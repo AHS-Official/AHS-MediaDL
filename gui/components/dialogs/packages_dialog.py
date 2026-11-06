@@ -177,7 +177,7 @@ class PackagesDialog(QDialog):
         if hasattr(self.parent_page.main_app, 'settings_manager'):
             mgr = self.parent_page.main_app.settings_manager
             is_auto_collect = mgr.get("auto_collect_links", True)
-            mgr.setting_changed.connect(self._on_setting_changed_externally)
+            mgr.setting_changed.connect(self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection)
             self._settings_connected = True
         
         self.auto_collect_sw = QCheckBox(tr("auto_collect_links_label", "Auto-collect copied links"))

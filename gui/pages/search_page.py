@@ -1455,6 +1455,20 @@ class SearchPage(QWidget):
         if hasattr(self, 'btn_quick_settings'):
             self.btn_quick_settings.setText(tr("quick_action_settings", "⚙️ Open Settings"))
 
+        if hasattr(self, 'download_btn'):
+            self.download_btn.setText(tr("start_download", "Download Now"))
+        
+        if hasattr(self, 'cancel_btn'):
+            self.cancel_btn.setText(tr("btn_cancel", "Cancel"))
+        
+        if hasattr(self, 'load_more_btn'):
+            self.load_more_btn.setText(tr("search_load_more", "Load More"))
+        
+        if hasattr(self, 'search_empty_state'):
+            self.search_empty_state.title_label.setText(tr("search_empty_title", "Search YouTube"))
+            if hasattr(self.search_empty_state, 'subtitle_label'):
+                self.search_empty_state.subtitle_label.setText(tr("search_empty_sub", "Enter keywords or phrases to search and download videos directly."))
+                
     def show_package_dialog(self):
         dialog = PackagesDialog(self)
         dialog.exec()

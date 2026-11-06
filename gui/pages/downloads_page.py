@@ -379,3 +379,20 @@ class DownloadsPage(QWidget):
         if hasattr(self, 'empty_state_widget') and self.empty_state_widget:
             self.empty_state_widget.update_accent_color()
         self.update_theme()
+
+    def retranslate_ui(self):
+        if hasattr(self, 'btn_pause_all'):
+            self.btn_pause_all.setText(tr("btn_pause_all", "Pause All") if getattr(self, '_is_pausing_all', True) else tr("btn_resume_all", "Resume All"))
+        if hasattr(self, 'btn_cancel_all'):
+            self.btn_cancel_all.setText(tr("btn_cancel_all", "Cancel All"))
+        if hasattr(self, 'btn_clear_all'):
+            self.btn_clear_all.setText(tr("btn_clear_finished", "Clear Finished"))
+    
+        if hasattr(self, 'empty_state_widget'):
+            self.empty_state_widget.title_label.setText(tr("empty_downloads_title", "No Active Downloads"))
+            if hasattr(self.empty_state_widget, 'subtitle_label'):
+                self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub", "Your active downloads will appear here."))
+            if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
+                self.empty_state_widget._action_btn.setText(tr("btn_start_download", "Start a New Download"))
+    
+        self.check_empty_state()
