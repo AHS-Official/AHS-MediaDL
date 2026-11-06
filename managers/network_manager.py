@@ -99,11 +99,11 @@ class NetworkTracker(QObject):
     _instance = None
     _initialized = False
 
-    stats_updated = pyqtSignal(dict)  # emits a dict with speeds and totals
+    stats_updated = pyqtSignal(dict)
 
     def __new__(cls, *args, **kwargs):
         if not cls._instance:
-            cls._instance = super(NetworkTracker, cls).__new__(cls, *args, **kwargs)
+            cls._instance = super(NetworkTracker, cls).__new__(cls)
         return cls._instance
 
     def __init__(self):
