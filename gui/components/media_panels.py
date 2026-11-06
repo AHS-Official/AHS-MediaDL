@@ -1025,6 +1025,7 @@ class PlaylistItemSkeleton(QFrame):
     """
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._thumb_generation = 0
         self.setObjectName("PlaylistItemSkeleton")
         self.setFixedHeight(64)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -1792,24 +1793,24 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             self._add_item_row(i, entry, show_thumbnails)
 
         # Populate underlying combo for backwards compatibility
-        self.format_combo.blockSignals(True)
-        self.format_combo.clear()
-        for label, code in PLAYLIST_FORMATS:
-            if label == "separator":
-                self.format_combo.insertSeparator(self.format_combo.count())
-            else:
-                self.format_combo.addItem(label, code)
-        # Default combo index to 1080p for playlists if available
-        idx_1080 = -1
-        for i in range(self.format_combo.count()):
-            code = str(self.format_combo.itemData(i) or '')
-            if "height<=1080" in code:
-                idx_1080 = i
-                break
-        if idx_1080 != -1:
-            self.format_combo.blockSignals(True)
-            self.format_combo.setCurrentIndex(idx_1080)
-            self.format_combo.blockSignals(False)
+        prev_state = self.format_combo.blockSignals(True)
+        try:
+            self.format_combo.clear()
+            for label, code in PLAYLIST_FORMATS:
+                if label == "separator":
+                    self.format_combo.insertSeparator(self.format_combo.count())
+                else:
+                    self.format_combo.addItem(label, code)
+            idx_1080 = -1
+            for i in range(self.format_combo.count()):
+                code = str(self.format_combo.itemData(i) or '')
+                if "height<=1080" in code:
+                    idx_1080 = i
+                    break
+            if idx_1080 != -1:
+                self.format_combo.setCurrentIndex(idx_1080)
+        finally:
+            self.format_combo.blockSignals(prev_state)
 
         # Build quality pill buttons
         self._build_quality_pills()
@@ -2022,9 +2023,15 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             thumb_param = entry.get('thumbnail') or entry.get('id')
             if thumb_param:
                 runnable = ThumbnailRunnable(index, thumb_param)
-                runnable.signals.thumb_loaded.connect(self.update_playlist_thumb)
+                current_gen = self._thumb_generation
+                runnable.signals.thumb_loaded.connect(lambda i, d, g=current_gen: self._on_thumb_if_current(i, d, g))
                 self._thumb_runnables.append(runnable)
                 QThreadPool.globalInstance().start(runnable)
+
+
+    def _on_thumb_if_current(self, index, data, generation):
+        if generation == self._thumb_generation:
+            self.update_playlist_thumb(index, data)
 
     def update_playlist_thumb(self, index, data):
         if data and index < len(self.pl_checkboxes):
@@ -2048,6 +2055,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
     def _clear_items(self):
         self._thumb_runnables.clear()
+        self._thumb_generation += 1
         while self.pl_items_layout.count():
             item = self.pl_items_layout.takeAt(0)
             widget = item.widget()
@@ -2117,6 +2125,13 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.title_label.setToolTip("")
         self.thumb_label.clear()
         self.has_custom_pl_thumb = False
+        while self.pills_layout.count():
+            item = self.pills_layout.takeAt(0)
+            w = item.widget()
+            if w:
+                w.setParent(None)
+                w.deleteLater()
+        self.quality_pills.clear()
         self.hero_card.hide()
         self.hide()
 

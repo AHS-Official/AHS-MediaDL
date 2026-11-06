@@ -42,6 +42,7 @@ class SearchPage(QWidget):
         self.is_playlist_mode = False
         self.selected_playlist_entries = []
         self.clean_title = "video"
+        self._thumb_generation = 0
         # Search state
         self.search_card_widgets = []
         self._thumb_runnables = []
@@ -1114,7 +1115,8 @@ class SearchPage(QWidget):
             thumb_param = entry.get('thumbnail') or entry.get('id')
             if thumb_param:
                 runnable = ThumbnailRunnable(start_index + i, thumb_param)
-                runnable.signals.thumb_loaded.connect(self.update_search_card_thumbnail)
+                current_gen = self._thumb_generation
+                runnable.signals.thumb_loaded.connect(lambda i, d, g=current_gen: self._on_thumb_if_current(i, d, g))
                 self._thumb_runnables.append(runnable)
                 QThreadPool.globalInstance().start(runnable)
                 
@@ -1125,6 +1127,11 @@ class SearchPage(QWidget):
         self.load_more_btn.show()
         if hasattr(self, '_saved_scroll_val'):
             QTimer.singleShot(50, lambda: self.search_scroll_area.verticalScrollBar().setValue(self._saved_scroll_val))
+
+
+    def _on_thumb_if_current(self, index, data, generation):
+        if generation == self._thumb_generation:
+            self.update_search_card_thumbnail(index, data)
 
     def on_search_error(self, err_msg):
         self.load_more_spinner.stop()
@@ -1191,6 +1198,7 @@ class SearchPage(QWidget):
                             sub_item.widget().deleteLater()
         self.search_card_widgets.clear()
         self._thumb_runnables.clear()
+        self._thumb_generation += 1
         self.load_more_btn.hide()
         self.load_more_spinner.hide()
 
