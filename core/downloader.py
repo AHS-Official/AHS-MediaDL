@@ -3,6 +3,8 @@ import re
 import time
 import subprocess
 import urllib.request
+import queue
+import threading
 from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
@@ -423,6 +425,23 @@ class DownloadWorker(QThread):
             creationflags=creationflags
         )
 
+        line_queue = queue.Queue()
+
+        def _reader_thread():
+            try:
+                for line in iter(self.proc.stdout.readline, ''):
+                    if line:
+                        line_queue.put(line)
+                    else:
+                        break
+            except Exception:
+                pass
+            finally:
+                line_queue.put(None)
+
+        reader = threading.Thread(target=_reader_thread, daemon=True)
+        reader.start()
+
         error_lines = []
 
         while True:
@@ -440,11 +459,13 @@ class DownloadWorker(QThread):
                     time.sleep(0.2)
                 self._resume_proc()
 
-            line = self.proc.stdout.readline()
-            if not line:
-                if self.proc.poll() is not None:
-                    break
+            try:
+                line = line_queue.get(timeout=0.5)
+            except queue.Empty:
                 continue
+
+            if line is None:
+                break
 
             line_str = line.strip()
             if not line_str:
