@@ -15,7 +15,7 @@ from PyQt6.QtGui import QIcon, QPixmap
 
 from managers.binary_manager import BinaryManager, BinaryDownloaderWorker
 from utils.helpers import resource_path, get_current_theme_color, get_colored_icon, is_dark_theme
-from utils.theme import get_accent_hex
+from utils.theme import LIGHT, get_accent_hex
 from utils.locales import tr
 from utils.logger import logger
 
@@ -25,7 +25,7 @@ class SetupDialog(QDialog):
         super().__init__(parent)
         self.worker = None
         self.setWindowTitle(tr("setup_title", "Setting up Download Tools"))
-        self.setFixedSize(520, 310)
+        self.setMinimumSize(520, 310)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
         
         icon_path = resource_path(os.path.join("assets", "icon.ico"))
@@ -37,10 +37,12 @@ class SetupDialog(QDialog):
 
     def initUI(self):
         is_dark = is_dark_theme()
-        bg_color = "#0b0f19" if is_dark else "#f8fafc"
-        bg_card = "#131926" if is_dark else "#ffffff"
+        from utils.theme import DARK, LIGHT
+        _palette = DARK if is_dark else LIGHT
+        bg_color = _palette["bg_base"]
+        bg_card = _palette["bg_card"]
+        text_color = _palette["text_primary"]
         border_color = "#1e293b" if is_dark else "#e2e8f0"
-        text_color = "#f1f5f9" if is_dark else "#0f172a"
         sub_text = "#94a3b8" if is_dark else "#64748b"
 
         self.setStyleSheet(f"""

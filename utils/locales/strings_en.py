@@ -428,4 +428,5 @@ STRINGS = {
     "url_or_search_placeholder": "Enter media URL or search YouTube...",
     "mix_custom": "Custom",
     "playlist_large_warning": "This playlist contains {count} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
+    "videos_plural": "Videos",
 }

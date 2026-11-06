@@ -30,14 +30,6 @@ class OnboardingPage(QWidget):
         header_layout.addWidget(self.header_title)
         header_layout.addStretch()
         
-        self.btn_restart = QPushButton(tr("btn_restart", "إعادة التشغيل الآن / Restart Now"), self)
-        self.btn_restart.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_restart.setStyleSheet("font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
-        self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", "#1e1f22"))
-        self.btn_restart.hide()
-        self.btn_restart.clicked.connect(self.restart_application)
-        header_layout.addWidget(self.btn_restart)
-        
         main_layout.addLayout(header_layout)
 
         # Stacked Widget for Slides (Full Page Area)

@@ -5,7 +5,7 @@ import subprocess
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QProgressBar, QCheckBox, QMenu
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve
 from PyQt6.QtGui import QPainter, QColor, QAction
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
 from utils.locales import tr
 from gui.components.common import ResponsiveImage, ElidedLabel
 
@@ -149,9 +149,7 @@ class DownloadCard(QFrame):
             self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/rocket.svg", get_accent_hex()).pixmap(14, 14))
             self.status_icon_lbl.show()
             self.current_status_icon_path = "assets/icons/rocket.svg"
-            
-            self.status_label.style().unpolish(self.status_label)
-            self.status_label.style().polish(self.status_label)
+          
             return
 
         # 2. Legacy / fallback format with pipe separators
@@ -345,6 +343,7 @@ class DownloadCard(QFrame):
         self.btn_pause.hide()
         self.btn_cancel.hide()
         self.btn_reload.show()
+        self._is_paused = False
         if hasattr(self, 'worker') and self.worker:
             self.worker.cancel()
 
@@ -668,6 +667,19 @@ class HistoryCard(QFrame):
             self.btn_swipe_redownload.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
         if hasattr(self, 'btn_swipe_delete'):
             self.btn_swipe_delete.setIcon(get_colored_icon("assets/icons/trash.svg", "#ffffff"))
+        if not getattr(self, 'has_real_thumbnail', False):
+            from utils.helpers import is_dark_theme
+            _dark = is_dark_theme()
+            is_audio = False
+            if self.save_path:
+                ext = os.path.splitext(self.save_path)[1].lower()
+                if ext in ['.mp3', '.m4a', '.opus', '.wav', '.flac']:
+                    is_audio = True
+            icon_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
+            _icon_color = "#f1f5f9" if _dark else "#0f172a"
+            _bg_color = "#111827" if _dark else "#f1f5f9"
+            self.thumb_label.setPixmap(get_colored_icon(icon_file, _icon_color).pixmap(QSize(36, 36)))
+            self.thumb_label.setStyleSheet(f"background-color: {_bg_color}; border-radius: 8px;")
         self.update_card_style()
 
     def update_card_style(self):
@@ -989,7 +1001,7 @@ class SearchResultCard(QFrame):
         # Views/Count label
         if is_playlist:
             if view_count:
-                v_text = "Videos" if tr("nav_search") == "Search" else "فيديو"
+                v_text = tr("videos_plural", "Videos")
                 self.thumb_lbl.set_duration_text(f"▶ {view_count} {v_text}")
             views_str = ""
         else:

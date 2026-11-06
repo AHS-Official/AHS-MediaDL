@@ -380,7 +380,7 @@ class QualityTileSkeleton(QFrame):
         self._alpha = 90
         self._direction = 1
         self._apply_style()
-        self.timer.start(35)
+        self.timer.start(50)
         super().showEvent(event)
 
     def hideEvent(self, event):

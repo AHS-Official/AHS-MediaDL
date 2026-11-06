@@ -1,6 +1,7 @@
 import os
 import re
 from datetime import datetime
+from tkinter import font
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame, QPushButton
 from PyQt6.QtCore import Qt, QSize, QTimer, QRect
 from PyQt6.QtGui import QPainter, QColor, QPen, QTextLayout, QTextOption
@@ -195,7 +196,11 @@ class ResponsiveImage(QLabel):
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(self.sizePolicy().Policy.Expanding, self.sizePolicy().Policy.Expanding)
         self.setMinimumHeight(min_height)
-        self.setStyleSheet("background-color: #1a2035; border-radius: 8px; border: 1px solid #1e293b;")
+        from utils.helpers import is_dark_theme
+        _dark = is_dark_theme()
+        _bg = "#1e293b" if _dark else "#e2e8f0"
+        _border = "#334155" if _dark else "#cbd5e1"
+        self.setStyleSheet(f"background-color: {_bg}; border-radius: 8px; border: 1px solid {_border};")
         
         self.spinner = LoadingSpinner(size=spinner_size, color="#3b82f6", parent=self)
         self.spinner.hide()
@@ -229,7 +234,8 @@ class ResponsiveImage(QLabel):
                 w = self.width()
                 h = self.height()
                 
-            font = QFont("Inter", 8)
+            font = self.font()
+            font.setPointSize(8)
             font.setBold(True)
             painter.setFont(font)
             

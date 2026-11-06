@@ -1263,7 +1263,8 @@ class SettingsPage(QWidget):
             dm = self.main_app.download_manager
             active = getattr(dm, 'active_workers', [])
             waiting = getattr(dm, 'waiting_workers', [])
-            if (active and len(active) > 0) or (waiting and len(waiting) > 0):
+            zombie = getattr(dm, 'zombie_workers', [])
+            if (active and len(active) > 0) or (waiting and len(waiting) > 0) or (zombie and len(zombie) > 0):
                 QMessageBox.warning(
                     self,
                     tr("settings_title"),

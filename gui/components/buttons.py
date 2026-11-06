@@ -2,6 +2,12 @@ from PyQt6.QtWidgets import QPushButton, QAbstractButton, QSizePolicy
 from PyQt6.QtCore import Qt, QSize, QTimer, QRectF, QPropertyAnimation, pyqtProperty
 from PyQt6.QtGui import QPainter, QBrush, QColor, QPen
 
+from managers.settings_manager import SettingsManager
+from utils.helpers import is_dark_theme
+from utils.locales import resolve_lang
+from utils.theme import get_accent_hex
+from utils.theme import get_accent_hex
+
 class ToggleSwitch(QAbstractButton):
 
     def __init__(self, parent=None):
@@ -41,7 +47,9 @@ class ToggleSwitch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         from utils.theme import get_accent_hex
-        track_color = QColor(get_accent_hex()) if self.isChecked() else QColor("#475569")
+        from utils.helpers import is_dark_theme
+        _off_color = "#475569" if is_dark_theme() else "#cbd5e1"
+        track_color = QColor(get_accent_hex()) if self.isChecked() else QColor(_off_color)
         if not self.isEnabled():
             track_color = QColor(128, 128, 128, 60)
         painter.setBrush(QBrush(track_color))
@@ -107,6 +115,15 @@ class NotificationBellButton(QPushButton):
             painter.setBrush(QBrush(dot_color))
             painter.drawEllipse(QRectF(center_x - 3.0, center_y - 3.0, 6.0, 6.0))
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.has_notifications and not self.pulse_timer.isActive():
+            self.pulse_timer.start(150)
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self.pulse_timer.stop()
+
 class DownloadProgressButton(QPushButton):
 
     def __init__(self, parent=None):
@@ -153,7 +170,11 @@ class NetworkSpeedWidget(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(30)
         self.setFlat(True)
-        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        from utils.locales import resolve_lang
+        from managers.settings_manager import SettingsManager
+        _lang = resolve_lang(SettingsManager().get("language", "system"))
+        if _lang == "ar":
+            self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.is_connected = True
         self._last_connected = True
         self.current_speed_str = ""
