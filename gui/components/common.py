@@ -310,10 +310,11 @@ class ElidedLabel(QLabel):
 
     def paintEvent(self, event):
         painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
         metrics = self.fontMetrics()
         elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideRight, self.width())
         painter.drawText(self.rect(), self.alignment(), elided)
-
+        
 class PulsingGlowRing(QWidget):
     """حلقة glow متحركة بهدوء حول الأيقونة بلون الأكسنت."""
     def __init__(self, size=96, accent="#3b82f6", parent=None):
