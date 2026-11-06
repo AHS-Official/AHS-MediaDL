@@ -16,7 +16,7 @@ class SettingsPage(QWidget):
         self.main_app = main_app
         self._appearance_debounce = QTimer(self)
         self._appearance_debounce.setSingleShot(True)
-        self._appearance_debounce.setInterval(300)
+        self._appearance_debounce.setInterval(400)  # 400 milliseconds
         self._appearance_debounce.timeout.connect(self._do_save_appearance)
         self.initUI()
 
@@ -908,7 +908,7 @@ class SettingsPage(QWidget):
         self.toggle_concurrent_widgets_visibility()
         self.toggle_cookies_widgets_visibility()
 
-    def save_downloads_settings(self):
+    def _do_save_downloads(self):
         """ حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة """
         mgr = self.main_app.settings_manager
         mix_data = self.mix_combo.currentData()
@@ -927,6 +927,9 @@ class SettingsPage(QWidget):
             "custom_cookies_path": getattr(self, 'custom_cookies_selected_path', '')
         })
         self.main_app.update_app_download_rules(mgr.get_all())
+
+    def save_downloads_settings(self):
+        self._downloads_debounce.start()
 
     def toggle_cookies_widgets_visibility(self):
         is_custom = self.cookies_src_combo.currentData() == "custom"

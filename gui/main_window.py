@@ -638,12 +638,19 @@ class VideoDownloader(QWidget):
         if hasattr(self, 'action_exit') and self.action_exit:
             self.action_exit.setText(tr("tray_exit", "Exit Application"))
 
-        for page in [getattr(self, 'page_search', None), getattr(self, 'page_downloads', None), getattr(self, 'page_history', None), getattr(self, 'page_settings', None), getattr(self, 'page_onboarding', None)]:
-            if page and hasattr(page, 'retranslate_ui'):
-                try:
+        pages = [
+            getattr(self, 'page_search', None),
+            getattr(self, 'page_downloads', None),
+            getattr(self, 'page_history', None),
+            getattr(self, 'page_settings', None),
+            getattr(self, 'page_onboarding', None)
+        ]
+        for page in pages:
+            if page:
+                if not hasattr(page, 'retranslate_ui'):
+                    logger.warning(f"{page.__class__.__name__} is missing retranslate_ui method!")
+                else:
                     page.retranslate_ui()
-                except Exception:
-                    pass
 
     def finish_onboarding(self):
         self.retranslate_app()
@@ -666,10 +673,12 @@ class VideoDownloader(QWidget):
             if item:
                 widget = item.widget()
                 if isinstance(widget, DownloadCard):
+                    worker = getattr(widget, 'worker', None)
+                    is_cancelled = getattr(worker, 'is_cancelled', False) if worker else False
                     is_finished_or_failed = (
                         not widget.btn_open.isHidden() or
                         not widget.btn_reload.isHidden() or
-                        getattr(widget.worker, 'is_cancelled', False)
+                        is_cancelled
                     )
                     if not is_finished_or_failed:
                         incomplete.append({

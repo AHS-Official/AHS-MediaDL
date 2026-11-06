@@ -10,6 +10,8 @@ import threading
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication
 
+from utils.helpers import is_dark_theme
+
 ACCENTS = {
     "orange": {
         "accent": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ff5e3a, stop:1 #ff2a5f)",
@@ -562,6 +564,11 @@ class ThemeManager:
     def __init__(self, settings_manager):
         self.settings = settings_manager
         self._current_override = None
+
+    def get_palette(self):
+        """ترجع قاموس الألوان (DARK أو LIGHT) بناءً على الثيم الحالي."""
+        from utils.helpers import is_dark_theme
+        return DARK if is_dark_theme() else LIGHT
 
     def set_theme_mode(self, mode):
         self._current_override = mode
