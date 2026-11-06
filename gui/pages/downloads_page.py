@@ -26,6 +26,7 @@ class DownloadsPage(QWidget):
         super().__init__()
         self.main_app = main_app
         self._cached_clipboard_url = ""
+        self._is_pausing_all = True
         self.initUI()
 
     def initUI(self):
@@ -227,14 +228,17 @@ class DownloadsPage(QWidget):
         return cards
 
     def action_pause_resume_all(self):
-        is_pausing = self.btn_pause_all.text() == tr("btn_pause_all", "Pause All")
-        self.btn_pause_all.setText(tr("btn_resume_all", "Resume All") if is_pausing else tr("btn_pause_all", "Pause All"))
+        self._is_pausing_all = not self._is_pausing_all
+        self.btn_pause_all.setText(
+            tr("btn_resume_all", "Resume All") if self._is_pausing_all
+            else tr("btn_pause_all", "Pause All")
+        )
         for widget in self.get_download_cards():
-            if widget.btn_pause.isVisible():
+            if not widget.btn_pause.isHidden():
                 is_widget_paused = getattr(widget, '_is_paused', False)
-                if is_pausing and not is_widget_paused:
+                if self._is_pausing_all and not is_widget_paused:
                     widget.btn_pause.click()
-                elif not is_pausing and is_widget_paused:
+                elif not self._is_pausing_all and is_widget_paused:
                     widget.btn_pause.click()
 
     def action_cancel_all(self):
