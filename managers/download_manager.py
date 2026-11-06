@@ -40,13 +40,16 @@ class DownloadManager(QObject):
             old_worker = card.worker
             if not sip.isdeleted(old_worker):
                 self.remove_worker(old_worker)
-                try:
-                    old_worker.progress_signal.disconnect()
-                    old_worker.status_signal.disconnect()
-                    old_worker.finished_signal.disconnect()
-                    old_worker.finished.disconnect()
-                except Exception:
-                    pass
+                #  فصل كل إشارة على حدة
+                def _safe_disconnect(sig):
+                    try:
+                        sig.disconnect()
+                    except (TypeError, RuntimeError):
+                        pass
+                _safe_disconnect(old_worker.progress_signal)
+                _safe_disconnect(old_worker.status_signal)
+                _safe_disconnect(old_worker.finished_signal)
+                _safe_disconnect(old_worker.finished)
                 try:
                     if old_worker.isRunning():
                         old_worker.cancel()
