@@ -196,9 +196,9 @@ class DownloadsPopup(QFrame):
         for card in cards:
             if hasattr(card, 'p_bar'):
                 val = card.p_bar.value()
-                if val == 100 or (hasattr(card, 'btn_open') and card.btn_open.isVisible()):
+                if val == 100 or (hasattr(card, 'btn_open') and not card.btn_open.isHidden()):
                     completed_count += 1
-                elif hasattr(card, 'btn_cancel') and card.btn_cancel.isVisible():
+                elif hasattr(card, 'btn_cancel') and not card.btn_cancel.isHidden():
                     active_count += 1
             if hasattr(card, 'worker') and card.worker and not sip.isdeleted(card.worker):
                 if card.worker.isRunning() and not getattr(card.worker, 'is_paused', False):

@@ -169,11 +169,11 @@ class DownloadsPage(QWidget):
         self.scroll_area.setVisible(has_cards)
         self.top_toolbar.setVisible(has_cards)
 
-        has_active = any(card.btn_cancel.isVisible() for card in cards)
+        has_active = any(not card.btn_cancel.isHidden() for card in cards)
         any_finished = any(
-            (hasattr(card, 'btn_open') and card.btn_open.isVisible()) or
-            (hasattr(card, 'btn_reload') and card.btn_reload.isVisible()) or
-            (hasattr(card, 'btn_play') and card.btn_play.isVisible())
+            (hasattr(card, 'btn_open') and not card.btn_open.isHidden()) or
+            (hasattr(card, 'btn_reload') and not card.btn_reload.isHidden()) or
+            (hasattr(card, 'btn_play') and not card.btn_play.isHidden())
             for card in cards
         )
         self.btn_pause_all.setVisible(has_active)
@@ -193,7 +193,7 @@ class DownloadsPage(QWidget):
         active_count = 0
         total_speed_bps = 0.0
         for card in cards:
-            if hasattr(card, 'btn_cancel') and card.btn_cancel.isVisible():
+            if hasattr(card, 'btn_cancel') and not card.btn_cancel.isHidden():
                 active_count += 1
                 worker = getattr(card, 'worker', None)
                 if worker and not sip.isdeleted(worker):
@@ -250,12 +250,10 @@ class DownloadsPage(QWidget):
             status_text = getattr(widget.status_label, '_full_text', '') or widget.status_label.text()
             is_finished = (
                 "✅" in status_text or "❌" in status_text or 
-                "Done" in status_text or "Canceled" in status_text or 
-                "Error" in status_text or "خطأ" in status_text or 
-                "إلغاء" in status_text or "اكتمل" in status_text or
-                (hasattr(widget, 'btn_open') and widget.btn_open.isVisible()) or
-                (hasattr(widget, 'btn_reload') and widget.btn_reload.isVisible()) or
-                (hasattr(widget, 'btn_play') and widget.btn_play.isVisible())
+                ...
+                (hasattr(widget, 'btn_open') and not widget.btn_open.isHidden()) or
+                (hasattr(widget, 'btn_reload') and not widget.btn_reload.isHidden()) or
+                (hasattr(widget, 'btn_play') and not widget.btn_play.isHidden())
             )
             if is_finished:
                 if hasattr(widget, 'worker') and widget.worker:
