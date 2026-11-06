@@ -300,8 +300,7 @@ class VideoDownloader(QWidget):
             if not incomplete:
                 return
 
-            from gui.components.cards import DownloadCard
-            from core.downloader import DownloadWorker
+            from utils.download_factory import create_download_card
             
             self.ui_manager.change_page(1)
             
@@ -315,29 +314,18 @@ class VideoDownloader(QWidget):
                 media_type = item.get('media_type', 'video')
                 duration = item.get('duration', '00:00')
                 
-                new_card = DownloadCard(title, None, save_path)
-                new_card.url = url
-                new_card.format_code = format_code
-                new_card.sub_lang = sub_lang
-                new_card.is_playlist_sub = is_playlist_sub
-                new_card.media_type = media_type
-                new_card.duration = duration
-                
-                self.cards_layout.insertWidget(0, new_card)
-                
-                worker = DownloadWorker(url, format_code, save_path, sub_lang=sub_lang, is_playlist_sub=is_playlist_sub)
-                worker.progress_signal.connect(new_card.update_progress)
-                worker.status_signal.connect(new_card.update_status)
-                worker.finished_signal.connect(new_card.set_save_path)
-                new_card.set_worker(worker)
-                
-                new_card.btn_reload.clicked.connect(
-                    lambda checked=False, c=new_card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub:
-                    self.download_manager.reload_download(c, u, f, s, sb, ips)
+                create_download_card(
+                    main_app=self,
+                    url=url,
+                    title=title,
+                    format_code=format_code,
+                    save_path=save_path,
+                    sub_lang=sub_lang,
+                    is_playlist_sub=is_playlist_sub,
+                    media_type=media_type,
+                    duration=duration,
+                    thumbnail_pixmap=None,
                 )
-                
-                self.download_manager.waiting_workers.append(worker)
-                new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
                 
             self.download_manager.process_queue()
         except Exception as e:
