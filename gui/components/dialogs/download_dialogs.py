@@ -254,6 +254,8 @@ class QualitySelectionDialog(QDialog):
         worker = getattr(self, 'inspect_worker', None)
         if worker is not None:
             try:
+                if hasattr(worker, 'cancel'):
+                    worker.cancel()
                 if worker.isRunning():
                     for sig_name in ['result_signal', 'playlist_signal', 'error_signal', 'thumbnail_signal']:
                         sig = getattr(worker, sig_name, None)
@@ -602,8 +604,10 @@ class PlaylistSelectionDialog(QDialog):
         worker = getattr(self, 'inspect_worker', None)
         if worker is not None:
             try:
+                if hasattr(worker, 'cancel'):
+                    worker.cancel()
                 if worker.isRunning():
-                    for sig_name in ['playlist_signal', 'result_signal', 'error_signal', 'thumbnail_signal']:
+                    for sig_name in ['result_signal', 'playlist_signal', 'error_signal', 'thumbnail_signal']:
                         sig = getattr(worker, sig_name, None)
                         if sig:
                             try:

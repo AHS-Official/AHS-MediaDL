@@ -598,6 +598,8 @@ class SearchPage(QWidget):
     def cancel_active_workers(self):
         if hasattr(self, 'search_worker') and self.search_worker is not None:
             try:
+                if hasattr(self.search_worker, 'cancel'):
+                    self.search_worker.cancel()
                 self.search_worker.results_signal.disconnect()
                 self.search_worker.error_signal.disconnect()
                 self.search_worker.finished.disconnect()
@@ -605,6 +607,18 @@ class SearchPage(QWidget):
             except Exception:
                 pass
             self.search_worker = None
+
+        if hasattr(self, 'inspect_worker') and self.inspect_worker is not None:
+            try:
+                if hasattr(self.inspect_worker, 'cancel'):
+                    self.inspect_worker.cancel()
+                self.inspect_worker.result_signal.disconnect()
+                self.inspect_worker.playlist_signal.disconnect()
+                self.inspect_worker.error_signal.disconnect()
+                self.inspect_worker.thumbnail_signal.disconnect()
+            except Exception:
+                pass
+            self.inspect_worker = None
 
         if hasattr(self, 'inspect_worker') and self.inspect_worker is not None:
             try:

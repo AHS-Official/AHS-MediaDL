@@ -127,7 +127,6 @@ class ThumbnailRunnable(QRunnable):
         except Exception as e:
             logger.warning(f"Thumbnail error for {url}: {e}")
 
-
 class SearchWorker(QThread):
     results_signal = pyqtSignal(list)
     error_signal = pyqtSignal(str)
@@ -137,14 +136,22 @@ class SearchWorker(QThread):
         self.query = query
         self.video_offset = video_offset
         self.playlist_offset = playlist_offset
+        self._is_cancelled = False
+
+    def cancel(self):
+        self._is_cancelled = True
 
     def run(self):
+        if self._is_cancelled:
+            return
         try:
             # 1. Fetch videos
             video_query = f"ytsearch500:{self.query}"
             v_items = f"{self.video_offset}:{self.video_offset + 9}"
             v_args = ["--flat-playlist", "--playlist-items", v_items, video_query]
-            info = run_ytdlp_json(v_args)
+            info = run_ytdlp_json(v_args, cancel_check=lambda: self._is_cancelled)
+            if self._is_cancelled:
+                return
             videos = []
             for entry in info.get('entries', []):
                 if entry:
@@ -152,7 +159,6 @@ class SearchWorker(QThread):
                     bad_titles = ['[private video]', '[deleted video]', '[unavailable video]']
                     if not title or title.lower() in bad_titles:
                         continue
-                    # Filter out live streams (both active, upcoming, or 0/None duration)
                     is_live = entry.get('is_live') is True
                     live_status = str(entry.get('live_status', '')).lower()
                     dur = entry.get('duration')
@@ -172,12 +178,17 @@ class SearchWorker(QThread):
                         'is_playlist': False
                     })
 
+            if self._is_cancelled:
+                return
+
             # 2. Fetch playlists
             encoded_query = urllib.parse.quote_plus(self.query)
             playlist_query = f"https://www.youtube.com/results?search_query={encoded_query}&sp=EgIQAw%253D%253D"
             p_items = f"{self.playlist_offset}:{self.playlist_offset + 4}"
             p_args = ["--flat-playlist", "--playlist-items", p_items, playlist_query]
-            info_p = run_ytdlp_json(p_args)
+            info_p = run_ytdlp_json(p_args, cancel_check=lambda: self._is_cancelled)
+            if self._is_cancelled:
+                return
             playlists = []
             for entry in info_p.get('entries', []):
                 if entry:
@@ -211,10 +222,12 @@ class SearchWorker(QThread):
                     merged.append(playlists[p_idx])
                     p_idx += 1
 
+            if self._is_cancelled:
+                return
             self.results_signal.emit(merged)
         except Exception as e:
-            self.error_signal.emit(str(e))
-
+            if not self._is_cancelled:
+                self.error_signal.emit(str(e))
 
 class SingleInspectRunnable(QRunnable):
     def __init__(self, index, url, callback):
@@ -237,7 +250,6 @@ class SingleInspectRunnable(QRunnable):
             logger.warning(f"Error inspecting url {clean_url}: {e}")
             self.callback(self.index, None, clean_url, clean_url, None)
 
-
 class InspectWorker(QThread):
     result_signal = pyqtSignal(str, int, bytes, list, dict, dict)
     playlist_signal = pyqtSignal(str, bytes, list)
@@ -247,6 +259,10 @@ class InspectWorker(QThread):
     def __init__(self, url):
         super().__init__()
         self.url = url
+        self._is_cancelled = False
+
+    def cancel(self):
+        self._is_cancelled = True
 
     def format_size(self, bytes_size):
         if not bytes_size:
@@ -283,6 +299,9 @@ class InspectWorker(QThread):
         return f"{mb:.1f} MB"
 
     def run(self):
+        if self._is_cancelled:
+            return
+
         from managers.settings_manager import SettingsManager
         mgr = SettingsManager()
         show_thumbnails = mgr.get("show_thumbnails", True)
@@ -330,9 +349,15 @@ class InspectWorker(QThread):
             extra_args += ["--playlist-end", str(limit)]
         extra_args.append(self.url)
 
+        if self._is_cancelled:
+            return
+
         subtitles_dict = {}
         try:
-            info = run_ytdlp_json(extra_args)
+            info = run_ytdlp_json(extra_args, cancel_check=lambda: self._is_cancelled)
+            if self._is_cancelled:
+                return
+
             if info.get('is_live') or str(info.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
                 raise Exception(tr("err_live_stream_not_supported", "Live streams are not supported for downloading."))
 
@@ -361,7 +386,7 @@ class InspectWorker(QThread):
                         })
                 thumbnail_url = info.get('thumbnail')
                 self.playlist_signal.emit(title, b'', entries)
-                if thumbnail_url and show_thumbnails:
+                if thumbnail_url and show_thumbnails and not self._is_cancelled:
                     try:
                         req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
                         image_data = urllib.request.urlopen(req, timeout=5).read()
@@ -432,7 +457,7 @@ class InspectWorker(QThread):
                     'upload_date': info.get('upload_date') or info.get('release_date') or ''
                 }
                 self.result_signal.emit(title, duration, b'', format_list, subtitles_dict, extra_info)
-                if thumbnail_url and show_thumbnails:
+                if thumbnail_url and show_thumbnails and not self._is_cancelled:
                     try:
                         req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
                         image_data = urllib.request.urlopen(req, timeout=5).read()
@@ -441,6 +466,8 @@ class InspectWorker(QThread):
                     except Exception as e:
                         logger.error(f"Failed to download video thumbnail: {e}")
         except Exception as e:
+            if self._is_cancelled:
+                return
             import traceback
             traceback.print_exc()
             self.error_signal.emit(f"❌ Error: {str(e)}")
