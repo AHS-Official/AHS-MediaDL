@@ -154,23 +154,29 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
 
     # Inject dynamic accent colors
     if theme_mode == "dark":
-        DARK["accent"]           = acc["accent"]
-        DARK["accent_hover"]     = acc["accent_hover"]
-        DARK["accent_pressed"]   = acc["accent_pressed"]
-        DARK["accent_hex"]       = acc["accent_hex"]
-        DARK["glow_color"]       = acc["glow_color"]
-        DARK["empty_state_badge_bg"]     = acc["badge_bg_dark"]
-        DARK["empty_state_badge_border"] = acc["badge_border_dark"]
-        c = DARK
+        c = DARK.copy()
+        c.update({
+            "accent":           acc["accent"],
+            "accent_hover":     acc["accent_hover"],
+            "accent_pressed":   acc["accent_pressed"],
+            "accent_hex":       acc["accent_hex"],
+            "glow_color":       acc["glow_color"],
+            "border_focus":     acc["accent_hex"],       # ← يصلح #3 من المهمة
+            "empty_state_badge_bg":     acc["badge_bg_dark"],
+            "empty_state_badge_border": acc["badge_border_dark"],
+        })
     else:
-        LIGHT["accent"]           = acc["accent"]
-        LIGHT["accent_hover"]     = acc["accent_hover"]
-        LIGHT["accent_pressed"]   = acc["accent_pressed"]
-        LIGHT["accent_hex"]       = acc["accent_hex"]
-        LIGHT["glow_color"]       = acc["glow_color"]
-        LIGHT["empty_state_badge_bg"]     = acc["badge_bg_light"]
-        LIGHT["empty_state_badge_border"] = acc["badge_border_light"]
-        c = LIGHT
+        c = LIGHT.copy()
+        c.update({
+            "accent":           acc["accent"],
+            "accent_hover":     acc["accent_hover"],
+            "accent_pressed":   acc["accent_pressed"],
+            "accent_hex":       acc["accent_hex"],
+            "glow_color":       acc["glow_color"],
+            "border_focus":     acc["accent_hex"],       # ← يصلح #3 من المهمة
+            "empty_state_badge_bg":     acc["badge_bg_light"],
+            "empty_state_badge_border": acc["badge_border_light"],
+        })
 
     font_css = f"font-size: {font_size}pt;"
     if font_family != "System Default":
