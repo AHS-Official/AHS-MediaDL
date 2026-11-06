@@ -420,4 +420,12 @@ STRINGS = {
     "error": "Error",
     "select_at_least_one": "Please select at least one video to download.",
     "playlist_detected_in_single": "This link is a playlist. Please use the playlist downloader.",
+
+    # Missing strings (Batch 12)
+    "error_ffmpeg_missing": "FFmpeg is missing. Please ensure ffmpeg.exe and ffprobe.exe are in the 'bin' folder next to the application.",
+    "error_ytdlp_missing": "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder.",
+    "status_retrying": "⚠️ Network error. Retrying {attempt}/{max}...",
+    "url_or_search_placeholder": "Enter media URL or search YouTube...",
+    "mix_custom": "Custom",
+    "playlist_large_warning": "This playlist contains {count} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
 }

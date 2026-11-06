@@ -419,6 +419,14 @@ STRINGS = {
     "error": "خطأ",
     "select_at_least_one": "الرجاء تحديد فيديو واحد على الأقل للتحميل.",
     "playlist_detected_in_single": "هذا الرابط عبارة عن قائمة تشغيل. يرجى استخدام محمل قوائم التشغيل.",
+
+    # Missing strings (Batch 12)
+    "error_ffmpeg_missing": "برنامج FFmpeg مفقود. يرجى التأكد من وجود ffmpeg.exe و ffprobe.exe في مجلد 'bin' بجانب التطبيق.",
+    "error_ytdlp_missing": "لم يتم العثور على yt-dlp. يرجى التأكد من وجود yt-dlp.exe في PATH أو مجلد 'bin'.",
+    "status_retrying": "⚠️ خطأ في الشبكة. إعادة المحاولة {attempt}/{max}...",
+    "url_or_search_placeholder": "أدخل رابط الوسائط أو ابحث في يوتيوب...",
+    "mix_custom": "مخصص",
+    "playlist_large_warning": "قائمة التشغيل تحتوي على {count} عنصر.\nمعالجة قائمة بهذا الحجم قد تؤثر على الأداء أو تستغرق وقتاً طويلاً.\n\nهل تريد المتابعة؟",
 }
 
 

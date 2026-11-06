@@ -514,7 +514,7 @@ class DownloadWorker(QThread):
                     if is_network:
                         retry_count += 1
                         if retry_count < max_retries:
-                            self.status_signal.emit(tr("status_retrying", f"⚠️ Network error. Retrying {retry_count}/{max_retries}..."))
+                            self.status_signal.emit(tr("status_retrying", "⚠️ Network error. Retrying {attempt}/{max}...").format(attempt=retry_count, max=max_retries))
                             for _ in range(30):
                                 if self.is_cancelled:
                                     raise Exception("DOWNLOAD_CANCELLED")
