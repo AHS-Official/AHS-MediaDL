@@ -34,10 +34,14 @@ class DownloadCard(QFrame):
                 ext = os.path.splitext(save_path)[1].lower()
                 if ext in ['.mp3', '.m4a', '.opus', '.wav', '.flac']:
                     is_audio = True
+            from utils.helpers import is_dark_theme
+            _dark = is_dark_theme()
             placeholder_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
-            placeholder_icon = get_colored_icon(placeholder_file, get_current_theme_color())
+            _icon_color = "#f1f5f9" if _dark else "#0f172a"
+            _bg_color = "#111827" if _dark else "#f1f5f9"
+            placeholder_icon = get_colored_icon(placeholder_file, _icon_color)
             self.thumb_label.setPixmap(placeholder_icon.pixmap(QSize(36, 36)))
-            self.thumb_label.setStyleSheet("background-color: #111827; border-radius: 8px;")
+            self.thumb_label.setStyleSheet(f"background-color: {_bg_color}; border-radius: 8px;")
         layout.addWidget(self.thumb_label)
         details_layout = QVBoxLayout()
         top_row_layout = QHBoxLayout()
