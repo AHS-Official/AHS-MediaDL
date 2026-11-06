@@ -314,7 +314,7 @@ class ElidedLabel(QLabel):
         metrics = self.fontMetrics()
         elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideRight, self.width())
         painter.drawText(self.rect(), self.alignment(), elided)
-        
+
 class PulsingGlowRing(QWidget):
     """حلقة glow متحركة بهدوء حول الأيقونة بلون الأكسنت."""
     def __init__(self, size=96, accent="#3b82f6", parent=None):
@@ -447,8 +447,12 @@ class EmptyStateWidget(QWidget):
 
     def set_action(self, btn_text, callback, hint_text=""):
         """يضيف زر أكشن تحت الـ empty state مع hint text اختياري."""
-        from utils.theme import get_accent_hex
-        acc = get_accent_hex()
+        from utils.theme import load_accent_theme, ACCENTS
+        accent_name = load_accent_theme()
+        acc_dict = ACCENTS.get(accent_name, ACCENTS["blue"])
+        gradient = acc_dict["accent"]
+        gradient_hover = acc_dict["accent_hover"]
+        gradient_pressed = acc_dict["accent_pressed"]
         if self._action_btn:
             self._action_btn.deleteLater()
         if self._hint_lbl:
@@ -460,7 +464,7 @@ class EmptyStateWidget(QWidget):
         self._action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._action_btn.setStyleSheet(f"""
             QPushButton {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #3b82f6, stop:1 #1d4ed8);
+                background: {gradient};
                 color: #ffffff;
                 border: none;
                 border-radius: 10px;
@@ -469,10 +473,10 @@ class EmptyStateWidget(QWidget):
                 padding: 0 22px;
             }}
             QPushButton:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #60a5fa, stop:1 #3b82f6);
+                background: {gradient_hover};
             }}
             QPushButton:pressed {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1d4ed8, stop:1 #1e3a8a);
+                background: {gradient_pressed};
             }}
         """)
         self._action_btn.clicked.connect(callback)
@@ -596,8 +600,10 @@ class MultiLineElidedLabel(QLabel):
         metrics = self.fontMetrics()
         return QSize(50, metrics.lineSpacing())
 
+    
     def paintEvent(self, event):
         painter = QPainter(self)
+        painter.setPen(self.palette().color(self.foregroundRole()))
         metrics = self.fontMetrics()
         width = self.width()
         line_height = metrics.lineSpacing()

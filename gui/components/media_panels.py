@@ -798,8 +798,13 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.tab_audio_btn.setIcon(get_colored_icon("assets/icons/music.svg", text_active if self.tab_audio_btn.isChecked() else text_inactive))
 
     def update_theme(self):
+        from utils.theme import load_accent_theme, ACCENTS
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         accent = get_accent_hex()
+        _accent_name = load_accent_theme()
+        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        accent_gradient = _acc_dict["accent"]
+        accent_gradient_hover = _acc_dict["accent_hover"]
 
         bg_card = "#0d1527" if is_dark else "#ffffff"
         border_card = "rgba(51, 65, 85, 0.6)" if is_dark else "#cbd5e1"
@@ -922,7 +927,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
         self.download_btn.setStyleSheet(f"""
             QPushButton#btn_download_hero {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4f46e5, stop:0.4 #6366f1, stop:1 #e11d48);
+                background: {accent_gradient};
                 color: #ffffff;
                 border: 1px solid transparent;
                 border-radius: 19px;
@@ -931,7 +936,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
                 font-size: 13px;
             }}
             QPushButton#btn_download_hero:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4338ca, stop:0.4 #4f46e5, stop:1 #be123c);
+                background: {accent_gradient_hover};
             }}
             QPushButton#btn_download_hero:disabled {{
                 background: {'#334155' if is_dark else '#cbd5e1'};
@@ -2197,8 +2202,13 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
                 """)
 
     def update_theme(self):
+        from utils.theme import load_accent_theme, ACCENTS
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         accent = get_accent_hex()
+        _accent_name = load_accent_theme()
+        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        accent_gradient = _acc_dict["accent"]
+        accent_gradient_hover = _acc_dict["accent_hover"]
 
         bg_card = "#0d1527" if is_dark else "#ffffff"
         border_card = "rgba(51, 65, 85, 0.6)" if is_dark else "#cbd5e1"
@@ -2373,7 +2383,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
         self.download_btn.setStyleSheet(f"""
             QPushButton#btn_download_hero {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4f46e5, stop:0.4 #6366f1, stop:1 #e11d48);
+                background: {accent_gradient};
                 color: #ffffff;
                 border: 1px solid transparent;
                 border-radius: 19px;
@@ -2382,7 +2392,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
                 font-size: 13px;
             }}
             QPushButton#btn_download_hero:hover {{
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #4338ca, stop:0.4 #4f46e5, stop:1 #be123c);
+                background: {accent_gradient_hover};
             }}
             QPushButton#btn_download_hero:disabled {{
                 background: {'#334155' if is_dark else '#cbd5e1'};

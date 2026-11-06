@@ -1210,8 +1210,12 @@ class SearchPage(QWidget):
     def update_guide_theme(self):
         if not hasattr(self, 'guide_dashboard'):
             return
+        from utils.theme import load_accent_theme, ACCENTS
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         accent_hex = self.main_app.theme_manager.get_accent_hex()
+        _accent_name = load_accent_theme()
+        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        accent_hover = _acc_dict["accent_hover_hex"]
         
         card_bg = "#1e293b" if is_dark else "#ffffff"
         border_color = "rgba(51, 65, 85, 0.6)" if is_dark else "#cbd5e1"
@@ -1393,7 +1397,7 @@ class SearchPage(QWidget):
                 font-size: 12px;
             }}
             QPushButton#btn_download_inline:hover {{
-                background-color: #60a5fa;
+                background-color: {accent_hover};
             }}
             QPushButton#btn_download_inline:disabled {{
                 background-color: {border_color_action};

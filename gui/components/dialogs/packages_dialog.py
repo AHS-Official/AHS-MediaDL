@@ -92,7 +92,11 @@ class PackagesDialog(QDialog):
             event.accept()
 
     def initUI(self):
+        from utils.theme import load_accent_theme, ACCENTS
         acc = get_accent_hex()
+        _accent_name = load_accent_theme()
+        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        acc_hover = _acc_dict["accent_hover_hex"]
         is_dark = is_dark_theme()
         bg_color = "#0b0f19" if is_dark else "#f8fafc"
         bg_card = "#131926" if is_dark else "#ffffff"
@@ -139,13 +143,13 @@ class PackagesDialog(QDialog):
                 background-color: rgba(59, 130, 246, 0.1);
                 border: 1px solid {acc};
             }} 
-            QPushButton#btn_download_all {{ 
+            PushButton#btn_download_all {{ 
                 background-color: {acc};
                 color: white;
                 border: none;
             }} 
             QPushButton#btn_download_all:hover {{ 
-                background-color: #3b82f6;
+                background-color: {acc_hover};
             }} 
         """)
 
