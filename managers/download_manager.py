@@ -3,6 +3,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6 import sip
 from core.downloader import DownloadWorker
 from utils.locales import tr
+from utils.download_queue import take_next_startable_worker
 
 class DownloadManager(QObject):
     queue_updated = pyqtSignal()
@@ -66,6 +67,7 @@ class DownloadManager(QObject):
                 pass
 
         worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub)
+        self._track_worker(worker)
         self.waiting_workers.insert(0, worker)
         self.process_queue()
         return worker
@@ -99,6 +101,68 @@ class DownloadManager(QObject):
 
         return worker
 
+    def _track_worker(self, worker):
+        """Connect a worker's state changes to queue scheduling exactly once."""
+        state_signal = getattr(worker, "state_changed", None)
+        if state_signal is None:
+            return
+
+        try:
+            state_signal.disconnect(self._on_worker_state_changed)
+        except (TypeError, RuntimeError):
+            pass
+
+        try:
+            state_signal.connect(self._on_worker_state_changed)
+        except (TypeError, RuntimeError):
+            pass
+
+    def _on_worker_state_changed(self):
+        """Reevaluate queued work after pause, resume or cancellation."""
+        worker = self.sender()
+        if worker is None or worker not in self.waiting_workers:
+            return
+
+        if getattr(worker, "is_cancelled", False):
+            self.waiting_workers.remove(worker)
+            try:
+                is_running = not sip.isdeleted(worker) and worker.isRunning()
+            except (AttributeError, RuntimeError, TypeError):
+                is_running = False
+
+            # A network-paused worker is still a live QThread. Keep it tracked
+            # until its finished signal arrives, even if the user cancels.
+            if is_running and worker not in self.active_workers:
+                self.active_workers.append(worker)
+
+            self.queue_updated.emit()
+            if not self.is_paused_by_network:
+                self.process_queue()
+            return
+
+        # A manually paused queued item becomes eligible as soon as the user
+        # resumes it; do not wait for another download to finish.
+        if not getattr(worker, "is_paused", False) and not self.is_paused_by_network:
+            self.process_queue()
+
+    def _take_next_startable_worker(self):
+        """Choose the next eligible item and retain live stale references."""
+        worker, discarded_workers = take_next_startable_worker(self.waiting_workers)
+
+        for discarded in discarded_workers:
+            try:
+                is_running = not sip.isdeleted(discarded) and discarded.isRunning()
+            except (AttributeError, RuntimeError, TypeError):
+                is_running = False
+            if is_running and discarded not in self.active_workers:
+                self.active_workers.append(discarded)
+
+        if worker is not None and getattr(worker, "is_paused", False):
+            # Only a network-owned pause may be cleared automatically.
+            worker.resume(expected_reason="network")
+
+        return worker
+
     def remove_worker(self, worker):
         if worker in self.active_workers:
             self.active_workers.remove(worker)
@@ -123,6 +187,7 @@ class DownloadManager(QObject):
             counter += 1
             
         worker.save_path = new_path
+        self._track_worker(worker)
         
         self.waiting_workers.append(worker)
         if start_immediately:
@@ -135,21 +200,32 @@ class DownloadManager(QObject):
         self.update_max_concurrent()
         started_any = False
         while len(self.active_workers) < self.max_concurrent and self.waiting_workers:
-            worker = self.waiting_workers.pop(0)
+            worker = self._take_next_startable_worker()
+            if worker is None:
+                break
+
+            self._track_worker(worker)
             self.active_workers.append(worker)
-            
-            # تجنب تكرار ربط الإشارة لو التحميل رجع للطابور بعد انقطاع النت
+
+            # Avoid duplicate signal connections when a worker returns from
+            # the network-paused queue.
             try:
                 worker.finished.disconnect(self.on_worker_finished)
             except (TypeError, RuntimeError):
                 pass
             worker.finished.connect(self.on_worker_finished)
-            
-            # لو التحميل ده كان متوقف مؤقتاً بسبب الشبكة، نرجعه يكمل
-            if getattr(worker, 'is_paused', False):
-                worker.resume()
-                
-            worker.start()
+
+            # A network-paused worker is still running inside its pause loop.
+            # Resume it, but never call QThread.start() a second time.
+            try:
+                is_running = worker.isRunning()
+            except (AttributeError, RuntimeError):
+                is_running = False
+
+            if not is_running:
+                worker._manager_started = True
+                worker.start()
+
             self.download_started.emit(worker)
             started_any = True
             
@@ -178,12 +254,24 @@ class DownloadManager(QObject):
         # إيقاف مؤقت لكل التحميلات النشطة وإرجاعها لطابور الانتظار
         for worker in list(self.active_workers):
             try:
-                if not sip.isdeleted(worker) and worker.isRunning():
-                    worker.pause()
+                if sip.isdeleted(worker):
+                    self.remove_worker(worker)
+                    continue
+
+                # Keep finished/canceled workers tracked until their finished
+                # signal is delivered; they must not be returned to the queue.
+                if not worker.isRunning() or getattr(worker, "is_cancelled", False):
+                    continue
+
+                # Preserve manual pauses. Only an actively running worker gets
+                # a network-owned pause here.
+                if not getattr(worker, "is_paused", False):
+                    worker.pause(reason="network")
+
                 self.remove_worker(worker)
                 self.waiting_workers.insert(0, worker)
-            except Exception:
-                pass
+            except (RuntimeError, TypeError):
+                self.remove_worker(worker)
         self.network_paused.emit()
 
     def _on_connection_restored(self):

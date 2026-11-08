@@ -2,11 +2,62 @@ import unittest
 from unittest.mock import MagicMock
 
 try:
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
     from managers.download_manager import DownloadManager
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
+
+
+if PYQT6_AVAILABLE:
+    class FakeWorker(QObject):
+        finished = pyqtSignal()
+        state_changed = pyqtSignal()
+
+        def __init__(self, save_path, *, running=False, paused=False, pause_reason=None):
+            super().__init__()
+            self.save_path = save_path
+            self.is_running = running
+            self.is_paused = paused
+            self.pause_reason = pause_reason
+            self.is_cancelled = False
+            self.is_connection_error = False
+            self.start_count = 1 if running else 0
+            self._manager_started = running
+
+        def isRunning(self):
+            return self.is_running
+
+        def isFinished(self):
+            return False
+
+        def start(self):
+            self.start_count += 1
+            self.is_running = True
+            self._manager_started = True
+
+        def pause(self, reason="manual"):
+            if self.is_cancelled:
+                return
+            self.is_paused = True
+            self.pause_reason = reason if reason in {"manual", "network"} else "manual"
+            self.state_changed.emit()
+
+        def resume(self, expected_reason=None):
+            if self.is_cancelled:
+                return False
+            if expected_reason is not None and self.pause_reason != expected_reason:
+                return False
+            self.is_paused = False
+            self.pause_reason = None
+            self.state_changed.emit()
+            return True
+
+        def cancel(self):
+            self.is_cancelled = True
+            self.is_paused = False
+            self.pause_reason = None
+            self.state_changed.emit()
 
 
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadManager")
@@ -41,6 +92,79 @@ class TestDownloadManager(unittest.TestCase):
         self.assertEqual(worker1.save_path, "/tmp/video.mp4")
         self.assertEqual(worker2.save_path, "/tmp/video_1.mp4")
         self.assertEqual(len(self.dm.waiting_workers), 2)
+
+    def _use_single_download_slot(self):
+        self.mock_settings.get.side_effect = lambda key, default=None: (
+            "1" if key == "concurrent_type" else default
+        )
+
+    def test_manually_paused_queued_worker_waits_until_user_resumes(self):
+        self._use_single_download_slot()
+        worker = FakeWorker("/tmp/manual-paused.mp4")
+        self.dm.add_worker(worker, start_immediately=False)
+
+        worker.pause()
+        self.dm.process_queue()
+
+        self.assertEqual(worker.start_count, 0)
+        self.assertEqual(self.dm.waiting_workers, [worker])
+
+        worker.resume()
+
+        self.assertEqual(worker.start_count, 1)
+        self.assertEqual(self.dm.active_workers, [worker])
+        self.assertEqual(self.dm.waiting_workers, [])
+
+    def test_network_recovery_resumes_live_thread_without_starting_it_twice(self):
+        self._use_single_download_slot()
+        worker = FakeWorker("/tmp/network-paused.mp4", running=True)
+        self.dm._track_worker(worker)
+        self.dm.active_workers.append(worker)
+
+        self.dm._on_connection_lost()
+        self.assertTrue(worker.is_paused)
+        self.assertEqual(worker.pause_reason, "network")
+        self.assertEqual(self.dm.waiting_workers, [worker])
+
+        self.dm._on_connection_restored()
+
+        self.assertFalse(worker.is_paused)
+        self.assertEqual(worker.start_count, 1)
+        self.assertEqual(self.dm.active_workers, [worker])
+        self.assertEqual(self.dm.waiting_workers, [])
+
+    def test_network_recovery_does_not_override_manual_pause(self):
+        self._use_single_download_slot()
+        worker = FakeWorker("/tmp/manual-network.mp4", running=True)
+        self.dm._track_worker(worker)
+        self.dm.active_workers.append(worker)
+        worker.pause(reason="manual")
+
+        self.dm._on_connection_lost()
+        self.dm._on_connection_restored()
+
+        self.assertTrue(worker.is_paused)
+        self.assertEqual(worker.pause_reason, "manual")
+        self.assertEqual(self.dm.active_workers, [])
+        self.assertEqual(self.dm.waiting_workers, [worker])
+
+        worker.resume()
+        self.assertEqual(worker.start_count, 1)
+        self.assertEqual(self.dm.active_workers, [worker])
+        self.assertEqual(self.dm.waiting_workers, [])
+
+    def test_cancelling_queued_worker_removes_it_and_starts_next(self):
+        self._use_single_download_slot()
+        cancelled = FakeWorker("/tmp/cancelled.mp4")
+        next_worker = FakeWorker("/tmp/next.mp4")
+        self.dm.add_worker(cancelled, start_immediately=False)
+        self.dm.add_worker(next_worker, start_immediately=False)
+
+        cancelled.cancel()
+
+        self.assertNotIn(cancelled, self.dm.waiting_workers)
+        self.assertEqual(next_worker.start_count, 1)
+        self.assertEqual(self.dm.active_workers, [next_worker])
 
     def test_is_path_active(self):
         worker = MagicMock()

@@ -18,6 +18,10 @@ class SettingsPage(QWidget):
         self._appearance_debounce.setSingleShot(True)
         self._appearance_debounce.setInterval(400)  # 400 milliseconds
         self._appearance_debounce.timeout.connect(self._do_save_appearance)
+        self._downloads_debounce = QTimer(self)
+        self._downloads_debounce.setSingleShot(True)
+        self._downloads_debounce.setInterval(400)  # 400 milliseconds
+        self._downloads_debounce.timeout.connect(self._do_save_downloads)
         self.initUI()
 
     def create_group_box(self, title_text):

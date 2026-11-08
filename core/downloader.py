@@ -19,6 +19,7 @@ class DownloadWorker(QThread):
     progress_signal = pyqtSignal(int)
     finished_signal = pyqtSignal(str)
     thumb_loaded_signal = pyqtSignal(bytes)
+    state_changed = pyqtSignal()
 
     NETWORK_ERRORS = [
         "connection broken", "connection aborted", "connection reset", "connreset", "timeout",
@@ -36,6 +37,7 @@ class DownloadWorker(QThread):
         self.sub_lang = sub_lang
         self.is_playlist_sub = is_playlist_sub
         self.is_paused = False
+        self.pause_reason = None
         self.is_cancelled = False
         self.is_connection_error = False
         self.last_update_time = 0
@@ -58,16 +60,33 @@ class DownloadWorker(QThread):
         self.current_speed_bps = 0.0
         self.current_speed_str = "N/A"
 
-    def pause(self):
-        self.is_paused = True
+    def pause(self, reason="manual"):
+        """Pause the worker and record whether the user or network requested it."""
+        if self.is_cancelled:
+            return
 
-    def resume(self):
+        self.is_paused = True
+        self.pause_reason = reason if reason in {"manual", "network"} else "manual"
+        self.state_changed.emit()
+
+    def resume(self, expected_reason=None):
+        """Resume the worker, optionally only for the expected pause owner."""
+        if self.is_cancelled:
+            return False
+        if expected_reason is not None and self.pause_reason != expected_reason:
+            return False
+
         self.is_paused = False
+        self.pause_reason = None
+        self.state_changed.emit()
+        return True
 
     def cancel(self):
         self.is_cancelled = True
         self.is_paused = False
+        self.pause_reason = None
         self._kill_proc()
+        self.state_changed.emit()
 
     def update_rate_limit(self, new_limit):
         self.current_limit = new_limit

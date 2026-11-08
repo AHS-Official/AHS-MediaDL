@@ -1351,6 +1351,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.is_dialog = is_dialog
         self.pl_checkboxes = []
         self._thumb_runnables = []
+        self._thumb_generation = 0
         self.has_custom_pl_thumb = False
         self.loaded_pixmap = None
         self.clean_title = "playlist"
