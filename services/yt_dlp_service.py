@@ -39,6 +39,77 @@ def get_ytdlp_cli_args() -> list[str]:
     args += ["--extractor-args", "youtube:player_client=default,ios"]
     return args
 
+def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> None:
+    """Stop yt-dlp and reap it, including child processes used by extractors.
+
+    POSIX processes are started in a dedicated session, so signalling the
+    process group also reaches child processes such as JavaScript runtimes.
+    On Windows, taskkill's /T option is used for the process tree.
+    """
+    if os.name == "posix":
+        import signal
+
+        try:
+            # Signal the group even when the original yt-dlp process has exited;
+            # a child process may still be holding the captured output pipes.
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except OSError as err:
+            logger.warning(f"Failed to terminate yt-dlp process group: {err}")
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+    else:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                timeout=timeout,
+                check=False,
+            )
+        except Exception as err:
+            logger.warning(f"Failed to terminate yt-dlp process tree: {err}")
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+
+    try:
+        proc.communicate(timeout=timeout)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+
+    if os.name == "posix":
+        import signal
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    else:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+
+    try:
+        proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        # Last-resort cleanup for the direct child and its Popen resources.
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        proc.communicate()
+
+
 def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | None = None) -> dict[str, Any]:
     """
     Executes yt-dlp.exe with --dump-single-json and parses the stdout JSON dict.
@@ -66,17 +137,14 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
         encoding="utf-8",
         errors="replace",
         startupinfo=startupinfo,
-        creationflags=creationflags
+        creationflags=creationflags,
+        **({"start_new_session": True} if os.name == "posix" else {})
     )
 
     try:
         if cancel_check:
             while True:
                 if cancel_check():
-                    try:
-                        proc.terminate()
-                    except Exception:
-                        pass
                     raise Exception("CANCELLED")
                 try:
                     stdout, stderr = proc.communicate(timeout=0.2)
@@ -85,12 +153,12 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
                     continue
         else:
             stdout, stderr = proc.communicate()
-    except Exception as e:
+    except Exception:
         try:
-            proc.terminate()
-        except Exception:
-            pass
-        raise e
+            _terminate_ytdlp_process(proc)
+        except Exception as cleanup_error:
+            logger.warning(f"Failed to fully clean up yt-dlp process: {cleanup_error}")
+        raise
 
     if proc.returncode != 0:
         err_msg = stderr.strip() if stderr else f"yt-dlp process returned code {proc.returncode}"
