@@ -134,10 +134,12 @@ class DownloadWorker(QThread):
             logger.warning(f"Error during file cleanup for {self.save_path}: {e}")
 
     def _suspend_proc(self):
-        if not self.proc or self.proc.poll() is not None:
+        if not self.proc:
             return
 
         if os.name == "nt":
+            if self.proc.poll() is not None:
+                return
             try:
                 import ctypes
                 from ctypes import wintypes
@@ -160,15 +162,20 @@ class DownloadWorker(QThread):
         else:
             try:
                 import signal
-                os.kill(self.proc.pid, signal.SIGSTOP)
+                # The group can outlive yt-dlp if a child process remains.
+                os.killpg(self.proc.pid, signal.SIGSTOP)
+            except ProcessLookupError:
+                return
             except Exception as e:
-                logger.warning(f"Failed to suspend process on POSIX: {e}")
+                logger.warning(f"Failed to suspend process group on POSIX: {e}")
 
     def _resume_proc(self):
-        if not self.proc or self.proc.poll() is not None:
+        if not self.proc:
             return
 
         if os.name == "nt":
+            if self.proc.poll() is not None:
+                return
             try:
                 import ctypes
                 from ctypes import wintypes
@@ -191,16 +198,21 @@ class DownloadWorker(QThread):
         else:
             try:
                 import signal
-                os.kill(self.proc.pid, signal.SIGCONT)
+                # Resume the process group even if its original leader exited.
+                os.killpg(self.proc.pid, signal.SIGCONT)
+            except ProcessLookupError:
+                return
             except Exception as e:
-                logger.warning(f"Failed to resume process on POSIX: {e}")
+                logger.warning(f"Failed to resume process group on POSIX: {e}")
 
     def _kill_proc(self):
-        if not self.proc or self.proc.poll() is not None:
+        if not self.proc:
             return
 
         pid = self.proc.pid
         if os.name == "nt":
+            if self.proc.poll() is not None:
+                return
             try:
                 # Force kill process tree to avoid orphaned ffmpeg processes
                 subprocess.run(
@@ -212,15 +224,92 @@ class DownloadWorker(QThread):
                 )
             except Exception:
                 pass
-
-        try:
-            self.proc.terminate()
-            self.proc.wait(timeout=1)
-        except Exception:
             try:
-                self.proc.kill()
+                self.proc.terminate()
+                self.proc.wait(timeout=1)
             except Exception:
-                pass
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+            return
+
+        if os.name == "posix":
+            import signal
+
+            group_may_exist = True
+            try:
+                # The process is started in a new session, so its PID is also
+                # the process-group ID. Signal the group even if yt-dlp (the
+                # group leader) has exited but a child still holds resources.
+                os.killpg(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                group_may_exist = False
+            except OSError as e:
+                logger.warning(f"Failed to terminate yt-dlp process group: {e}")
+
+            deadline = time.monotonic() + 1.0
+            while group_may_exist and time.monotonic() < deadline:
+                try:
+                    os.killpg(pid, 0)
+                except ProcessLookupError:
+                    group_may_exist = False
+                    break
+                except OSError as e:
+                    logger.warning(f"Failed to inspect yt-dlp process group: {e}")
+                    break
+
+                remaining = deadline - time.monotonic()
+                wait_slice = min(0.05, max(0.0, remaining))
+                if self.proc.poll() is None:
+                    try:
+                        self.proc.wait(timeout=wait_slice)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    except Exception as e:
+                        logger.warning(f"Failed while waiting for yt-dlp process: {e}")
+                        break
+                else:
+                    time.sleep(wait_slice)
+
+            # A child can ignore SIGTERM even after the group leader exits.
+            # Escalate against the group, not just the original child process.
+            if group_may_exist:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                except OSError as e:
+                    logger.warning(f"Failed to kill yt-dlp process group: {e}")
+
+            try:
+                self.proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                try:
+                    self.proc.kill()
+                except Exception:
+                    pass
+                try:
+                    self.proc.wait(timeout=1)
+                except Exception as e:
+                    logger.warning(f"Failed to reap yt-dlp process: {e}")
+            except Exception as e:
+                logger.warning(f"Failed to wait for yt-dlp process: {e}")
+            return
+
+        # Fallback for an unexpected non-Windows, non-POSIX platform.
+        if self.proc.poll() is None:
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                try:
+                    self.proc.kill()
+                    self.proc.wait(timeout=1)
+                except Exception as e:
+                    logger.warning(f"Failed to stop yt-dlp process: {e}")
+            except Exception as e:
+                logger.warning(f"Failed to stop yt-dlp process: {e}")
 
     def _resolve_subtitles(self, video_title):
         if not getattr(self, 'is_playlist_sub', False):
@@ -462,7 +551,8 @@ class DownloadWorker(QThread):
             encoding="utf-8",
             errors="replace",
             startupinfo=startupinfo,
-            creationflags=creationflags
+            creationflags=creationflags,
+            start_new_session=(os.name == "posix"),
         )
 
         line_queue = queue.Queue()
