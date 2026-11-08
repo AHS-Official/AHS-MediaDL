@@ -59,6 +59,99 @@ def get_media_duration_seconds(file_path: str) -> float:
     return 0.0
 
 
+def _process_group_exists(pgid: int) -> bool:
+    """Return whether a POSIX process group still has members."""
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        # The group exists, but the current process cannot signal it.
+        return True
+
+
+def _wait_for_process_group_exit(
+    pgid: int,
+    timeout: float,
+    process: subprocess.Popen | None = None,
+) -> bool:
+    """Wait briefly for every member of a process group to exit."""
+    deadline = time.monotonic() + max(0.0, timeout)
+    while True:
+        if process is not None:
+            process.poll()  # Reap the group leader when it exits.
+        if not _process_group_exists(pgid):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.05, remaining))
+
+
+def _wait_for_process(process: subprocess.Popen, timeout: float = 1.0) -> None:
+    """Reap a process without allowing cleanup to block indefinitely."""
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            process.kill()
+        except Exception as exc:
+            logger.warning(f"Failed to force-stop FFmpeg process {process.pid}: {exc}")
+        try:
+            process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            logger.error(f"FFmpeg process {process.pid} did not exit after SIGKILL")
+
+
+def _terminate_process_tree(process: subprocess.Popen, grace_period: float = 1.0) -> None:
+    """Stop an FFmpeg process and any children it created."""
+    if os.name == "nt":
+        # taskkill /T includes descendants, unlike Popen.terminate()/kill().
+        if process.poll() is None:
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                    timeout=2,
+                    creationflags=CREATE_NO_WINDOW,
+                )
+            except Exception as exc:
+                logger.warning(f"Failed to stop FFmpeg process tree: {exc}")
+        _wait_for_process(process)
+        return
+
+    import signal
+
+    pgid = process.pid  # start_new_session=True makes the leader PID the PGID.
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    except Exception as exc:
+        logger.warning(f"Failed to send SIGTERM to FFmpeg process group {pgid}: {exc}")
+        if process.poll() is None:
+            try:
+                process.terminate()
+            except Exception:
+                pass
+
+    group_exited = _wait_for_process_group_exit(pgid, grace_period, process)
+    if not group_exited:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except Exception as exc:
+            logger.warning(f"Failed to send SIGKILL to FFmpeg process group {pgid}: {exc}")
+        if not _wait_for_process_group_exit(pgid, 1.0, process):
+            logger.error(f"FFmpeg process group {pgid} remained after SIGKILL")
+
+    _wait_for_process(process)
+
+
 def run_with_cancellation(
     cmd: list[str],
     cancel_check=None,
@@ -72,8 +165,8 @@ def run_with_cancellation(
     """
     if 'stdout' not in kwargs:
         kwargs['stdout'] = subprocess.DEVNULL
-    
-    # قراءة stderr في Thread منفصل عشان التطبيق مايهنجش لو ffmpeg كتب رسايل كتير
+
+    # Keep the FFmpeg stderr reader off the GUI/worker thread.
     if worker is not None and total_duration > 0:
         if 'stderr' not in kwargs:
             kwargs['stderr'] = subprocess.PIPE
@@ -84,19 +177,25 @@ def run_with_cancellation(
         kwargs['text'] = True
     if sys.platform == 'win32' and 'creationflags' not in kwargs:
         kwargs['creationflags'] = CREATE_NO_WINDOW
+    elif os.name != 'nt':
+        # Isolate each invocation so cancellation can also stop child processes.
+        kwargs['start_new_session'] = True
 
     if cmd and "ffmpeg" in os.path.basename(cmd[0]).lower() and "-stats_period" not in cmd:
         cmd = [cmd[0], "-stats_period", "0.5"] + cmd[1:]
-        
+
     process = subprocess.Popen(cmd, **kwargs)
     time_pattern = re.compile(r'time=(\d+):(\d+):(\d+\.\d+|\d+)')
     last_pct = -1
-
     stderr_queue = queue.Queue() if worker is not None and total_duration > 0 else None
+    stderr_thread = None
 
     def _read_stderr():
         try:
-            for line in iter(process.stderr.readline, ''):
+            while True:
+                line = process.stderr.readline()
+                if line in ("", b""):
+                    break
                 if isinstance(line, bytes):
                     line = line.decode('utf-8', errors='ignore')
                 stderr_queue.put(line)
@@ -104,16 +203,14 @@ def run_with_cancellation(
             pass
 
     if stderr_queue is not None:
-        threading.Thread(target=_read_stderr, daemon=True).start()
+        stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
+        stderr_thread.start()
 
+    cancellation_requested = False
     try:
         while process.poll() is None:
             if cancel_check and cancel_check():
-                try:
-                    process.kill()
-                    process.wait(timeout=1)
-                except Exception:
-                    pass
+                cancellation_requested = True
                 raise Exception("DOWNLOAD_CANCELLED")
 
             if stderr_queue is not None:
@@ -134,18 +231,33 @@ def run_with_cancellation(
 
             time.sleep(0.05)
     finally:
+        # Also clean up on unexpected exceptions (for example, a failing
+        # cancellation callback or a deleted Qt signal receiver).
         try:
-            if process.stdout:
-                process.stdout.close()
-        except Exception:
-            pass
-        try:
-            if process.stderr:
-                process.stderr.close()
-        except Exception:
-            pass
-        process.wait()
-        
+            if cancellation_requested or process.poll() is None:
+                _terminate_process_tree(process)
+        except Exception as exc:
+            logger.error(f"FFmpeg process-tree cleanup failed: {exc}")
+            try:
+                if process.poll() is None:
+                    process.kill()
+            except Exception:
+                pass
+        finally:
+            try:
+                if process.stdout:
+                    process.stdout.close()
+            except Exception:
+                pass
+            try:
+                if process.stderr:
+                    process.stderr.close()
+            except Exception:
+                pass
+            if stderr_thread is not None:
+                stderr_thread.join(timeout=0.5)
+            _wait_for_process(process)
+
     return process
 
 def is_ffmpeg_available():
