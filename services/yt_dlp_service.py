@@ -310,23 +310,40 @@ class SearchWorker(QThread):
                 self.error_signal.emit(str(e))
 
 class SingleInspectRunnable(QRunnable):
-    def __init__(self, index, url, callback):
+    def __init__(self, index, url, callback, cancel_check: Callable[[], bool] | None = None):
         super().__init__()
         self.index = index
         self.url = url
         self.callback = callback
+        self.cancel_check = cancel_check
+
+    def _is_cancelled(self) -> bool:
+        return bool(self.cancel_check and self.cancel_check())
 
     def run(self):
+        if self._is_cancelled():
+            return
+
         clean_url = self.url.strip()
         if clean_url.lower().startswith("dl:"):
             clean_url = clean_url[3:].strip()
         try:
-            info = run_ytdlp_json(["--flat-playlist", clean_url])
+            info = run_ytdlp_json(
+                ["--flat-playlist", clean_url],
+                cancel_check=self.cancel_check,
+            )
+            if self._is_cancelled():
+                return
+
             video_title = info.get('title', clean_url)
             video_id = info.get('id')
             duration = info.get('duration')
             self.callback(self.index, video_id, video_title, clean_url, duration)
         except Exception as e:
+            # Cancellation is expected during batch inspection. Do not report it
+            # as a failed URL or invoke a callback after the parent was cancelled.
+            if self._is_cancelled():
+                return
             logger.warning(f"Error inspecting url {clean_url}: {e}")
             self.callback(self.index, None, clean_url, clean_url, None)
 
@@ -380,7 +397,11 @@ class InspectWorker(QThread):
 
             def on_inspect_complete(index, video_id, video_title, clean_url, duration=None):
                 nonlocal completed
+                if self._is_cancelled:
+                    return
                 with QMutexLocker(mutex):
+                    if self._is_cancelled:
+                        return
                     results[index] = {
                         'id': video_id,
                         'title': video_title,
@@ -388,13 +409,17 @@ class InspectWorker(QThread):
                         'duration': duration
                     }
                     completed += 1
-                if completed == total:
+                    should_emit = completed == total
+                if should_emit and not self._is_cancelled:
                     self.playlist_signal.emit(title, b'', [r for r in results if r is not None])
 
             pool = QThreadPool()
             pool.setMaxThreadCount(8)
+            cancel_check = lambda: self._is_cancelled
             for i, item_url in enumerate(self.url):
-                runnable = SingleInspectRunnable(i, item_url, on_inspect_complete)
+                runnable = SingleInspectRunnable(
+                    i, item_url, on_inspect_complete, cancel_check=cancel_check
+                )
                 pool.start(runnable)
             pool.waitForDone()
             return
