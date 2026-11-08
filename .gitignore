@@ -26,10 +26,6 @@ cache/
 *.log
 crash.log
 
-# Temporary scratch and test files
-scratch/
-test_*.py
-
 # Virtual environment directories (in case you create a virtualenv)
 venv/
 .venv/
@@ -54,3 +50,6 @@ ffprobe.exe
 # IDE / Editor files
 .vscode/
 .agents/
+
+# Temporary scratch files
+scratch/

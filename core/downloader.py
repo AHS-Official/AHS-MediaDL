@@ -8,7 +8,7 @@ import threading
 from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
-from utils.helpers import get_data_path
+from utils.helpers import get_data_path, clean_ansi, parse_speed_to_bps, resolve_best_subtitle, get_full_language_name
 from utils.logger import logger
 from managers.binary_manager import BinaryManager
 from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
@@ -55,7 +55,7 @@ class DownloadWorker(QThread):
         self.subtitle_status = None
         self.downloaded_sub_lang = ""
         self.proc = None
-        self.current_speed_bps = 0.0  # <--- ضيف السطرين دول
+        self.current_speed_bps = 0.0
         self.current_speed_str = "N/A"
 
     def pause(self):
@@ -72,73 +72,127 @@ class DownloadWorker(QThread):
     def update_rate_limit(self, new_limit):
         self.current_limit = new_limit
 
-    def clean_ansi(self, text):
-        return re.sub(r'\x1b\[[0-9;]*m', '', str(text)).strip()
+    @staticmethod
+    def clean_ansi(text):
+        return clean_ansi(text)
 
-    def _parse_speed_to_bps(self, speed_str):
-        """Converts strings like '1.2MiB/s' to float bytes per second."""
-        if not speed_str or speed_str == "N/A": return 0.0
-        match = re.search(r'([\d.]+)\s*([KMG]?i?B/s)', speed_str)
-        if not match: return 0.0
-        val = float(match.group(1))
-        unit = match.group(2).upper()
-        if 'G' in unit: return val * 1024 * 1024 * 1024
-        if 'M' in unit: return val * 1024 * 1024
-        if 'K' in unit: return val * 1024
-        return val
+    @staticmethod
+    def _parse_speed_to_bps(speed_str):
+        return parse_speed_to_bps(speed_str)
 
-    def cleanup_files(self):
-        time.sleep(0.5)
+    def cleanup_files(self) -> None:
+        """Cleans up incomplete .part and .ytdl download fragments."""
+        time.sleep(0.3)
         base_path = os.path.splitext(self.save_path)[0]
         folder, base_name = os.path.split(base_path)
         target_prefix = base_name + "."
-        if os.path.exists(folder):
-            try:
-                for entry in os.listdir(folder):
-                    if entry == os.path.basename(self.save_path) or entry.startswith(target_prefix):
-                        f = os.path.join(folder, entry)
-                        if f.endswith('.part') or f.endswith('.ytdl') or f == self.save_path:
+        if not os.path.exists(folder):
+            return
+
+        try:
+            for entry in os.listdir(folder):
+                if entry == os.path.basename(self.save_path) or entry.startswith(target_prefix):
+                    f = os.path.join(folder, entry)
+                    if f.endswith(('.part', '.ytdl')) or f == self.save_path:
+                        # Retry removal up to 3 times to allow Windows locks to release
+                        for _ in range(3):
                             try:
-                                os.remove(f)
+                                if os.path.exists(f):
+                                    os.remove(f)
+                                break
                             except OSError:
-                                pass
+                                time.sleep(0.1)
+        except Exception as e:
+            logger.warning(f"Error during file cleanup for {self.save_path}: {e}")
+
+    def _suspend_proc(self):
+        if not self.proc or self.proc.poll() is not None:
+            return
+
+        if os.name == "nt":
+            try:
+                import ctypes
+                from ctypes import wintypes
+                kernel32 = ctypes.windll.kernel32
+                ntdll = ctypes.windll.ntdll
+
+                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+                kernel32.OpenProcess.restype = wintypes.HANDLE
+                ntdll.NtSuspendProcess.argtypes = [wintypes.HANDLE]
+                ntdll.NtSuspendProcess.restype = ctypes.c_ulong
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+
+                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
+                if h:
+                    ntdll.NtSuspendProcess(h)
+                    kernel32.CloseHandle(h)
+            except Exception as e:
+                logger.warning(f"Failed to suspend process on Windows: {e}")
+        else:
+            try:
+                import signal
+                os.kill(self.proc.pid, signal.SIGSTOP)
+            except Exception as e:
+                logger.warning(f"Failed to suspend process on POSIX: {e}")
+
+    def _resume_proc(self):
+        if not self.proc or self.proc.poll() is not None:
+            return
+
+        if os.name == "nt":
+            try:
+                import ctypes
+                from ctypes import wintypes
+                kernel32 = ctypes.windll.kernel32
+                ntdll = ctypes.windll.ntdll
+
+                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+                kernel32.OpenProcess.restype = wintypes.HANDLE
+                ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
+                ntdll.NtResumeProcess.restype = ctypes.c_ulong
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+
+                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
+                if h:
+                    ntdll.NtResumeProcess(h)
+                    kernel32.CloseHandle(h)
+            except Exception as e:
+                logger.warning(f"Failed to resume process on Windows: {e}")
+        else:
+            try:
+                import signal
+                os.kill(self.proc.pid, signal.SIGCONT)
+            except Exception as e:
+                logger.warning(f"Failed to resume process on POSIX: {e}")
+
+    def _kill_proc(self):
+        if not self.proc or self.proc.poll() is not None:
+            return
+
+        pid = self.proc.pid
+        if os.name == "nt":
+            try:
+                # Force kill process tree to avoid orphaned ffmpeg processes
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(pid)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=0x08000000 if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
+                    check=False,
+                )
             except Exception:
                 pass
 
-    def _suspend_proc(self):
-        if self.proc and self.proc.poll() is None and os.name == "nt":
+        try:
+            self.proc.terminate()
+            self.proc.wait(timeout=1)
+        except Exception:
             try:
-                import ctypes
-                kernel32 = ctypes.windll.kernel32
-                ntdll = ctypes.windll.ntdll
-                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
-                ntdll.NtSuspendProcess(h)
-                kernel32.CloseHandle(h)
-            except Exception as e:
-                logger.warning(f"Failed to suspend process: {e}")
-
-    def _resume_proc(self):
-        if self.proc and self.proc.poll() is None and os.name == "nt":
-            try:
-                import ctypes
-                kernel32 = ctypes.windll.kernel32
-                ntdll = ctypes.windll.ntdll
-                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
-                ntdll.NtResumeProcess(h)
-                kernel32.CloseHandle(h)
-            except Exception as e:
-                logger.warning(f"Failed to resume process: {e}")
-
-    def _kill_proc(self):
-        if self.proc and self.proc.poll() is None:
-            try:
-                self.proc.terminate()
-                self.proc.wait(timeout=1)
+                self.proc.kill()
             except Exception:
-                try:
-                    self.proc.kill()
-                except Exception:
-                    pass
+                pass
 
     def _resolve_subtitles(self, video_title):
         if not getattr(self, 'is_playlist_sub', False):
@@ -174,54 +228,12 @@ class DownloadWorker(QThread):
         except Exception:
             pass
 
-        chosen_sub_lang = None
-        chosen_sub_type = None
-
-        def match_lang_code(target_lang, dict_lang_code):
-            return dict_lang_code.split('-')[0].lower() == target_lang.lower()
-
-        for lang, s_info in subtitles_dict.items():
-            if s_info['type'] == 'Manual' and match_lang_code(primary_sub_lang, lang):
-                chosen_sub_lang = lang
-                chosen_sub_type = "primary_manual"
-                break
-        if not chosen_sub_lang:
-            for lang, s_info in subtitles_dict.items():
-                if s_info['type'] == 'Manual' and match_lang_code(secondary_sub_lang, lang):
-                    chosen_sub_lang = lang
-                    chosen_sub_type = "secondary_manual"
-                    break
-        if not chosen_sub_lang:
-            for lang, s_info in subtitles_dict.items():
-                is_original = "-orig" in lang.lower() or "-original" in lang.lower()
-                if s_info['type'] == 'Auto' and is_original and match_lang_code(primary_sub_lang, lang):
-                    chosen_sub_lang = lang
-                    chosen_sub_type = "primary_auto_orig"
-                    break
-        if not chosen_sub_lang:
-            for lang, s_info in subtitles_dict.items():
-                is_original = "-orig" in lang.lower() or "-original" in lang.lower()
-                if s_info['type'] == 'Auto' and is_original and match_lang_code(secondary_sub_lang, lang):
-                    chosen_sub_lang = lang
-                    chosen_sub_type = "secondary_auto_orig"
-                    break
-        if not chosen_sub_lang and fallback_enabled:
-            for lang, s_info in subtitles_dict.items():
-                if s_info['type'] == 'Manual':
-                    chosen_sub_lang = lang
-                    chosen_sub_type = "fallback_manual"
-                    break
-            if not chosen_sub_lang:
-                for lang, s_info in subtitles_dict.items():
-                    is_original = "-orig" in lang.lower() or "-original" in lang.lower()
-                    if s_info['type'] == 'Auto' and is_original:
-                        chosen_sub_lang = lang
-                        chosen_sub_type = "fallback_auto_orig"
-                        break
+        chosen_sub_lang, chosen_sub_type = resolve_best_subtitle(
+            subtitles_dict, primary_sub_lang, secondary_sub_lang, fallback_enabled
+        )
 
         if chosen_sub_lang:
             self.sub_lang = chosen_sub_lang
-            from utils.helpers import get_full_language_name
             lang_name = get_full_language_name(chosen_sub_lang)
             self.subtitle_status = "downloaded"
             self.downloaded_sub_lang = lang_name

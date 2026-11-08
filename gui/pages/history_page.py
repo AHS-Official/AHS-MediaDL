@@ -406,63 +406,21 @@ class HistoryPage(QWidget):
         # Selection Action Bar (Shown only in Selection Mode)
         self.selection_bar = QFrame()
         self.selection_bar.setObjectName("SelectionBar")
-        acc = get_accent_hex()
-        rgb = hex_to_rgb(acc)
-        _is_dark = is_dark_theme()
-        _bar_bg = "#1e293b" if _is_dark else "#f1f5f9"
-        _bar_text = "#f8fafc" if _is_dark else "#0f172a"
-        self.selection_bar.setStyleSheet(f"""
-            QFrame#SelectionBar {{
-                background-color: {_bar_bg};
-                border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.3);
-                border-radius: 8px;
-            }}
-            QLabel {{
-                color: {_bar_text};
-                font-weight: bold;
-                font-size: 13px;
-            }}
-            QPushButton {{
-                border-radius: 6px;
-                padding: 6px 12px;
-                font-size: 12px;
-                font-weight: bold;
-            }}
-        """)
-        
+
         bar_layout = QHBoxLayout(self.selection_bar)
         bar_layout.setContentsMargins(12, 8, 12, 8)
         bar_layout.setSpacing(10)
 
         # Buttons on the Left
         self.btn_select_all = QPushButton(tr("btn_select_all", "Select All"))
-        self.btn_select_all.setStyleSheet("""
-            QPushButton {
-                background-color: #334155; color: #f8fafc; border: 1px solid #475569;
-            }
-            QPushButton:hover { background-color: #475569; }
-        """)
         self.btn_select_all.clicked.connect(self.toggle_select_all)
         bar_layout.addWidget(self.btn_select_all)
 
         self.btn_delete_selected = QPushButton(tr("btn_delete_selected", "Delete Selected ({count})").format(count=0))
-        self.btn_delete_selected.setStyleSheet("""
-            QPushButton {
-                background-color: #ef4444; color: #ffffff; border: none;
-            }
-            QPushButton:hover { background-color: #dc2626; }
-            QPushButton:disabled { background-color: #475569; color: #94a3b8; }
-        """)
         self.btn_delete_selected.clicked.connect(self.delete_selected_items)
         bar_layout.addWidget(self.btn_delete_selected)
 
         self.btn_cancel_selection = QPushButton(tr("btn_cancel_selection", "Cancel"))
-        self.btn_cancel_selection.setStyleSheet("""
-            QPushButton {
-                background-color: transparent; color: #94a3b8; border: 1px solid #334155;
-            }
-            QPushButton:hover { color: #f8fafc; background-color: rgba(255, 255, 255, 0.05); }
-        """)
         self.btn_cancel_selection.clicked.connect(self.exit_selection_mode)
         bar_layout.addWidget(self.btn_cancel_selection)
 
@@ -471,6 +429,8 @@ class HistoryPage(QWidget):
         # Selection Count Text on the Right
         self.lbl_selection_count = QLabel(tr("sel_mode_count", "{count} of {total} selected").format(count=0, total=0))
         bar_layout.addWidget(self.lbl_selection_count)
+
+        self.update_selection_bar_style()
 
         self.selection_bar.hide()
         main_layout.addWidget(self.selection_bar)
@@ -587,6 +547,7 @@ class HistoryPage(QWidget):
     
     def enter_selection_mode(self, target_card=None):
         self.selection_mode = True
+        self.update_selection_bar_style()
         self.selection_bar.show()
 
         for card in self.cards:
@@ -669,18 +630,90 @@ class HistoryPage(QWidget):
     def update_accent_colors(self):
         if hasattr(self, 'empty_state_widget') and self.empty_state_widget:
             self.empty_state_widget.update_accent_color()
+        self.update_selection_bar_style()
+
+    def update_selection_bar_style(self):
+        if not hasattr(self, 'selection_bar'):
+            return
+
+        is_dark = is_dark_theme()
         acc = get_accent_hex()
         rgb = hex_to_rgb(acc)
-        if hasattr(self, 'selection_bar'):
-            self.selection_bar.setStyleSheet(f"""
-                QFrame#SelectionBar {{
-                    background-color: #1e293b;
-                    border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.3);
-                    border-radius: 8px;
-                }}
-                QLabel {{ color: #f8fafc; font-weight: bold; font-size: 13px; }}
-                QPushButton {{ border-radius: 6px; padding: 6px 12px; font-size: 12px; font-weight: bold; }}
-            """)
+
+        bar_bg = "#1e293b" if is_dark else "#ffffff"
+        bar_border = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.35)" if is_dark else "#e2e8f0"
+        label_color = "#f8fafc" if is_dark else "#0f172a"
+
+        self.selection_bar.setStyleSheet(f"""
+            QFrame#SelectionBar {{
+                background-color: {bar_bg};
+                border: 1px solid {bar_border};
+                border-radius: 8px;
+            }}
+            QLabel {{
+                color: {label_color};
+                font-weight: bold;
+                font-size: 13px;
+                background: transparent;
+            }}
+            QPushButton {{
+                border-radius: 6px;
+                padding: 6px 12px;
+                font-size: 12px;
+                font-weight: bold;
+            }}
+        """)
+
+        # Select All Button
+        btn_sel_all_bg = "#334155" if is_dark else "#f1f5f9"
+        btn_sel_all_text = "#f8fafc" if is_dark else "#0f172a"
+        btn_sel_all_border = "#475569" if is_dark else "#cbd5e1"
+        btn_sel_all_hover = "#475569" if is_dark else "#e2e8f0"
+        self.btn_select_all.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {btn_sel_all_bg};
+                color: {btn_sel_all_text};
+                border: 1px solid {btn_sel_all_border};
+            }}
+            QPushButton:hover {{
+                background-color: {btn_sel_all_hover};
+            }}
+        """)
+
+        # Delete Selected Button
+        btn_del_disabled_bg = "#475569" if is_dark else "#e2e8f0"
+        btn_del_disabled_text = "#94a3b8" if is_dark else "#94a3b8"
+        self.btn_delete_selected.setStyleSheet(f"""
+            QPushButton {{
+                background-color: #ef4444;
+                color: #ffffff;
+                border: none;
+            }}
+            QPushButton:hover {{
+                background-color: #dc2626;
+            }}
+            QPushButton:disabled {{
+                background-color: {btn_del_disabled_bg};
+                color: {btn_del_disabled_text};
+            }}
+        """)
+
+        # Cancel Selection Button
+        btn_cancel_text = "#94a3b8" if is_dark else "#64748b"
+        btn_cancel_border = "#334155" if is_dark else "#cbd5e1"
+        btn_cancel_hover_bg = "rgba(255, 255, 255, 0.05)" if is_dark else "rgba(0, 0, 0, 0.05)"
+        btn_cancel_hover_text = "#f8fafc" if is_dark else "#0f172a"
+        self.btn_cancel_selection.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                color: {btn_cancel_text};
+                border: 1px solid {btn_cancel_border};
+            }}
+            QPushButton:hover {{
+                color: {btn_cancel_hover_text};
+                background-color: {btn_cancel_hover_bg};
+            }}
+        """)
 
     def retranslate_ui(self):
         if hasattr(self, 'btn_select_all'):

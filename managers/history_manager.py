@@ -1,13 +1,14 @@
 import os
 import json
 import sqlite3
+from typing import Any
 from datetime import datetime
 from contextlib import closing
 from utils.helpers import get_data_path
 from utils.logger import logger
 
 class HistoryManager:
-    def __init__(self):
+    def __init__(self) -> None:
         self.data_dir = get_data_path('data')
         os.makedirs(self.data_dir, exist_ok=True)
         self.db_file = os.path.join(self.data_dir, 'history.db')
@@ -15,14 +16,14 @@ class HistoryManager:
         self._init_db()
         self._migrate_from_json()
 
-    def _get_connection(self):
+    def _get_connection(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_file, timeout=2.0)
         conn.row_factory = sqlite3.Row
         conn.execute('PRAGMA journal_mode=WAL;')
         conn.execute('PRAGMA synchronous=NORMAL;')
         return conn
 
-    def _init_db(self):
+    def _init_db(self) -> None:
         with closing(self._get_connection()) as conn:
             with conn:
                 cursor = conn.cursor()
@@ -105,7 +106,8 @@ class HistoryManager:
         except Exception as e:
             logger.error(f"Error migrating history JSON to SQLite: {e}")
 
-    def load_history(self, limit=150):
+    def load_history(self, limit: int = 150) -> list[dict[str, Any]]:
+        """Loads recent download records from SQLite database."""
         try:
             with closing(self._get_connection()) as conn:
                 with conn:
@@ -117,7 +119,17 @@ class HistoryManager:
             logger.error(f"Error loading history: {e}")
             return []
 
-    def add_to_history(self, title, duration, size, url, media_type, thumb_path="", save_path=""):
+    def add_to_history(
+        self,
+        title: str,
+        duration: str,
+        size: str,
+        url: str,
+        media_type: str,
+        thumb_path: str = "",
+        save_path: str = "",
+    ) -> int | None:
+        """Inserts or updates a download history record."""
         date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
         try:
             with closing(self._get_connection()) as conn:
@@ -144,7 +156,8 @@ class HistoryManager:
             except OSError:
                 pass
 
-    def clear_history(self):
+    def clear_history(self) -> bool:
+        """Deletes all history records and associated thumbnails."""
         try:
             with closing(self._get_connection()) as conn:
                 with conn:
@@ -164,7 +177,12 @@ class HistoryManager:
             logger.error(f"Error clearing history: {e}")
             return False
 
-    def remove_entries(self, entries_to_remove, delete_files=False, is_active_cb=None):
+    def remove_entries(
+        self,
+        entries_to_remove: list[dict[str, Any]],
+        delete_files: bool = False,
+        is_active_cb: Any = None,
+    ) -> bool:
         if not entries_to_remove:
             return False
 

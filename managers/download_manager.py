@@ -35,49 +35,69 @@ class DownloadManager(QObject):
             except Exception:
                 self.max_concurrent = 3
 
-    def reload_download(self, card, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
-        if hasattr(card, 'worker') and card.worker:
-            old_worker = card.worker
-            if not sip.isdeleted(old_worker):
-                self.remove_worker(old_worker)
-                #  فصل كل إشارة على حدة
-                def _safe_disconnect(sig):
-                    try:
-                        sig.disconnect()
-                    except (TypeError, RuntimeError):
-                        pass
-                _safe_disconnect(old_worker.progress_signal)
-                _safe_disconnect(old_worker.status_signal)
-                _safe_disconnect(old_worker.finished_signal)
-                _safe_disconnect(old_worker.finished)
+    def restart_download(self, old_worker, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
+        """
+        Safely cancels and detaches old_worker, creates a new DownloadWorker,
+        and enqueues it at the top of waiting_workers.
+        Returns the new DownloadWorker instance.
+        """
+        if old_worker and not sip.isdeleted(old_worker):
+            self.remove_worker(old_worker)
+
+            def _safe_disconnect(sig):
                 try:
-                    if old_worker.isRunning():
-                        old_worker.cancel()
-                        self.zombie_workers.append(old_worker)
-                        old_worker.finished.connect(self._on_worker_finished_cleanup)
-                        old_worker.finished.connect(old_worker.deleteLater)
-                    else:
-                        old_worker.deleteLater()
-                except RuntimeError:
+                    sig.disconnect()
+                except (TypeError, RuntimeError):
                     pass
-                    
-        card.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
-        card.p_bar.setValue(0)
-        card.btn_reload.hide()
-        card.btn_open.hide()
-        card.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
-        card.btn_pause.show()
-        card.btn_cancel.show()
-        
+
+            _safe_disconnect(old_worker.progress_signal)
+            _safe_disconnect(old_worker.status_signal)
+            _safe_disconnect(old_worker.finished_signal)
+            _safe_disconnect(old_worker.finished)
+            try:
+                if old_worker.isRunning():
+                    old_worker.cancel()
+                    self.zombie_workers.append(old_worker)
+                    old_worker.finished.connect(self._on_worker_finished_cleanup)
+                    old_worker.finished.connect(old_worker.deleteLater)
+                else:
+                    old_worker.deleteLater()
+            except RuntimeError:
+                pass
+
         worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub)
-        worker.progress_signal.connect(card.update_progress)
-        worker.status_signal.connect(card.update_status)
-        worker.finished_signal.connect(card.set_save_path)
-        card.set_worker(worker)
-        
-        # Put back at top of queue
         self.waiting_workers.insert(0, worker)
         self.process_queue()
+        return worker
+
+    def reload_download(self, card, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
+        """
+        Delegates UI reset to the card and restarts the underlying worker.
+        Maintains backwards compatibility with existing UI callers.
+        """
+        if hasattr(card, "reset_for_retry"):
+            card.reset_for_retry()
+        else:
+            card.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+            card.p_bar.setValue(0)
+            card.btn_reload.hide()
+            card.btn_open.hide()
+            card.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
+            card.btn_pause.show()
+            card.btn_cancel.show()
+
+        old_worker = getattr(card, 'worker', None)
+        worker = self.restart_download(old_worker, url, format_code, save_path, sub_lang, is_playlist_sub)
+
+        if hasattr(card, "attach_worker"):
+            card.attach_worker(worker)
+        else:
+            worker.progress_signal.connect(card.update_progress)
+            worker.status_signal.connect(card.update_status)
+            worker.finished_signal.connect(card.set_save_path)
+            card.set_worker(worker)
+
+        return worker
 
     def remove_worker(self, worker):
         if worker in self.active_workers:

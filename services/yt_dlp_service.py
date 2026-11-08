@@ -8,10 +8,13 @@ import subprocess
 from PyQt6.QtCore import QThread, pyqtSignal, QRunnable, QObject, QMutex, QMutexLocker, QThreadPool
 from utils.locales import tr
 from utils.logger import logger
+from utils.helpers import format_bytes, get_video_resolution_label
 from managers.binary_manager import BinaryManager
 
 
-def get_ytdlp_cli_args():
+from typing import Any, Callable
+
+def get_ytdlp_cli_args() -> list[str]:
     """Generates standard CLI flags for cookies, JS runtimes, and extractor arguments."""
     from core.ffmpeg_handler import get_binary_path
     from managers.settings_manager import SettingsManager
@@ -36,7 +39,7 @@ def get_ytdlp_cli_args():
     args += ["--extractor-args", "youtube:player_client=default,ios"]
     return args
 
-def run_ytdlp_json(extra_args: list, cancel_check=None) -> dict:
+def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | None = None) -> dict[str, Any]:
     """
     Executes yt-dlp.exe with --dump-single-json and parses the stdout JSON dict.
     Supports cancellation polling and hides console window on Windows.
@@ -96,8 +99,17 @@ def run_ytdlp_json(extra_args: list, cancel_check=None) -> dict:
     idx_start = stdout.find('{')
     idx_end = stdout.rfind('}')
     if idx_start != -1 and idx_end != -1:
-        return json.loads(stdout[idx_start:idx_end + 1])
-    return json.loads(stdout)
+        try:
+            return json.loads(stdout[idx_start:idx_end + 1])
+        except json.JSONDecodeError as err:
+            logger.error(f"Failed to parse extracted JSON block from yt-dlp: {err}")
+            raise Exception(f"Failed to parse yt-dlp JSON response: {err}") from err
+
+    try:
+        return json.loads(stdout)
+    except json.JSONDecodeError as err:
+        logger.error(f"Failed to parse stdout JSON from yt-dlp: {err}")
+        raise Exception(f"Failed to parse yt-dlp output: {err}") from err
 
 class ThumbnailRunnableSignals(QObject):
     thumb_loaded = pyqtSignal(int, bytes)
@@ -264,33 +276,15 @@ class InspectWorker(QThread):
     def cancel(self):
         self._is_cancelled = True
 
-    def format_size(self, bytes_size):
+    @staticmethod
+    def format_size(bytes_size):
         if not bytes_size:
             return "(Size Unknown)"
-        mb = bytes_size / (1024 * 1024)
-        if mb < 1:
-            return f"{bytes_size / 1024:.1f} KB"
-        return f"{mb:.1f} MB"
+        return format_bytes(bytes_size)
 
-    def get_video_label(self, h):
-        if h <= 144:
-            return "Very Low"
-        elif h <= 240:
-            return "Low"
-        elif h <= 360:
-            return "Medium"
-        elif h <= 480:
-            return "Standard (SD)"
-        elif h <= 720:
-            return "High (HD)"
-        elif h <= 1080:
-            return "Full HD"
-        elif h <= 1440:
-            return "2K"
-        elif h <= 2160:
-            return "4K"
-        else:
-            return "8K"
+    @staticmethod
+    def get_video_label(h):
+        return get_video_resolution_label(h)
 
     def calc_audio_size(self, bitrate_kbps, duration_sec):
         if not duration_sec:

@@ -21,6 +21,7 @@ class DownloadCard(QFrame):
         self.setMinimumHeight(110)
         layout = QHBoxLayout(self)
         self.thumb_label = QLabel()
+        self.thumb_lbl = self.thumb_label  # Alias for compatibility
         self.thumb_label.setFixedSize(120, 70)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if thumbnail_pixmap and not thumbnail_pixmap.isNull():
@@ -426,6 +427,25 @@ class DownloadCard(QFrame):
         else:
             self.status_label.setText("❌ File deleted or moved!")
 
+    def reset_for_retry(self):
+        """Resets the UI card state to waiting/retry state."""
+        self.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+        self.p_bar.setValue(0)
+        self.btn_reload.hide()
+        self.btn_open.hide()
+        if hasattr(self, 'btn_play'):
+            self.btn_play.hide()
+        self.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
+        self.btn_pause.show()
+        self.btn_cancel.show()
+
+    def attach_worker(self, worker):
+        """Connects worker signals to card slots and sets current worker."""
+        worker.progress_signal.connect(self.update_progress)
+        worker.status_signal.connect(self.update_status)
+        worker.finished_signal.connect(self.set_save_path)
+        self.set_worker(worker)
+
     def set_worker(self, worker):
         self.worker = worker
         if not getattr(self, 'has_real_thumbnail', False) and hasattr(worker, 'thumb_loaded_signal'):
@@ -546,6 +566,7 @@ class HistoryCard(QFrame):
         layout.addWidget(self.checkbox)
 
         self.thumb_lbl = QLabel()
+        self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(96, 54)
         self.thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;")
         self.thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -678,8 +699,8 @@ class HistoryCard(QFrame):
             icon_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
             _icon_color = "#f1f5f9" if _dark else "#0f172a"
             _bg_color = "#111827" if _dark else "#f1f5f9"
-            self.thumb_label.setPixmap(get_colored_icon(icon_file, _icon_color).pixmap(QSize(36, 36)))
-            self.thumb_label.setStyleSheet(f"background-color: {_bg_color}; border-radius: 8px;")
+            self.thumb_lbl.setPixmap(get_colored_icon(icon_file, _icon_color).pixmap(QSize(36, 36)))
+            self.thumb_lbl.setStyleSheet(f"background-color: {_bg_color}; border-radius: 8px;")
         self.update_card_style()
 
     def update_card_style(self):
@@ -926,6 +947,7 @@ class SearchResultCard(QFrame):
         # Thumbnail label
         from gui.components.common import ResponsiveImage
         self.thumb_lbl = ResponsiveImage(min_height=56, spinner_size=18)
+        self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(100, 56)
         self.thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;")
         self.thumb_lbl.show_loading()

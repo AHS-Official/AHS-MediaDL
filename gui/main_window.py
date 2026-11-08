@@ -345,9 +345,15 @@ class VideoDownloader(QWidget):
         if sys.platform == 'win32':
             try:
                 import ctypes
-                hwnd = int(self.winId())
-                ctypes.windll.user32.ShowWindow(hwnd, 9) # 9 = SW_RESTORE
-                ctypes.windll.user32.SetForegroundWindow(hwnd)
+                from ctypes import wintypes
+                user32 = ctypes.windll.user32
+                hwnd = wintypes.HWND(int(self.winId()))
+                user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+                user32.ShowWindow.restype = wintypes.BOOL
+                user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+                user32.SetForegroundWindow.restype = wintypes.BOOL
+                user32.ShowWindow(hwnd, 9)  # 9 = SW_RESTORE
+                user32.SetForegroundWindow(hwnd)
             except Exception:
                 pass
 

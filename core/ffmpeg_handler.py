@@ -12,7 +12,10 @@ from utils.locales import tr
 from utils.helpers import get_data_path, convert_to_lrc
 from utils.logger import logger
 
-def get_binary_path(binary_name):
+CREATE_NO_WINDOW = 0x08000000
+
+
+def get_binary_path(binary_name: str) -> str | None:
     """
     يبحث عن مسار ملف التشغيل للأداة المحددة عبر BinaryManager:
     1. يبحث أولاً في مجلد bin المحلي بجانب التطبيق.
@@ -22,41 +25,48 @@ def get_binary_path(binary_name):
     from managers.binary_manager import BinaryManager
     return BinaryManager.get_binary_path(binary_name)
 
-def get_ffmpeg_path():
-    """
-    يبحث عن مسار ملف التشغيل لـ ffmpeg.
-    """
+
+def get_ffmpeg_path() -> str | None:
+    """يبحث عن مسار ملف التشغيل لـ ffmpeg."""
     return get_binary_path("ffmpeg")
 
-def get_ffprobe_path():
-    """
-    يبحث عن مسار ملف التشغيل لـ ffprobe.
-    """
+
+def get_ffprobe_path() -> str | None:
+    """يبحث عن مسار ملف التشغيل لـ ffprobe."""
     return get_binary_path("ffprobe")
 
 
-def get_media_duration_seconds(file_path):
+def get_media_duration_seconds(file_path: str) -> float:
+    """استخراج مدة الملف بالثواني باستخدام ffprobe."""
     ffprobe = get_ffprobe_path()
     if not ffprobe or not file_path or not os.path.exists(file_path):
-        return 0
+        return 0.0
     cmd = [
         ffprobe, "-v", "error",
         "-show_entries", "format=duration",
         "-of", "default=noprint_wrappers=1:nokey=1",
-        file_path
+        file_path,
     ]
     try:
         run_kwargs = {}
         if sys.platform == 'win32':
-            run_kwargs['creationflags'] = 0x08000000
+            run_kwargs['creationflags'] = CREATE_NO_WINDOW
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5, **run_kwargs)
         if res.returncode == 0 and res.stdout.strip():
             return float(res.stdout.strip())
     except Exception:
         pass
-    return 0
+    return 0.0
 
-def run_with_cancellation(cmd, cancel_check=None, worker=None, status_prefix=None, total_duration=0, **kwargs):
+
+def run_with_cancellation(
+    cmd: list[str],
+    cancel_check=None,
+    worker=None,
+    status_prefix: str | None = None,
+    total_duration: float = 0.0,
+    **kwargs,
+) -> subprocess.Popen:
     """
     Runs a subprocess command in a non-blocking way, checking for cancellation and tracking FFmpeg progress.
     """
@@ -73,7 +83,7 @@ def run_with_cancellation(cmd, cancel_check=None, worker=None, status_prefix=Non
     if 'text' not in kwargs and 'universal_newlines' not in kwargs:
         kwargs['text'] = True
     if sys.platform == 'win32' and 'creationflags' not in kwargs:
-        kwargs['creationflags'] = 0x08000000
+        kwargs['creationflags'] = CREATE_NO_WINDOW
 
     if cmd and "ffmpeg" in os.path.basename(cmd[0]).lower() and "-stats_period" not in cmd:
         cmd = [cmd[0], "-stats_period", "0.5"] + cmd[1:]

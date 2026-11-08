@@ -15,7 +15,7 @@ import os
 import sys
 import re
 import json
-from typing import Optional, Union, Dict, Any
+from typing import Optional, Union, Dict, Any, Tuple
 
 def is_compiled() -> bool:
     """Returns True if the application is compiled (via Nuitka, PyInstaller, or frozen binary)."""
@@ -85,6 +85,123 @@ def clean_and_shorten_title(title: str, limit: int = 150) -> str:
     if len(clean) > limit:
         return clean[:limit-3] + "..."
     return clean
+
+def clean_ansi(text: Any) -> str:
+    """Strips ANSI terminal escape codes from the provided text."""
+    return re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', str(text)).strip()
+
+def format_bytes(bytes_size: Union[int, float], precision: int = 1) -> str:
+    """
+    Formats byte size to a human-readable string (e.g. 512 B, 1.5 KB, 24.3 MB, 1.2 GB).
+    """
+    if not bytes_size or bytes_size <= 0:
+        return "0 B"
+    units = ["B", "KB", "MB", "GB", "TB"]
+    size = float(bytes_size)
+    unit_idx = 0
+    while size >= 1024.0 and unit_idx < len(units) - 1:
+        size /= 1024.0
+        unit_idx += 1
+    if unit_idx == 0:
+        return f"{int(size)} B"
+    return f"{size:.{precision}f} {units[unit_idx]}"
+
+def parse_speed_to_bps(speed_str: str) -> float:
+    """Converts speed strings like '1.2MiB/s' or '500KB/s' to float bytes per second."""
+    if not speed_str or speed_str in ("N/A", "NA"):
+        return 0.0
+    match = re.search(r'([\d.]+)\s*([KMGTP]?i?B/s)', speed_str, re.IGNORECASE)
+    if not match:
+        return 0.0
+    val = float(match.group(1))
+    unit = match.group(2).upper()
+    if 'G' in unit:
+        return val * 1024 * 1024 * 1024
+    if 'M' in unit:
+        return val * 1024 * 1024
+    if 'K' in unit:
+        return val * 1024
+    return val
+
+def get_video_resolution_label(height: int) -> str:
+    """Maps vertical resolution (height) to standard resolution label."""
+    if height <= 144:
+        return "Very Low"
+    elif height <= 240:
+        return "Low"
+    elif height <= 360:
+        return "Medium"
+    elif height <= 480:
+        return "Standard (SD)"
+    elif height <= 720:
+        return "High (HD)"
+    elif height <= 1080:
+        return "Full HD"
+    elif height <= 1440:
+        return "2K"
+    elif height <= 2160:
+        return "4K"
+    else:
+        return "8K"
+
+def resolve_best_subtitle(
+    subtitles_dict: dict[str, dict[str, str]],
+    primary_lang: str = "ar",
+    secondary_lang: str = "en",
+    fallback_enabled: bool = False,
+) -> tuple[str | None, str | None]:
+    """
+    Selects the optimal subtitle language and type according to user preferences.
+    Priority order:
+    1. Primary manual
+    2. Secondary manual
+    3. Primary auto-original
+    4. Secondary auto-original
+    5. Fallback manual (if fallback enabled)
+    6. Fallback auto-original (if fallback enabled)
+    
+    Returns:
+        tuple (chosen_lang_code, chosen_type) or (None, None)
+    """
+    if not subtitles_dict:
+        return None, None
+
+    def match_code(target: str, candidate: str) -> bool:
+        return candidate.split("-")[0].lower() == target.lower()
+
+    # 1. Primary Manual
+    for lang, s_info in subtitles_dict.items():
+        if s_info.get("type") == "Manual" and match_code(primary_lang, lang):
+            return lang, "primary_manual"
+
+    # 2. Secondary Manual
+    for lang, s_info in subtitles_dict.items():
+        if s_info.get("type") == "Manual" and match_code(secondary_lang, lang):
+            return lang, "secondary_manual"
+
+    # 3. Primary Auto Original
+    for lang, s_info in subtitles_dict.items():
+        is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
+        if s_info.get("type") == "Auto" and is_orig and match_code(primary_lang, lang):
+            return lang, "primary_auto_orig"
+
+    # 4. Secondary Auto Original
+    for lang, s_info in subtitles_dict.items():
+        is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
+        if s_info.get("type") == "Auto" and is_orig and match_code(secondary_lang, lang):
+            return lang, "secondary_auto_orig"
+
+    # 5. Fallback
+    if fallback_enabled:
+        for lang, s_info in subtitles_dict.items():
+            if s_info.get("type") == "Manual":
+                return lang, "fallback_manual"
+        for lang, s_info in subtitles_dict.items():
+            is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
+            if s_info.get("type") == "Auto" and is_orig:
+                return lang, "fallback_auto_orig"
+
+    return None, None
 
 def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     """

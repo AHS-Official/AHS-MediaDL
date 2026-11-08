@@ -1,0 +1,98 @@
+import unittest
+from utils.helpers import (
+    clean_and_shorten_title,
+    get_app_root_dir,
+    resource_path,
+    clean_ansi,
+    format_bytes,
+    parse_speed_to_bps,
+    get_video_resolution_label,
+    resolve_best_subtitle,
+)
+
+
+class TestHelpers(unittest.TestCase):
+
+    def test_clean_and_shorten_title_removes_illegal_chars(self):
+        raw = 'My/Video: Title *With* "Illegal" <Chars>| ?'
+        cleaned = clean_and_shorten_title(raw)
+        self.assertNotIn("/", cleaned)
+        self.assertNotIn(":", cleaned)
+        self.assertNotIn("*", cleaned)
+        self.assertNotIn('"', cleaned)
+        self.assertNotIn("<", cleaned)
+        self.assertNotIn(">", cleaned)
+        self.assertNotIn("|", cleaned)
+        self.assertNotIn("?", cleaned)
+
+    def test_clean_and_shorten_title_truncates_long_titles(self):
+        long_title = "A" * 200
+        shortened = clean_and_shorten_title(long_title, limit=50)
+        self.assertEqual(len(shortened), 50)
+        self.assertTrue(shortened.endswith("..."))
+
+    def test_get_app_root_dir(self):
+        root = get_app_root_dir()
+        self.assertTrue(isinstance(root, str))
+        self.assertTrue(len(root) > 0)
+
+    def test_resource_path(self):
+        res = resource_path("assets/icon.ico")
+        self.assertTrue(isinstance(res, str))
+        self.assertTrue(res.endswith("icon.ico"))
+
+    def test_clean_ansi(self):
+        ansi_text = "\x1b[31;1mError Occurred\x1b[0m"
+        self.assertEqual(clean_ansi(ansi_text), "Error Occurred")
+
+    def test_format_bytes(self):
+        self.assertEqual(format_bytes(0), "0 B")
+        self.assertEqual(format_bytes(500), "500 B")
+        self.assertEqual(format_bytes(1024), "1.0 KB")
+        self.assertEqual(format_bytes(1024 * 1024 * 5.5), "5.5 MB")
+        self.assertEqual(format_bytes(1024 * 1024 * 1024 * 2.3), "2.3 GB")
+
+    def test_parse_speed_to_bps(self):
+        self.assertEqual(parse_speed_to_bps(""), 0.0)
+        self.assertEqual(parse_speed_to_bps("N/A"), 0.0)
+        self.assertAlmostEqual(parse_speed_to_bps("500B/s"), 500.0)
+        self.assertAlmostEqual(parse_speed_to_bps("1.5KiB/s"), 1.5 * 1024)
+        self.assertAlmostEqual(parse_speed_to_bps("2.5MiB/s"), 2.5 * 1024 * 1024)
+        self.assertAlmostEqual(parse_speed_to_bps("1GiB/s"), 1024 * 1024 * 1024)
+
+    def test_get_video_resolution_label(self):
+        self.assertEqual(get_video_resolution_label(144), "Very Low")
+        self.assertEqual(get_video_resolution_label(720), "High (HD)")
+        self.assertEqual(get_video_resolution_label(1080), "Full HD")
+        self.assertEqual(get_video_resolution_label(1440), "2K")
+        self.assertEqual(get_video_resolution_label(2160), "4K")
+        self.assertEqual(get_video_resolution_label(4320), "8K")
+
+    def test_resolve_best_subtitle(self):
+        subs = {
+            "en": {"type": "Manual", "code": "en"},
+            "ar": {"type": "Manual", "code": "ar"},
+            "fr": {"type": "Auto", "code": "fr"},
+        }
+        lang, stype = resolve_best_subtitle(subs, primary_lang="ar", secondary_lang="en")
+        self.assertEqual(lang, "ar")
+        self.assertEqual(stype, "primary_manual")
+
+        # Fallback to secondary if primary missing
+        del subs["ar"]
+        lang, stype = resolve_best_subtitle(subs, primary_lang="ar", secondary_lang="en")
+        self.assertEqual(lang, "en")
+        self.assertEqual(stype, "secondary_manual")
+
+        # Auto original test
+        subs_auto = {
+            "ar-orig": {"type": "Auto", "code": "ar-orig"},
+            "es": {"type": "Manual", "code": "es"},
+        }
+        lang, stype = resolve_best_subtitle(subs_auto, primary_lang="ar", secondary_lang="en")
+        self.assertEqual(lang, "ar-orig")
+        self.assertEqual(stype, "primary_auto_orig")
+
+
+if __name__ == "__main__":
+    unittest.main()

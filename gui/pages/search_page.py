@@ -1128,6 +1128,10 @@ class SearchPage(QWidget):
         if hasattr(self, '_saved_scroll_val'):
             QTimer.singleShot(50, lambda: self.search_scroll_area.verticalScrollBar().setValue(self._saved_scroll_val))
 
+    def _on_search_thumb_if_current(self, index, data, generation):
+        if generation != self._thumb_generation:
+            return
+        self.update_search_card_thumbnail(index, data)
 
     def _on_thumb_if_current(self, index, data, generation):
         if generation == self._thumb_generation:

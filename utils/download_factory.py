@@ -47,10 +47,7 @@ def create_download_card(
         sub_lang=sub_lang,
         is_playlist_sub=is_playlist_sub,
     )
-    worker.progress_signal.connect(new_card.update_progress)
-    worker.status_signal.connect(new_card.update_status)
-    worker.finished_signal.connect(new_card.set_save_path)
-    new_card.set_worker(worker)
+    new_card.attach_worker(worker)
 
     # 3. Connect reload button
     new_card.btn_reload.clicked.connect(

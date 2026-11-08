@@ -1,3 +1,1 @@
-from managers.binary_manager import BinaryManager
-
-__all__ = ["BinaryManager"]
+"""Managers package for AHS-MediaDL."""

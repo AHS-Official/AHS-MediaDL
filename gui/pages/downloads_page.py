@@ -18,6 +18,7 @@ from gui.components.common import EmptyStateWidget
 from utils.locales import tr
 from utils.helpers import get_colored_icon, get_current_theme_color
 from utils.theme import get_accent_hex, hex_to_rgb
+from utils.download_state import is_download_card_finished
 
 
 class DownloadsPage(QWidget):
@@ -254,12 +255,17 @@ class DownloadsPage(QWidget):
     def action_clear_all(self):
         for widget in reversed(self.get_download_cards()):
             status_text = getattr(widget.status_label, '_full_text', '') or widget.status_label.text()
-            is_finished = (
-                "✅" in status_text or "❌" in status_text or 
-                ...
-                (hasattr(widget, 'btn_open') and not widget.btn_open.isHidden()) or
-                (hasattr(widget, 'btn_reload') and not widget.btn_reload.isHidden()) or
-                (hasattr(widget, 'btn_play') and not widget.btn_play.isHidden())
+            is_finished = is_download_card_finished(
+                status_text,
+                open_button_visible=(
+                    hasattr(widget, 'btn_open') and not widget.btn_open.isHidden()
+                ),
+                reload_button_visible=(
+                    hasattr(widget, 'btn_reload') and not widget.btn_reload.isHidden()
+                ),
+                play_button_visible=(
+                    hasattr(widget, 'btn_play') and not widget.btn_play.isHidden()
+                ),
             )
             if is_finished:
                 if hasattr(widget, 'worker') and widget.worker:
