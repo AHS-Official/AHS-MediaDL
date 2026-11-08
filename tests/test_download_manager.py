@@ -21,6 +21,7 @@ if PYQT6_AVAILABLE:
             self.is_paused = paused
             self.pause_reason = pause_reason
             self.is_cancelled = False
+            self.preserve_partial_files = False
             self.is_connection_error = False
             self.start_count = 1 if running else 0
             self._manager_started = running
@@ -29,7 +30,10 @@ if PYQT6_AVAILABLE:
             return self.is_running
 
         def isFinished(self):
-            return False
+            return not self.is_running
+
+        def wait(self, timeout=0):
+            return not self.is_running
 
         def start(self):
             self.start_count += 1
@@ -53,8 +57,9 @@ if PYQT6_AVAILABLE:
             self.state_changed.emit()
             return True
 
-        def cancel(self):
+        def cancel(self, preserve_partial_files=False):
             self.is_cancelled = True
+            self.preserve_partial_files = bool(preserve_partial_files)
             self.is_paused = False
             self.pause_reason = None
             self.state_changed.emit()
@@ -165,6 +170,50 @@ class TestDownloadManager(unittest.TestCase):
         self.assertNotIn(cancelled, self.dm.waiting_workers)
         self.assertEqual(next_worker.start_count, 1)
         self.assertEqual(self.dm.active_workers, [next_worker])
+
+    def test_cancel_all_cancels_active_queued_and_network_paused_workers(self):
+        active = FakeWorker("/tmp/active.mp4", running=True)
+        network_paused = FakeWorker(
+            "/tmp/network-paused.mp4", running=True,
+            paused=True, pause_reason="network",
+        )
+        queued = FakeWorker("/tmp/queued.mp4")
+
+        self.dm._track_worker(active)
+        self.dm._track_worker(network_paused)
+        self.dm._track_worker(queued)
+        self.dm.active_workers.append(active)
+        self.dm.waiting_workers.extend([network_paused, queued])
+
+        self.dm.cancel_all()
+
+        self.assertTrue(self.dm.is_shutting_down)
+        self.assertTrue(active.is_cancelled)
+        self.assertTrue(network_paused.is_cancelled)
+        self.assertTrue(queued.is_cancelled)
+        self.assertTrue(active.preserve_partial_files)
+        self.assertTrue(network_paused.preserve_partial_files)
+        self.assertTrue(queued.preserve_partial_files)
+        self.assertEqual(self.dm.active_workers, [])
+        self.assertEqual(self.dm.waiting_workers, [])
+        self.assertEqual(set(self.dm.shutdown_workers), {active, network_paused})
+        self.assertTrue(self.dm.has_running_workers())
+
+        active.is_running = False
+        network_paused.is_running = False
+        self.assertFalse(self.dm.has_running_workers())
+
+    def test_process_queue_does_not_start_workers_during_shutdown(self):
+        worker = FakeWorker("/tmp/queued-during-shutdown.mp4")
+        self.dm.add_worker(worker, start_immediately=False)
+
+        self.dm.cancel_all()
+        self.dm.process_queue()
+
+        self.assertEqual(worker.start_count, 0)
+        self.assertTrue(worker.is_cancelled)
+        self.assertEqual(self.dm.active_workers, [])
+        self.assertEqual(self.dm.waiting_workers, [])
 
     def test_is_path_active(self):
         worker = MagicMock()

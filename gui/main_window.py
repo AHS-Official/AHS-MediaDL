@@ -51,6 +51,8 @@ class VideoDownloader(QWidget):
         self.sidebar_expanded = True
         self.bypass_close_event = False
         self.is_exiting = False
+        self._shutdown_complete = False
+        self._shutdown_timer = None
         self.initUI()
 
     def initUI(self):
@@ -291,19 +293,19 @@ class VideoDownloader(QWidget):
         try:
             with open(inc_file, 'r', encoding='utf-8') as f:
                 incomplete = json.load(f)
-            
-            try:
-                os.remove(inc_file)
-            except:
-                pass
+
+            if not isinstance(incomplete, list):
+                raise ValueError("Incomplete downloads recovery data must be a list")
 
             if not incomplete:
+                os.remove(inc_file)
                 return
 
             from utils.download_factory import create_download_card
-            
+            from utils.download_recovery import should_restore_manual_pause
+
             self.ui_manager.change_page(1)
-            
+
             for item in incomplete:
                 url = item.get('url')
                 format_code = item.get('format_code')
@@ -314,7 +316,7 @@ class VideoDownloader(QWidget):
                 media_type = item.get('media_type', 'video')
                 duration = item.get('duration', '00:00')
                 
-                create_download_card(
+                card, _worker = create_download_card(
                     main_app=self,
                     url=url,
                     title=title,
@@ -326,8 +328,15 @@ class VideoDownloader(QWidget):
                     duration=duration,
                     thumbnail_pixmap=None,
                 )
-                
+
+                # Restore an explicit user pause before the queue is allowed to start.
+                if should_restore_manual_pause(item):
+                    card.action_pause_resume()
+
             self.download_manager.process_queue()
+
+            # Remove the recovery file only after all records were restored.
+            os.remove(inc_file)
         except Exception as e:
             logger.warning(f"Error loading incomplete downloads: {e}")
 
@@ -371,10 +380,9 @@ class VideoDownloader(QWidget):
             self.toggle_window_visibility()
 
     def quit_application(self):
+        # Explicit tray-menu exit bypasses the "run in background" close action.
         self.bypass_close_event = True
         self.close()
-        from PyQt6.QtWidgets import QApplication
-        QApplication.quit()
 
 
 
@@ -662,6 +670,47 @@ class VideoDownloader(QWidget):
         self.retranslate_app()
         self.main_stack.setCurrentWidget(self.main_app_widget)
 
+    def _has_pending_downloads(self):
+        manager = getattr(self, "download_manager", None)
+        if manager is None:
+            return False
+
+        from PyQt6 import sip
+        for worker in list(manager.active_workers) + list(manager.waiting_workers):
+            try:
+                if not sip.isdeleted(worker) and not getattr(worker, "is_cancelled", False):
+                    return True
+            except (RuntimeError, TypeError):
+                continue
+        return False
+
+    def _confirm_exit_with_downloads(self):
+        if not self._has_pending_downloads():
+            return True
+
+        from PyQt6.QtWidgets import QMessageBox
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr("confirm_exit_downloads_title", "Downloads in progress"))
+        dialog.setText(
+            tr(
+                "confirm_exit_downloads_message",
+                "There are downloads in progress. Exit and save them to resume next time?",
+            )
+        )
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        exit_button = dialog.addButton(
+            tr("btn_exit_save_downloads", "Exit and save downloads"),
+            QMessageBox.ButtonRole.AcceptRole,
+        )
+        cancel_button = dialog.addButton(
+            tr("btn_cancel", "Cancel"),
+            QMessageBox.ButtonRole.RejectRole,
+        )
+        dialog.setDefaultButton(cancel_button)
+        dialog.setEscapeButton(cancel_button)
+        dialog.exec()
+        return dialog.clickedButton() == exit_button
+
     def closeEvent(self, event):
         run_in_background = self.settings_manager.get("run_in_background", False)
         if run_in_background and not getattr(self, 'bypass_close_event', False):
@@ -671,9 +720,31 @@ class VideoDownloader(QWidget):
             trim_working_set_memory()
             return
 
-        # 1. Save truly incomplete downloads (exclude completed, canceled, or errored cards)
+        if self._shutdown_complete:
+            event.accept()
+            QApplication.quit()
+            return
+
+        # Keep the window and Qt event loop alive until all download threads stop.
+        event.ignore()
+        if self.is_exiting:
+            return
+
+        if not self._confirm_exit_with_downloads():
+            # The tray Exit action bypasses run-in-background; reset it when the
+            # user cancels the confirmation so the next close behaves normally.
+            self.bypass_close_event = False
+            return
+
+        self.is_exiting = True
+        self._begin_graceful_shutdown()
+
+    def _begin_graceful_shutdown(self):
+        """Persist resumable work, request cancellation and poll thread status."""
+        # Save truly incomplete downloads before cancellation changes their state.
         incomplete = []
         from gui.components.cards import DownloadCard
+        from utils.download_recovery import get_persisted_pause_reason
         for i in range(self.cards_layout.count()):
             item = self.cards_layout.itemAt(i)
             if item:
@@ -695,25 +766,45 @@ class VideoDownloader(QWidget):
                             'sub_lang': widget.sub_lang,
                             'is_playlist_sub': widget.is_playlist_sub,
                             'media_type': getattr(widget, 'media_type', 'video'),
-                            'duration': getattr(widget, 'duration', '00:00')
+                            'duration': getattr(widget, 'duration', '00:00'),
+                            'pause_reason': get_persisted_pause_reason(worker),
                         })
-        
+
         inc_file = get_data_path(os.path.join('data', 'incomplete_downloads.json'))
         try:
             if incomplete:
-                with open(inc_file, 'w', encoding='utf-8') as f:
+                os.makedirs(os.path.dirname(inc_file), exist_ok=True)
+                temp_file = inc_file + ".tmp"
+                with open(temp_file, 'w', encoding='utf-8') as f:
                     json.dump(incomplete, f, ensure_ascii=False, indent=4)
-            else:
-                if os.path.exists(inc_file):
-                    os.remove(inc_file)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(temp_file, inc_file)
+            elif os.path.exists(inc_file):
+                os.remove(inc_file)
         except Exception as e:
             logger.warning(f"Error saving incomplete downloads: {e}")
+            temp_file = locals().get("temp_file")
+            if temp_file and os.path.exists(temp_file):
+                try:
+                    os.remove(temp_file)
+                except OSError:
+                    pass
 
-        # 2. Stop all active download threads and FFmpeg processes cleanly
-        if hasattr(self, 'download_manager'):
-            self.download_manager.cancel_all()
+            from PyQt6.QtWidgets import QMessageBox
+            QMessageBox.critical(
+                self,
+                tr("recovery_save_failed_title", "Could not save download recovery"),
+                tr(
+                    "recovery_save_failed_message",
+                    "The recovery information could not be saved. The application will stay open so your downloads are not lost.",
+                ).format(error=e),
+            )
+            self.is_exiting = False
+            self.bypass_close_event = False
+            return
 
-        # 3. Stop timers and IPC server
+        # Stop sources that could enqueue more work during shutdown.
         if hasattr(self, 'network_manager'):
             self.network_manager.stop_polling()
         if hasattr(self, 'global_progress_timer') and self.global_progress_timer.isActive():
@@ -723,7 +814,21 @@ class VideoDownloader(QWidget):
         if hasattr(self, 'tray_icon'):
             self.tray_icon.hide()
 
-        event.accept()
-        QApplication.quit()
+        if hasattr(self, 'download_manager'):
+            self.download_manager.cancel_all(preserve_partial_files=True)
 
+        self._shutdown_timer = QTimer(self)
+        self._shutdown_timer.setInterval(100)
+        self._shutdown_timer.timeout.connect(self._poll_graceful_shutdown)
+        self._shutdown_timer.start()
 
+    def _poll_graceful_shutdown(self):
+        manager = getattr(self, 'download_manager', None)
+        if manager is not None and manager.has_running_workers():
+            return
+
+        if self._shutdown_timer is not None:
+            self._shutdown_timer.stop()
+
+        self._shutdown_complete = True
+        self.close()

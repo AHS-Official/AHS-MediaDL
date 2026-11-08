@@ -19,7 +19,9 @@ class DownloadManager(QObject):
         self.active_workers = []
         self.waiting_workers = []
         self.zombie_workers = []
+        self.shutdown_workers = []
         self.is_paused_by_network = False
+        self.is_shutting_down = False
         
         self.update_max_concurrent()
         
@@ -119,6 +121,9 @@ class DownloadManager(QObject):
 
     def _on_worker_state_changed(self):
         """Reevaluate queued work after pause, resume or cancellation."""
+        if self.is_shutting_down:
+            return
+
         worker = self.sender()
         if worker is None or worker not in self.waiting_workers:
             return
@@ -194,7 +199,7 @@ class DownloadManager(QObject):
             self.process_queue()
 
     def process_queue(self):
-        if self.is_paused_by_network:
+        if self.is_shutting_down or self.is_paused_by_network:
             return
             
         self.update_max_concurrent()
@@ -234,6 +239,11 @@ class DownloadManager(QObject):
 
     def on_worker_finished(self):
         worker = self.sender()
+        if self.is_shutting_down:
+            self.remove_worker(worker)
+            self._on_worker_finished_cleanup_for(worker)
+            return
+
         is_conn_err = getattr(worker, 'is_connection_error', False)
         
         self.remove_worker(worker)
@@ -279,27 +289,93 @@ class DownloadManager(QObject):
         self.network_resumed.emit()
         self.process_queue()
 
-    def cancel_all(self):
-        for worker in list(self.active_workers):
-            try:
-                if not sip.isdeleted(worker) and worker.isRunning():
-                    worker.cancel()
-                    try:
-                        worker.finished.disconnect()
-                    except Exception:
-                        pass
-                    self.zombie_workers.append(worker)
-                    worker.finished.connect(self._on_worker_finished_cleanup)
-                    worker.finished.connect(worker.deleteLater)
-            except Exception:
-                pass
+    def cancel_all(self, preserve_partial_files=True):
+        """Cancel every queued/running worker and retain live QThreads until exit.
+
+        Graceful shutdown preserves yt-dlp partial files by default so resumed
+        downloads can continue from their previous byte position. This method
+        deliberately does not wait: the GUI event loop must remain active while
+        QThreads finish.
+        """
+        self.is_shutting_down = True
+
+        workers = []
+        seen = set()
+        for group in (self.active_workers, self.waiting_workers, self.zombie_workers):
+            for worker in list(group):
+                worker_id = id(worker)
+                if worker_id not in seen:
+                    seen.add(worker_id)
+                    workers.append(worker)
+
+        # Stop scheduling before cancel() emits state_changed on queued workers.
         self.active_workers.clear()
         self.waiting_workers.clear()
 
+        for worker in workers:
+            try:
+                if sip.isdeleted(worker):
+                    continue
+
+                is_running = worker.isRunning()
+                if is_running:
+                    if worker not in self.shutdown_workers:
+                        self.shutdown_workers.append(worker)
+                    if worker not in self.zombie_workers:
+                        self.zombie_workers.append(worker)
+
+                    # Suppress normal completion handling while the application
+                    # is exiting, but preserve one cleanup callback and deletion.
+                    try:
+                        worker.finished.disconnect(self.on_worker_finished)
+                    except (TypeError, RuntimeError):
+                        pass
+                    try:
+                        worker.finished.disconnect(self._on_worker_finished_cleanup)
+                    except (TypeError, RuntimeError):
+                        pass
+                    worker.finished.connect(self._on_worker_finished_cleanup)
+                    try:
+                        worker.finished.disconnect(worker.deleteLater)
+                    except (TypeError, RuntimeError):
+                        pass
+                    worker.finished.connect(worker.deleteLater)
+
+                worker.cancel(preserve_partial_files=preserve_partial_files)
+            except (RuntimeError, TypeError):
+                # The Qt wrapper may already have been deleted during teardown.
+                continue
+
     def _on_worker_finished_cleanup(self):
-        worker = self.sender()
+        self._on_worker_finished_cleanup_for(self.sender())
+
+    def _on_worker_finished_cleanup_for(self, worker):
         if worker in self.zombie_workers:
             self.zombie_workers.remove(worker)
+        if worker in self.shutdown_workers:
+            self.shutdown_workers.remove(worker)
+
+    def has_running_workers(self):
+        """Return whether any worker retained for shutdown is still running."""
+        running_workers = []
+        for worker in list(self.shutdown_workers):
+            try:
+                if sip.isdeleted(worker):
+                    self._on_worker_finished_cleanup_for(worker)
+                    continue
+
+                # isRunning() becomes false as the thread finishes its run
+                # function; wait(0) also confirms native thread termination
+                # without blocking the GUI event loop.
+                if worker.isRunning() or not worker.wait(0):
+                    running_workers.append(worker)
+                else:
+                    self._on_worker_finished_cleanup_for(worker)
+            except (RuntimeError, TypeError):
+                self._on_worker_finished_cleanup_for(worker)
+
+        self.shutdown_workers[:] = running_workers
+        return bool(running_workers)
 
     def is_path_active(self, path):
         norm_path = os.path.normpath(path)

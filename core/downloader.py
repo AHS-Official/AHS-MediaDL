@@ -39,6 +39,7 @@ class DownloadWorker(QThread):
         self.is_paused = False
         self.pause_reason = None
         self.is_cancelled = False
+        self._preserve_partial_files_on_cancel = False
         self.is_connection_error = False
         self.last_update_time = 0
         self.last_percent = -1
@@ -81,7 +82,15 @@ class DownloadWorker(QThread):
         self.state_changed.emit()
         return True
 
-    def cancel(self):
+    def cancel(self, preserve_partial_files=False):
+        """Cancel the worker, optionally retaining yt-dlp fragments for restart.
+
+        User-initiated cancellation keeps the historical cleanup behavior.
+        Graceful application shutdown opts in to preserving .part/.ytdl files.
+        """
+        self._preserve_partial_files_on_cancel = (
+            self._preserve_partial_files_on_cancel or bool(preserve_partial_files)
+        )
         self.is_cancelled = True
         self.is_paused = False
         self.pause_reason = None
@@ -529,6 +538,16 @@ class DownloadWorker(QThread):
         self.emit_done_status()
 
 
+    def _cleanup_after_cancellation(self):
+        """Apply the correct fragment policy after a worker is cancelled."""
+        if self._preserve_partial_files_on_cancel:
+            logger.info(
+                "Preserving partial download files for application restart: %s",
+                self.save_path,
+            )
+            return
+        self.cleanup_files()
+
     def _execute_download(self, cli_args, video_title):
         try:
             if getattr(self, 'needs_thumbnail', False):
@@ -587,7 +606,7 @@ class DownloadWorker(QThread):
             err_msg = self.clean_ansi(raw_err)
             if raw_err == "DOWNLOAD_CANCELLED" or err_msg == "DOWNLOAD_CANCELLED":
                 self.status_signal.emit(tr("status_cancelled", "❌ Canceled"))
-                self.cleanup_files()
+                self._cleanup_after_cancellation()
             elif self.sub_lang and ("subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()):
                 logger.warning(f"Subtitle download failed: {err_msg}. Retrying without subtitles...")
                 self.subtitle_status = "failed"
