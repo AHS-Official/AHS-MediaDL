@@ -40,7 +40,7 @@ class DownloadManager(QObject):
             except Exception:
                 self.max_concurrent = 3
 
-    def restart_download(self, old_worker, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
+    def restart_download(self, old_worker, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
         """
         Safely cancels and detaches old_worker, creates a new DownloadWorker,
         and enqueues it at the top of waiting_workers.
@@ -70,14 +70,14 @@ class DownloadManager(QObject):
             except RuntimeError:
                 pass
 
-        worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub)
+        worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub, thumbnail_url=thumbnail_url)
         self._track_worker(worker)
         self.waiting_workers.insert(0, worker)
         self.worker_added.emit(worker)
         self.process_queue()
         return worker
 
-    def reload_download(self, card, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
+    def reload_download(self, card, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
         """
         Delegates UI reset to the card and restarts the underlying worker.
         Maintains backwards compatibility with existing UI callers.
@@ -94,7 +94,9 @@ class DownloadManager(QObject):
             card.btn_cancel.show()
 
         old_worker = getattr(card, 'worker', None)
-        worker = self.restart_download(old_worker, url, format_code, save_path, sub_lang, is_playlist_sub)
+        if thumbnail_url is None:
+            thumbnail_url = getattr(card, "thumbnail_url", None)
+        worker = self.restart_download(old_worker, url, format_code, save_path, sub_lang, is_playlist_sub, thumbnail_url)
 
         if hasattr(card, "attach_worker"):
             card.attach_worker(worker)

@@ -964,7 +964,8 @@ class SearchPage(QWidget):
                     is_playlist_sub=is_playlist_sub,
                     media_type="audio" if format_code.startswith("audio:") else "video",
                     duration=tr("playlist_item_duration"),
-                    thumbnail_pixmap=thumb_pixmap
+                    thumbnail_pixmap=thumb_pixmap,
+                    thumbnail_url=entry.get("thumbnail")
                 )
             self.main_app.page_downloads.check_empty_state()
             self.is_playlist_mode = False
@@ -1010,7 +1011,8 @@ class SearchPage(QWidget):
                 is_playlist_sub=False,
                 media_type="audio" if format_code.startswith("audio:") else "video",
                 duration=duration_val,
-                thumbnail_pixmap=thumb_pix
+                thumbnail_pixmap=thumb_pix,
+                thumbnail_url=getattr(self.preview_widget, "thumbnail_url", None)
             )
             self.main_app.page_downloads.check_empty_state()
 

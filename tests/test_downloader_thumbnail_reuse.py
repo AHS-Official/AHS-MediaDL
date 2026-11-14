@@ -1,0 +1,122 @@
+"""Regression tests for reusing thumbnail metadata during downloads."""
+
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+try:
+    from PyQt6.QtWidgets import QApplication
+    from core.downloader import DownloadWorker
+    PYQT6_AVAILABLE = True
+except ImportError:
+    PYQT6_AVAILABLE = False
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def read(self):
+        return self.data
+
+
+@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker thumbnail tests")
+class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def _make_worker(self, thumbnail_url=None):
+        worker = DownloadWorker(
+            "https://www.youtube.com/watch?v=video123",
+            "best",
+            "/tmp/video.mp4",
+            thumbnail_url=thumbnail_url,
+        )
+        worker.needs_thumbnail = True
+        worker._run_download_process = Mock()
+        worker._finalize_download = Mock()
+        return worker
+
+    def test_known_thumbnail_url_skips_extra_ytdlp_extraction(self):
+        worker = self._make_worker("https://img.example.test/video.jpg")
+        received = []
+        worker.thumb_loaded_signal.connect(received.append)
+
+        with patch("core.downloader.run_ytdlp_json") as extract, patch(
+            "core.downloader.urllib.request.urlopen",
+            return_value=FakeResponse(b"thumbnail-bytes"),
+        ) as open_url:
+            worker._execute_download([], "Video")
+
+        extract.assert_not_called()
+        request = open_url.call_args.args[0]
+        self.assertEqual(request.full_url, "https://img.example.test/video.jpg")
+        self.assertEqual(received, [b"thumbnail-bytes"])
+
+    def test_missing_thumbnail_url_keeps_legacy_metadata_fallback(self):
+        worker = self._make_worker()
+        received = []
+        worker.thumb_loaded_signal.connect(received.append)
+
+        with patch(
+            "core.downloader.run_ytdlp_json",
+            return_value={"thumbnail": "https://img.example.test/fallback.jpg"},
+        ) as extract, patch(
+            "core.downloader.urllib.request.urlopen",
+            return_value=FakeResponse(b"fallback-bytes"),
+        ) as open_url:
+            worker._execute_download([], "Video")
+
+        extract.assert_called_once_with(["--flat-playlist", worker.url])
+        request = open_url.call_args.args[0]
+        self.assertEqual(request.full_url, "https://img.example.test/fallback.jpg")
+        self.assertEqual(received, [b"fallback-bytes"])
+
+    def test_protocol_relative_thumbnail_url_is_normalized_without_extraction(self):
+        worker = self._make_worker("//img.example.test/video.jpg")
+
+        with patch("core.downloader.run_ytdlp_json") as extract, patch(
+            "core.downloader.urllib.request.urlopen",
+            return_value=FakeResponse(b"thumbnail-bytes"),
+        ) as open_url:
+            worker._execute_download([], "Video")
+
+        extract.assert_not_called()
+        request = open_url.call_args.args[0]
+        self.assertEqual(request.full_url, "https://img.example.test/video.jpg")
+
+    def test_worker_receives_known_thumbnail_url_from_factory(self):
+        from utils.download_factory import create_download_card
+        from unittest.mock import MagicMock
+
+        card = MagicMock()
+        app = MagicMock()
+        thumbnail_url = "https://img.example.test/from-metadata.jpg"
+
+        with patch("gui.components.cards.DownloadCard", return_value=card), patch(
+            "core.downloader.DownloadWorker"
+        ) as worker_factory:
+            create_download_card(
+                main_app=app,
+                url="https://example.test/video",
+                title="Video",
+                format_code="best",
+                save_path="/tmp/video.mp4",
+                thumbnail_url=thumbnail_url,
+            )
+
+        self.assertEqual(card.thumbnail_url, thumbnail_url)
+        self.assertEqual(worker_factory.call_args.kwargs["thumbnail_url"], thumbnail_url)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -29,7 +29,7 @@ class DownloadWorker(QThread):
         "ssl error", "sslerror"
     ]
 
-    def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False):
+    def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
         super().__init__()
         self.url = url
         self.format_code = format_code
@@ -55,6 +55,7 @@ class DownloadWorker(QThread):
         )
         self.expected_files_count = 2 if is_two_parts_init else 1
         self.needs_thumbnail = False
+        self.thumbnail_url = thumbnail_url
         self.subtitle_status = None
         self.downloaded_sub_lang = ""
         self.proc = None
@@ -638,23 +639,41 @@ class DownloadWorker(QThread):
             return
         self.cleanup_files()
 
+    def _load_thumbnail_if_needed(self):
+        """Load a card thumbnail from known metadata, extracting it only as a fallback."""
+        if not getattr(self, 'needs_thumbnail', False):
+            return
+
+        try:
+            thumbnail_url = (self.thumbnail_url or "").strip()
+            info = None
+            if not thumbnail_url:
+                # Older call sites and restored downloads may not have retained metadata.
+                info = run_ytdlp_json(["--flat-playlist", self.url])
+                thumbnail_url = (info.get('thumbnail') or "").strip()
+
+            if not thumbnail_url:
+                return
+
+            if thumbnail_url.startswith("//"):
+                thumbnail_url = f"https:{thumbnail_url}"
+            elif not thumbnail_url.startswith(("http://", "https://")):
+                video_id = (info or {}).get('id')
+                if not video_id:
+                    return
+                thumbnail_url = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
+
+            req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                image_data = response.read()
+            if image_data:
+                self.thumb_loaded_signal.emit(image_data)
+        except Exception as e:
+            logger.warning(f"Lazy thumbnail download failed: {e}")
+
     def _execute_download(self, cli_args, video_title):
         try:
-            if getattr(self, 'needs_thumbnail', False):
-                try:
-                    info = run_ytdlp_json(["--flat-playlist", self.url])
-                    thumbnail_url = info.get('thumbnail')
-                    if thumbnail_url:
-                        if thumbnail_url.startswith("//"):
-                            thumbnail_url = f"https:{thumbnail_url}"
-                        elif not thumbnail_url.startswith("http") and info.get('id'):
-                            thumbnail_url = f"https://img.youtube.com/vi/{info.get('id')}/hqdefault.jpg"
-                        req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
-                        image_data = urllib.request.urlopen(req, timeout=5).read()
-                        self.thumb_loaded_signal.emit(image_data)
-                except Exception as e:
-                    logger.warning(f"Lazy thumbnail download failed: {e}")
-
+            self._load_thumbnail_if_needed()
             self.status_signal.emit(tr("status_starting", "⏳ Starting download..."))
 
             max_retries = 3

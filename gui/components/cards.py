@@ -1113,6 +1113,7 @@ class SearchResultCard(QFrame):
                 'view_count': self.views_lbl.text() if hasattr(self, 'views_lbl') else (str(self.view_count) if getattr(self, 'view_count', None) else ''),
                 'duration': getattr(self, 'duration_sec', 0),
                 'entries_count': str(self.view_count) if getattr(self, 'is_playlist', False) else '',
+                'thumbnail_url': self.thumbnail_url,
             }
             
             import inspect

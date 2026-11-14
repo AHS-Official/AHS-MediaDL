@@ -335,6 +335,7 @@ class VideoDownloader(QWidget):
                     media_type=media_type,
                     duration=duration,
                     thumbnail_pixmap=None,
+                    thumbnail_url=item.get("thumbnail_url"),
                 )
 
                 # Restore an explicit user pause before the queue is allowed to start.
@@ -826,6 +827,7 @@ class VideoDownloader(QWidget):
                             'is_playlist_sub': widget.is_playlist_sub,
                             'media_type': getattr(widget, 'media_type', 'video'),
                             'duration': getattr(widget, 'duration', '00:00'),
+                            'thumbnail_url': getattr(widget, 'thumbnail_url', None),
                             'pause_reason': get_persisted_pause_reason(worker),
                         })
 

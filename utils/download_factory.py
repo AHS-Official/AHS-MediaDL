@@ -19,6 +19,7 @@ def create_download_card(
     media_type="video",
     duration="00:00",
     thumbnail_pixmap=None,
+    thumbnail_url=None,
 ):
     """
     Creates a DownloadCard + DownloadWorker, connects all signals,
@@ -38,6 +39,7 @@ def create_download_card(
     new_card.is_playlist_sub = is_playlist_sub
     new_card.media_type = media_type
     new_card.duration = duration
+    new_card.thumbnail_url = thumbnail_url
 
     main_app.cards_layout.insertWidget(0, new_card)
 
@@ -46,13 +48,14 @@ def create_download_card(
         url, format_code, save_path,
         sub_lang=sub_lang,
         is_playlist_sub=is_playlist_sub,
+        thumbnail_url=thumbnail_url,
     )
     new_card.attach_worker(worker)
 
     # 3. Connect reload button
     new_card.btn_reload.clicked.connect(
-        lambda checked=False, c=new_card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub:
-        main_app.download_manager.reload_download(c, u, f, s, sb, ips)
+        lambda checked=False, c=new_card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url:
+        main_app.download_manager.reload_download(c, u, f, s, sb, ips, thumb)
     )
 
     # 4. Add to download queue

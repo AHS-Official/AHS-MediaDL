@@ -60,6 +60,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         super().__init__(parent)
         self.main_app = main_app
         self.is_dialog = is_dialog
+        self.thumbnail_url = None
         self.clean_title = "video"
         self._format_list = []
         self._current_selected_format = None
@@ -475,6 +476,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.cancel_requested.emit()
 
     def populate(self, title, duration_secs, image_data, format_list, subtitles_dict, extra_info=None):
+        self.thumbnail_url = (extra_info or {}).get("thumbnail_url")
         self.clean_title = clean_and_shorten_title(title)
         self._format_list = format_list
 
@@ -586,6 +588,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.update_theme()
 
     def show_placeholder(self, title="", pixmap=None, extra_info=None):
+        self.thumbnail_url = (extra_info or {}).get("thumbnail_url")
         if title:
             self.clean_title = clean_and_shorten_title(title)
             self.title_label.setText(title)

@@ -899,7 +899,8 @@ class InspectWorker(QThread):
             extra_info = {
                 'uploader': info.get('uploader') or info.get('channel') or '',
                 'view_count': info.get('view_count'),
-                'upload_date': info.get('upload_date') or info.get('release_date') or ''
+                'upload_date': info.get('upload_date') or info.get('release_date') or '',
+                'thumbnail_url': thumbnail_url
             }
             self.result_signal.emit(title, duration, b'', format_list, subtitles_dict, extra_info)
             if thumbnail_url and show_thumbnails and not self._is_cancelled:
