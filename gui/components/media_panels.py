@@ -10,10 +10,14 @@ import os
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QComboBox, QCheckBox, QFrame,
-    QScrollArea, QPushButton, QLineEdit, QFileDialog, QSizePolicy
+    QListView, QStackedLayout, QPushButton, QLineEdit, QFileDialog,
+    QSizePolicy, QAbstractItemView, QStyledItemDelegate
 )
-from PyQt6.QtCore import Qt, QSize, QThreadPool, pyqtSignal, QRect, QTimer
-from PyQt6.QtGui import QPixmap, QFont, QColor, QPainter
+from PyQt6.QtCore import (
+    Qt, QSize, QThreadPool, pyqtSignal, QRect, QTimer,
+    QAbstractListModel, QModelIndex, QPoint, QObject, pyqtSlot
+)
+from PyQt6.QtGui import QPixmap, QFont, QColor, QPainter, QPen, QFontMetrics
 
 from gui.components.common import (
     ResponsiveImage, MultiLineElidedLabel, ElidedLabel,
@@ -1336,6 +1340,302 @@ class PlaylistItemRow(QFrame):
             self.uploader_lbl.setStyleSheet(f"color: {text_secondary}; font-size: 11px; background: transparent; border: none;")
 
 
+class PlaylistListModel(QAbstractListModel):
+    """Keeps the complete playlist data without creating one QWidget per entry."""
+
+    selection_changed = pyqtSignal()
+
+    EntryRole = int(Qt.ItemDataRole.UserRole) + 1
+    ThumbnailRole = int(Qt.ItemDataRole.UserRole) + 2
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._entries = []
+        self._selected = []
+        self._selected_count = 0
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self._entries)
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if not index.isValid() or not 0 <= index.row() < len(self._entries):
+            return None
+
+        row = index.row()
+        entry = self._entries[row]
+        if role == Qt.ItemDataRole.DisplayRole:
+            return entry.get("title", "")
+        if role == self.EntryRole:
+            return entry
+        if role == self.ThumbnailRole:
+            return entry.get("thumb_pixmap")
+        if role == Qt.ItemDataRole.CheckStateRole:
+            return Qt.CheckState.Checked if self._selected[row] else Qt.CheckState.Unchecked
+        return None
+
+    def flags(self, index):
+        if not index.isValid():
+            return Qt.ItemFlag.NoItemFlags
+        return (
+            Qt.ItemFlag.ItemIsEnabled
+            | Qt.ItemFlag.ItemIsSelectable
+            | Qt.ItemFlag.ItemIsUserCheckable
+        )
+
+    def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
+        if (
+            role != Qt.ItemDataRole.CheckStateRole
+            or not index.isValid()
+            or not 0 <= index.row() < len(self._selected)
+        ):
+            return False
+
+        selected = getattr(value, "value", value) == Qt.CheckState.Checked.value
+        row = index.row()
+        if self._selected[row] == selected:
+            return True
+
+        self._selected_count += 1 if selected else -1
+        self._selected[row] = selected
+        self.dataChanged.emit(index, index, [Qt.ItemDataRole.CheckStateRole])
+        self.selection_changed.emit()
+        return True
+
+    def set_entries(self, entries):
+        self.beginResetModel()
+        self._entries = entries if isinstance(entries, list) else list(entries or [])
+        self._selected = [True] * len(self._entries)
+        self._selected_count = len(self._selected)
+        self.endResetModel()
+
+    def entry_at(self, row):
+        if 0 <= row < len(self._entries):
+            return self._entries[row]
+        return None
+
+    def toggle(self, row):
+        if 0 <= row < len(self._selected):
+            index = self.index(row, 0)
+            state = Qt.CheckState.Unchecked if self._selected[row] else Qt.CheckState.Checked
+            self.setData(index, state, Qt.ItemDataRole.CheckStateRole)
+
+    def set_all_selected(self, selected):
+        if not self._selected:
+            return
+        selected = bool(selected)
+        if all(value == selected for value in self._selected):
+            return
+        self._selected = [selected] * len(self._selected)
+        self._selected_count = len(self._selected) if selected else 0
+        first = self.index(0, 0)
+        last = self.index(len(self._selected) - 1, 0)
+        self.dataChanged.emit(first, last, [Qt.ItemDataRole.CheckStateRole])
+        self.selection_changed.emit()
+
+    def selected_entries(self):
+        return [entry for entry, selected in zip(self._entries, self._selected) if selected]
+
+    def selection_count(self):
+        return self._selected_count
+
+    def set_thumbnail(self, row, pixmap):
+        entry = self.entry_at(row)
+        if entry is None:
+            return False
+        entry["thumb_pixmap"] = pixmap
+        index = self.index(row, 0)
+        self.dataChanged.emit(index, index, [self.ThumbnailRole])
+        return True
+
+
+class PlaylistThumbnailCallback(QObject):
+    """Moves thumbnail worker callbacks back onto the GUI thread."""
+
+    def __init__(self, panel, generation, parent=None):
+        super().__init__(parent)
+        self.panel = panel
+        self.generation = generation
+
+    @pyqtSlot(int, bytes)
+    def on_loaded(self, index, data):
+        self.panel._on_playlist_thumb_loaded(index, data, self.generation)
+
+    @pyqtSlot(int)
+    def on_finished(self, index):
+        self.panel._on_playlist_thumb_finished(index, self.generation)
+
+
+class PlaylistItemDelegate(QStyledItemDelegate):
+    """Paints playlist rows on demand; off-screen rows have no QWidget instances."""
+
+    def __init__(self, panel, parent=None):
+        super().__init__(parent)
+        self.panel = panel
+
+    @staticmethod
+    def _duration_text(raw_duration):
+        if raw_duration in (None, ""):
+            return ""
+        if isinstance(raw_duration, str) and ":" in raw_duration:
+            return raw_duration
+        try:
+            seconds = int(float(raw_duration))
+        except (TypeError, ValueError, OverflowError):
+            return str(raw_duration)
+        minutes, seconds = divmod(max(0, seconds), 60)
+        hours, minutes = divmod(minutes, 60)
+        return f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+
+    def sizeHint(self, option, index):
+        return QSize(option.rect.width(), 64)
+
+    def paint(self, painter, option, index):
+        """Draw a simple playlist row without custom paths or widget creation."""
+        entry = index.data(PlaylistListModel.EntryRole) or {}
+        selected = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
+        is_dark = self.panel.main_app.theme_manager.get_actual_theme() == "dark"
+        accent = QColor(get_accent_hex())
+        bg_color = QColor("#0b1424" if is_dark else "#f8fafc")
+        border_color = accent if selected else QColor("#1e293b" if is_dark else "#e2e8f0")
+        primary = QColor("#f1f5f9" if is_dark else "#0f172a")
+        secondary = QColor("#94a3b8" if is_dark else "#64748b")
+
+        painter.save()
+        try:
+            # Use ordinary rectangles rather than QPainterPath. This keeps the
+            # delegate compatible with the QRect supplied by Qt on PyQt6.
+            row_rect = option.rect.adjusted(2, 1, -2, -1)
+            painter.fillRect(row_rect, bg_color)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(border_color, 1.0))
+            painter.drawRect(row_rect.adjusted(0, 0, -1, -1))
+
+            rtl = option.direction == Qt.LayoutDirection.RightToLeft
+            show_thumbnail = self.panel._show_playlist_thumbnails
+            center_y = row_rect.center().y()
+            check_size = 20
+            margin = 14
+            gap = 14
+
+            if rtl:
+                check_x = row_rect.right() - margin - check_size
+                number_rect = QRect(check_x - gap - 24, row_rect.top(), 24, row_rect.height())
+                if show_thumbnail:
+                    thumb_rect = QRect(number_rect.left() - gap - 80, center_y - 22, 80, 45)
+                    details_right = thumb_rect.left() - gap
+                else:
+                    details_right = number_rect.left() - gap
+                details_rect = QRect(row_rect.left() + margin, row_rect.top(),
+                                     max(0, details_right - (row_rect.left() + margin)), row_rect.height())
+            else:
+                check_x = row_rect.left() + margin
+                number_rect = QRect(check_x + check_size + gap, row_rect.top(), 24, row_rect.height())
+                if show_thumbnail:
+                    thumb_rect = QRect(number_rect.right() + gap, center_y - 22, 80, 45)
+                    details_left = thumb_rect.right() + gap
+                else:
+                    details_left = number_rect.right() + gap
+                details_rect = QRect(details_left, row_rect.top(),
+                                     max(0, row_rect.right() - margin - details_left), row_rect.height())
+
+            # Plain circular checkbox indicator.
+            check_rect = QRect(check_x, center_y - check_size // 2, check_size, check_size)
+            painter.setPen(QPen(accent if selected else QColor("#475569" if is_dark else "#94a3b8"), 1.5))
+            painter.setBrush(accent if selected else QColor("#152238" if is_dark else "#e2e8f0"))
+            painter.drawEllipse(check_rect)
+            if selected:
+                painter.setPen(QPen(QColor("#ffffff"), 2.0, Qt.PenStyle.SolidLine,
+                                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                painter.drawLine(check_rect.left() + 5, center_y,
+                                 check_rect.left() + 8, center_y + 3)
+                painter.drawLine(check_rect.left() + 8, center_y + 3,
+                                 check_rect.left() + 15, center_y - 5)
+
+            painter.setPen(secondary)
+            number_font = QFont(option.font)
+            number_font.setPointSize(10)
+            number_font.setBold(True)
+            painter.setFont(number_font)
+            painter.drawText(number_rect, Qt.AlignmentFlag.AlignCenter, f"{index.row() + 1}.")
+
+            if show_thumbnail:
+                thumb_rect = thumb_rect.intersected(row_rect)
+                pixmap = index.data(PlaylistListModel.ThumbnailRole)
+                painter.fillRect(thumb_rect, QColor("#172338" if is_dark else "#e2e8f0"))
+                if isinstance(pixmap, QPixmap) and not pixmap.isNull():
+                    painter.drawPixmap(thumb_rect, pixmap)
+
+            title_font = QFont(option.font)
+            title_font.setPointSize(10)
+            title_font.setBold(True)
+            painter.setFont(title_font)
+            painter.setPen(primary)
+            title_metrics = QFontMetrics(title_font)
+            title = str(entry.get("title") or "")
+            title = title_metrics.elidedText(title, Qt.TextElideMode.ElideRight, details_rect.width())
+            text_alignment = Qt.AlignmentFlag.AlignVCenter | (
+                Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
+            )
+            title_rect = QRect(details_rect.left(), row_rect.top() + 5,
+                               details_rect.width(), 24)
+            painter.drawText(title_rect, text_alignment, title)
+
+            uploader = entry.get("uploader") or entry.get("channel") or ""
+            duration = self._duration_text(entry.get("duration"))
+            meta_parts = [part for part in (duration, uploader) if part]
+            if meta_parts:
+                meta_font = QFont(option.font)
+                meta_font.setPointSize(9)
+                painter.setFont(meta_font)
+                painter.setPen(secondary)
+                meta_metrics = QFontMetrics(meta_font)
+                meta_text = meta_metrics.elidedText("  •  ".join(meta_parts),
+                                                   Qt.TextElideMode.ElideRight,
+                                                   details_rect.width())
+                meta_rect = QRect(details_rect.left(), row_rect.top() + 31,
+                                  details_rect.width(), 20)
+                painter.drawText(meta_rect, text_alignment, meta_text)
+        finally:
+            painter.restore()
+
+
+class PlaylistListView(QListView):
+    """A model/view playlist viewport that reports scroll and resize changes."""
+
+    viewport_changed = pyqtSignal()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.viewport_changed.emit()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.viewport_changed.emit()
+
+    def scrollContentsBy(self, dx, dy):
+        super().scrollContentsBy(dx, dy)
+        self.viewport_changed.emit()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            index = self.indexAt(event.position().toPoint())
+            if index.isValid():
+                self.setCurrentIndex(index)
+                self.model().toggle(index.row())
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space:
+            index = self.currentIndex()
+            if index.isValid():
+                self.model().toggle(index.row())
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
+
 class PlaylistPanel(QWidget, FormatPreferencesMixin):
     """
     البطاقة الشاملة العصرية لمعاينة قائمة التشغيل وخيارات التنزيل (Modern Playlist Hero Card).
@@ -1349,9 +1649,18 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         super().__init__(parent)
         self.main_app = main_app
         self.is_dialog = is_dialog
-        self.pl_checkboxes = []
-        self._thumb_runnables = []
+        self._playlist_model = PlaylistListModel(self)
+        self._thumb_runnables = {}
         self._thumb_generation = 0
+        self._thumb_requested = set()
+        self._thumb_queue = []
+        self._show_playlist_thumbnails = True
+        self._max_thumbnail_requests = 4
+        self._thumbnail_pool = QThreadPool.globalInstance()
+        self._thumbnail_update_timer = QTimer(self)
+        self._thumbnail_update_timer.setSingleShot(True)
+        self._thumbnail_update_timer.setInterval(90)
+        self._thumbnail_update_timer.timeout.connect(self._request_visible_thumbnails)
         self.has_custom_pl_thumb = False
         self.loaded_pixmap = None
         self.clean_title = "playlist"
@@ -1607,27 +1916,51 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
         card_layout.addLayout(videos_header)
 
-        # Videos ScrollArea
-        self.pl_scroll = QScrollArea(self.hero_card)
-        self.pl_scroll.setWidgetResizable(True)
+        # Model/view playlist area. The model keeps all entries, while the
+        # delegate paints only the rows currently visible in the viewport.
         pl_height = 200 if getattr(self, 'is_dialog', False) else 292
-        self.pl_scroll.setFixedHeight(pl_height)
-        self.pl_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.pl_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.pl_scroll.setFrameShape(QFrame.Shape.NoFrame)
-
-        self._pl_container = QWidget()
+        self._pl_container = QWidget(self.hero_card)
+        self._pl_container.setFixedHeight(pl_height)
         self._pl_container.setStyleSheet("background: transparent;")
-        self.pl_items_layout = QVBoxLayout(self._pl_container)
-        self.pl_items_layout.setContentsMargins(2, 4, 14, 4)
-        self.pl_items_layout.setSpacing(8)
-        self.pl_items_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.pl_scroll.setWidget(self._pl_container)
-        card_layout.addWidget(self.pl_scroll)
+        self._pl_content_stack = QStackedLayout(self._pl_container)
+        self._pl_content_stack.setContentsMargins(0, 0, 0, 0)
+
+        self.pl_list_view = PlaylistListView(self._pl_container)
+        self.pl_list_view.setModel(self._playlist_model)
+        self.pl_list_view.setItemDelegate(PlaylistItemDelegate(self, self.pl_list_view))
+        self.pl_list_view.setViewMode(QListView.ViewMode.ListMode)
+        self.pl_list_view.setFlow(QListView.Flow.TopToBottom)
+        self.pl_list_view.setWrapping(False)
+        self.pl_list_view.setUniformItemSizes(True)
+        self.pl_list_view.setLayoutMode(QListView.LayoutMode.Batched)
+        self.pl_list_view.setBatchSize(100)
+        self.pl_list_view.setSpacing(8)
+        self.pl_list_view.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.pl_list_view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.pl_list_view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.pl_list_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.pl_list_view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.pl_list_view.setFrameShape(QFrame.Shape.NoFrame)
+        self.pl_list_view.setStyleSheet("QListView { background: transparent; border: none; }")
+        self.pl_list_view.viewport_changed.connect(self._schedule_thumbnail_update)
+        self._pl_content_stack.addWidget(self.pl_list_view)
+
+        self._skeleton_container = QWidget(self._pl_container)
+        self._skeleton_layout = QVBoxLayout(self._skeleton_container)
+        self._skeleton_layout.setContentsMargins(2, 4, 14, 4)
+        self._skeleton_layout.setSpacing(8)
+        self._skeleton_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self._pl_content_stack.addWidget(self._skeleton_container)
+        self._pl_content_stack.setCurrentWidget(self.pl_list_view)
+
+        # Keep the former attribute name for callers that only need a scrollable area.
+        self.pl_scroll = self.pl_list_view
+        card_layout.addWidget(self._pl_container)
 
         # Backward compatibility dummy
         self.pl_select_all_cb = QCheckBox(self.hero_card)
         self.pl_select_all_cb.hide()
+        self._playlist_model.selection_changed.connect(self.update_selection_counter)
 
         # ── 5. Save Directory Section ─────────────────────────────────────────
         self.folder_section = QFrame(self.hero_card)
@@ -1785,13 +2118,13 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             self.badge_playlist.raise_()
 
         self._clear_items()
-        self.pl_checkboxes = []
-
-        show_thumbnails = self._read_show_thumbnails_setting()
-
         for i, entry in enumerate(entries):
             entry['original_index'] = i + 1
-            self._add_item_row(i, entry, show_thumbnails)
+
+        self._show_playlist_thumbnails = self._read_show_thumbnails_setting()
+        self._playlist_model.set_entries(entries)
+        self._clear_skeletons()
+        self._pl_content_stack.setCurrentWidget(self.pl_list_view)
 
         # Populate underlying combo for backwards compatibility
         prev_state = self.format_combo.blockSignals(True)
@@ -1839,6 +2172,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.hero_card.show()
         self.show()
         self.update_theme()
+        self._schedule_thumbnail_update()
 
     def show_placeholder(self, title="", pixmap=None, entries_count=None, extra_info=None):
         if title:
@@ -1874,11 +2208,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.btn_deselect_all.setEnabled(False)
         self.sub_cb.setEnabled(False)
 
-        # Show 3 animated pulsing skeleton items in playlist items layout
+        # Show a small, fixed number of animated placeholders while inspecting.
         self._clear_items()
-        for _ in range(3):
-            skel = PlaylistItemSkeleton(parent=self._pl_container)
-            self.pl_items_layout.addWidget(skel)
+        self._show_skeletons()
 
         # Update download path section
         mgr = self.main_app.settings_manager
@@ -2012,78 +2344,143 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
                 self._sync_pills_with_combo()
             self.save_format_preference()
 
-    def _add_item_row(self, index, entry, show_thumbnails):
+    def _schedule_thumbnail_update(self):
+        if self._show_playlist_thumbnails and self._playlist_model.rowCount():
+            self._thumbnail_update_timer.start()
+
+    def _request_visible_thumbnails(self):
+        if not self._show_playlist_thumbnails or not self.pl_list_view.isVisible():
+            return
+
+        total = self._playlist_model.rowCount()
+        if not total:
+            return
+
+        viewport = self.pl_list_view.viewport().rect()
+        center_x = max(1, viewport.center().x())
+        first = self.pl_list_view.indexAt(QPoint(center_x, viewport.top() + 2))
+        last = self.pl_list_view.indexAt(QPoint(center_x, max(viewport.top() + 2, viewport.bottom() - 2)))
+
+        if first.isValid():
+            first_row = first.row()
+        else:
+            row_step = 72  # 64px row + 8px spacing, matching the delegate/view.
+            first_row = self.pl_list_view.verticalScrollBar().value() // row_step
+
+        if last.isValid():
+            last_row = last.row()
+        else:
+            visible_count = max(1, (viewport.height() + 71) // 72)
+            last_row = first_row + visible_count - 1
+
+        first_row = max(0, first_row - 2)
+        last_row = min(total - 1, last_row + 3)
+        visible_indexes = set(range(first_row, last_row + 1))
+
+        # Keep only the current visible range and a small prefetch window queued.
+        self._thumb_queue = sorted(visible_indexes - self._thumb_requested)
+        self._schedule_next_thumbnail()
+
+    def _schedule_next_thumbnail(self):
+        if not self._show_playlist_thumbnails:
+            return
+
         from services.yt_dlp_service import ThumbnailRunnable
 
-        row = PlaylistItemRow(index, entry, show_thumbnails=show_thumbnails, parent=self._pl_container)
-        row.toggled.connect(lambda _: self.update_selection_counter())
-        self.pl_items_layout.addWidget(row)
-        self.pl_checkboxes.append((row.cb, entry))
+        while self._thumb_queue and len(self._thumb_runnables) < self._max_thumbnail_requests:
+            index = self._thumb_queue.pop(0)
+            if index in self._thumb_requested:
+                continue
 
-        if show_thumbnails:
-            thumb_param = entry.get('thumbnail') or entry.get('id')
-            if thumb_param:
-                runnable = ThumbnailRunnable(index, thumb_param)
-                current_gen = self._thumb_generation
-                runnable.signals.thumb_loaded.connect(lambda i, d, g=current_gen: self._on_thumb_if_current(i, d, g))
-                self._thumb_runnables.append(runnable)
-                QThreadPool.globalInstance().start(runnable)
+            entry = self._playlist_model.entry_at(index)
+            if not entry:
+                continue
+            thumb_param = entry.get("thumbnail") or entry.get("id")
+            if not thumb_param:
+                self._thumb_requested.add(index)
+                continue
 
+            generation = self._thumb_generation
+            runnable = ThumbnailRunnable(index, thumb_param)
+            callback = PlaylistThumbnailCallback(self, generation, self)
+            runnable.signals.thumb_loaded.connect(callback.on_loaded)
+            runnable.signals.thumb_finished.connect(callback.on_finished)
+            self._thumb_requested.add(index)
+            self._thumb_runnables[(generation, index)] = (runnable, callback)
+            self._thumbnail_pool.start(runnable)
 
-    def _on_thumb_if_current(self, index, data, generation):
+    def _on_playlist_thumb_loaded(self, index, data, generation):
         if generation == self._thumb_generation:
             self.update_playlist_thumb(index, data)
 
-    def update_playlist_thumb(self, index, data):
-        if data and index < len(self.pl_checkboxes):
-            cb, entry = self.pl_checkboxes[index]
-            label = cb.property("img_label")
-            pixmap = QPixmap()
-            if pixmap.loadFromData(data):
-                scaled = pixmap.scaled(
-                    80, 45,
-                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                    Qt.TransformationMode.SmoothTransformation
-                )
-                if label:
-                    label.setPixmap(scaled)
-                entry['thumb_pixmap'] = pixmap
-                if index == 0 and not self.has_custom_pl_thumb:
-                    self.set_playlist_thumbnail(pixmap)
-            else:
-                if label:
-                    label.hide_loading()
+    def _on_playlist_thumb_finished(self, index, generation):
+        active = self._thumb_runnables.pop((generation, index), None)
+        if active:
+            active[1].deleteLater()
+        # A previous playlist may still have occupied a worker slot when the
+        # user loaded a new one. Always let the current playlist refill it.
+        self._schedule_next_thumbnail()
 
-    def _clear_items(self):
-        self._thumb_runnables.clear()
-        self._thumb_generation += 1
-        while self.pl_items_layout.count():
-            item = self.pl_items_layout.takeAt(0)
+    def update_playlist_thumb(self, index, data):
+        entry = self._playlist_model.entry_at(index)
+        if not data or entry is None:
+            return
+
+        pixmap = QPixmap()
+        if not pixmap.loadFromData(data):
+            return
+
+        # Keep only the display-size rendition on each entry. The original is
+        # used transiently for the playlist header when no header image exists.
+        scaled = pixmap.scaled(
+            80, 45,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.TransformationMode.SmoothTransformation
+        )
+        crop_x = max(0, (scaled.width() - 80) // 2)
+        crop_y = max(0, (scaled.height() - 45) // 2)
+        scaled = scaled.copy(QRect(crop_x, crop_y, 80, 45))
+        self._playlist_model.set_thumbnail(index, scaled)
+
+        if index == 0 and not self.has_custom_pl_thumb:
+            self.set_playlist_thumbnail(pixmap)
+
+    def _clear_skeletons(self):
+        while self._skeleton_layout.count():
+            item = self._skeleton_layout.takeAt(0)
             widget = item.widget()
             if widget:
                 widget.deleteLater()
+
+    def _show_skeletons(self):
+        self._clear_skeletons()
+        for _ in range(3):
+            self._skeleton_layout.addWidget(PlaylistItemSkeleton(parent=self._skeleton_container))
+        self._skeleton_layout.addStretch()
+        self._pl_content_stack.setCurrentWidget(self._skeleton_container)
+
+    def _clear_items(self):
+        self._thumb_generation += 1
+        self._thumb_queue.clear()
+        self._thumb_requested.clear()
+        self._thumbnail_update_timer.stop()
+        self._playlist_model.set_entries([])
+        self.pl_select_all_cb.blockSignals(True)
+        self.pl_select_all_cb.setChecked(False)
+        self.pl_select_all_cb.blockSignals(False)
+        self._clear_skeletons()
 
     def _read_show_thumbnails_setting(self):
         return self.main_app.settings_manager.get("show_thumbnails", True)
 
     def select_all_items(self):
-        for cb, _ in self.pl_checkboxes:
-            cb.blockSignals(True)
-            cb.setChecked(True)
-            cb.blockSignals(False)
-            parent_row = cb.parent()
-            if hasattr(parent_row, 'update_style'):
-                parent_row.update_style()
+        self._playlist_model.set_all_selected(True)
+        self.pl_list_view.viewport().update()
         self.update_selection_counter()
 
     def deselect_all_items(self):
-        for cb, _ in self.pl_checkboxes:
-            cb.blockSignals(True)
-            cb.setChecked(False)
-            cb.blockSignals(False)
-            parent_row = cb.parent()
-            if hasattr(parent_row, 'update_style'):
-                parent_row.update_style()
+        self._playlist_model.set_all_selected(False)
+        self.pl_list_view.viewport().update()
         self.update_selection_counter()
 
     def toggle_all_playlist_items(self):
@@ -2095,11 +2492,11 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             self.deselect_all_items()
 
     def get_selected_entries(self):
-        return [entry for cb, entry in self.pl_checkboxes if cb.isChecked()]
+        return self._playlist_model.selected_entries()
 
     def update_selection_counter(self):
-        total = len(self.pl_checkboxes)
-        selected = sum(1 for cb, _ in self.pl_checkboxes if cb.isChecked())
+        total = self._playlist_model.rowCount()
+        selected = self._playlist_model.selection_count()
         count_text = tr("playlist_selected_count", "Selected: {} of {} videos").format(selected, total)
         accent = get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
@@ -2112,7 +2509,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
     def reset(self):
         self._clear_items()
-        self.pl_checkboxes.clear()
+        self._pl_content_stack.setCurrentWidget(self.pl_list_view)
         self.format_combo.clear()
         self.format_combo.addItem(tr("waiting_url"), "")
         self.format_combo.setEnabled(False)
@@ -2266,9 +2663,10 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self._apply_pill_styles()
 
         self.pl_scroll.setStyleSheet(f"""
-            QScrollArea {{
+            QListView {{
                 background: transparent;
                 border: none;
+                outline: none;
             }}
             QScrollBar:vertical {{
                 border: none;
@@ -2435,8 +2833,6 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.download_btn.setIcon(get_colored_icon("assets/icons/download.svg", "#ffffff"))
         self.count_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", text_secondary).pixmap(14, 14))
         self.sub_cb.setIcon(get_colored_icon("assets/icons/subtitles.svg", accent))
-
-        for cb, _ in self.pl_checkboxes:
-            parent_row = cb.parent()
-            if hasattr(parent_row, 'update_style'):
-                parent_row.update_style(is_dark)
+        self.pl_list_view.viewport().update()
+        for skeleton in self._skeleton_container.findChildren(PlaylistItemSkeleton):
+            skeleton._apply_style()

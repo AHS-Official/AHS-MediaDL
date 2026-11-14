@@ -4,7 +4,7 @@ import tempfile
 from unittest.mock import patch
 
 try:
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtWidgets import QApplication
     from managers.settings_manager import SettingsManager
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -19,7 +19,7 @@ class TestSettingsManager(unittest.TestCase):
         self.settings_file = os.path.join(self.temp_dir.name, "settings.json")
         SettingsManager._instance = None
         SettingsManager._initialized = False
-        self.app = QCoreApplication.instance() or QCoreApplication([])
+        self.app = QApplication.instance() or QApplication([])
 
     def tearDown(self):
         SettingsManager._instance = None

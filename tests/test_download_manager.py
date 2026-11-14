@@ -2,7 +2,8 @@ import unittest
 from unittest.mock import MagicMock
 
 try:
-    from PyQt6.QtCore import QCoreApplication, QObject, pyqtSignal
+    from PyQt6.QtCore import QObject, pyqtSignal
+    from PyQt6.QtWidgets import QApplication
     from managers.download_manager import DownloadManager
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -69,7 +70,7 @@ if PYQT6_AVAILABLE:
 class TestDownloadManager(unittest.TestCase):
 
     def setUp(self):
-        self.app = QCoreApplication.instance() or QCoreApplication([])
+        self.app = QApplication.instance() or QApplication([])
         self.mock_settings = MagicMock()
         self.mock_settings.get.return_value = "3"
         self.mock_network = MagicMock()

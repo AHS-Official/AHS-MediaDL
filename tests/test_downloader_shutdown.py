@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 try:
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtWidgets import QApplication
     from core.downloader import DownloadWorker
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -12,7 +12,7 @@ except ImportError:
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker")
 class TestDownloadWorkerShutdown(unittest.TestCase):
     def setUp(self):
-        self.app = QCoreApplication.instance() or QCoreApplication([])
+        self.app = QApplication.instance() or QApplication([])
         self.worker = DownloadWorker(
             "https://example.test/video", "best", "/tmp/ahs-shutdown-test.mp4"
         )

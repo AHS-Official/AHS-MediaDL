@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 try:
-    from PyQt6.QtCore import QCoreApplication
+    from PyQt6.QtWidgets import QApplication
     from services.yt_dlp_service import InspectWorker, SingleInspectRunnable
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -13,7 +13,7 @@ except ImportError:
 class TestSingleInspectRunnableCancellation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        cls.app = QApplication.instance() or QApplication([])
 
     def test_runnable_forwards_cancel_check_to_ytdlp_service(self):
         callback = Mock()
@@ -91,7 +91,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
 class TestInspectWorkerBatchCancellation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QCoreApplication.instance() or QCoreApplication([])
+        cls.app = QApplication.instance() or QApplication([])
 
     def test_batch_worker_propagates_cancellation_to_runnables(self):
         worker = InspectWorker([

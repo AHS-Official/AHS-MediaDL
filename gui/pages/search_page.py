@@ -393,8 +393,6 @@ class SearchPage(QWidget):
 
         self.pl_select_all_cb  = self.playlist_widget.pl_select_all_cb
         self.pl_scroll         = self.playlist_widget.pl_scroll
-        self.pl_items_layout   = self.playlist_widget.pl_items_layout
-        self.pl_checkboxes     = self.playlist_widget.pl_checkboxes
 
         self.page_playlist_scroll.setWidget(self.page_playlist)
         self.result_stack.addWidget(self.page_playlist_scroll)
@@ -565,7 +563,6 @@ class SearchPage(QWidget):
             self.thumb_workers.clear()
         if hasattr(self, 'playlist_widget'):
             self.playlist_widget.reset()
-            self.pl_checkboxes = self.playlist_widget.pl_checkboxes
         if hasattr(self, 'result_stack'):
             self.result_stack.setCurrentIndex(0)
         self._clear_search_results()
@@ -796,8 +793,6 @@ class SearchPage(QWidget):
             self.page_playlist_scroll.show()
 
         self.clean_title = self.playlist_widget.clean_title
-        self.pl_checkboxes = self.playlist_widget.pl_checkboxes
-
         self.setup_playlist_layout()
         self.result_stack.setCurrentIndex(1)
         self.inspect_btn.setEnabled(True)
@@ -895,7 +890,7 @@ class SearchPage(QWidget):
             filter_str = f"{pref_filter};;{';;'.join(other_filters)}"
 
         if self.is_playlist_mode:
-            selected = [entry for cb, entry in self.pl_checkboxes if cb.isChecked()]
+            selected = self.playlist_widget.get_selected_entries()
             if not selected:
                 QMessageBox.warning(self, tr("warning", "Warning"), tr("select_at_least_one", "Please select at least one video to download."))
                 return

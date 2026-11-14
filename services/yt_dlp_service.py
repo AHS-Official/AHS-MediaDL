@@ -181,6 +181,7 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
 
 class ThumbnailRunnableSignals(QObject):
     thumb_loaded = pyqtSignal(int, bytes)
+    thumb_finished = pyqtSignal(int)
 
 class ThumbnailRunnable(QRunnable):
     def __init__(self, index, thumbnail_url):
@@ -191,21 +192,23 @@ class ThumbnailRunnable(QRunnable):
         self.signals = ThumbnailRunnableSignals()
 
     def run(self):
-        if not self.thumbnail_url:
-            return
-        url = self.thumbnail_url
-        if url.startswith("//"):
-            url = f"https:{url}"
-        elif not url.startswith("http"):
-            url = f"https://img.youtube.com/vi/{self.thumbnail_url}/hqdefault.jpg"
         try:
+            if not self.thumbnail_url:
+                return
+            url = self.thumbnail_url
+            if url.startswith("//"):
+                url = f"https:{url}"
+            elif not url.startswith("http"):
+                url = f"https://img.youtube.com/vi/{self.thumbnail_url}/hqdefault.jpg"
             headers = {'User-Agent': 'Mozilla/5.0'}
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as response:
                 data = response.read()
                 self.signals.thumb_loaded.emit(self.index, data)
         except Exception as e:
-            logger.warning(f"Thumbnail error for {url}: {e}")
+            logger.warning(f"Thumbnail error for {self.thumbnail_url}: {e}")
+        finally:
+            self.signals.thumb_finished.emit(self.index)
 
 class SearchWorker(QThread):
     results_signal = pyqtSignal(list)

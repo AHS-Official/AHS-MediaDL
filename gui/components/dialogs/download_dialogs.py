@@ -367,7 +367,6 @@ class PlaylistSelectionDialog(QDialog):
         self.extra_info = extra_info or {}
         self.settings_file = getattr(main_app, 'settings_file', '')
 
-        self.pl_checkboxes = []
         self.loaded_pixmap = None
 
         self.setObjectName("PlaylistSelectionDialog")
@@ -559,7 +558,6 @@ class PlaylistSelectionDialog(QDialog):
         self.playlist_widget.populate(title, image_data, entries)
         self.clean_title   = self.playlist_widget.clean_title
         self.loaded_pixmap = getattr(self.playlist_widget, 'loaded_pixmap', None)
-        self.pl_checkboxes = self.playlist_widget.pl_checkboxes
         self.loading_widget.hide()
         self.scroll_area.show()
         self.center_on_parent()
@@ -579,8 +577,10 @@ class PlaylistSelectionDialog(QDialog):
 
     def toggle_select_all(self, checked):
         """delegate للـ PlaylistPanel."""
-        self.playlist_widget.pl_select_all_cb.setChecked(checked)
-        self.playlist_widget.toggle_all_playlist_items()
+        if checked:
+            self.playlist_widget.select_all_items()
+        else:
+            self.playlist_widget.deselect_all_items()
 
     def on_inspect_error(self, error_msg):
         self.loading_widget.hide()
@@ -645,7 +645,7 @@ class PlaylistSelectionDialog(QDialog):
         else:
             target_dir = self.main_app.last_save_dir
         format_code = self.format_combo.currentData()
-        selected = [entry for cb, entry in self.pl_checkboxes if cb.isChecked()]
+        selected = self.playlist_widget.get_selected_entries()
         if not selected:
             QMessageBox.warning(self, tr("warning", "Warning"), tr("select_at_least_one", "Please select at least one video to download."))
             self.btn_dl.setEnabled(True)
