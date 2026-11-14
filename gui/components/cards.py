@@ -1137,8 +1137,8 @@ class SearchResultCard(QFrame):
             if pixmap.loadFromData(image_data):
                 scaled_thumb = pixmap.scaled(100, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
                 self.thumb_lbl.setPixmap(scaled_thumb)
-                self.update_theme()
                 self.has_real_thumbnail = True
+                self.update_theme()
                 return
         
         self.thumb_lbl.hide_loading()

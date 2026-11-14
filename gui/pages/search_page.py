@@ -6,12 +6,13 @@ search_page.py
 """
 import os
 import re
+from collections import deque
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLineEdit, QLabel, QFrame, QScrollArea, QStackedWidget,
     QMessageBox, QFileDialog, QApplication, QGridLayout
 )
-from PyQt6.QtCore import Qt, QSize, QThreadPool, QTimer
+from PyQt6.QtCore import Qt, QSize, QObject, QThreadPool, QTimer, pyqtSlot
 from PyQt6.QtGui import QIcon, QPixmap
 
 from core.downloader import DownloadWorker
@@ -27,6 +28,23 @@ from utils.helpers import (
 from utils.theme import get_accent_hex
 from utils.download_factory import create_download_card
 from utils.locales import tr
+
+
+class SearchThumbnailCallback(QObject):
+    """Deliver thumbnail worker signals on the SearchPage's GUI thread."""
+
+    def __init__(self, page, generation, parent=None):
+        super().__init__(parent)
+        self.page = page
+        self.generation = generation
+
+    @pyqtSlot(int, bytes)
+    def on_loaded(self, index, data):
+        self.page._on_thumb_if_current(index, data, self.generation)
+
+    @pyqtSlot(int)
+    def on_finished(self, index):
+        self.page._on_search_thumb_finished(index, self.generation)
 
 
 class SearchPage(QWidget):
@@ -45,7 +63,12 @@ class SearchPage(QWidget):
         self._thumb_generation = 0
         # Search state
         self.search_card_widgets = []
-        self._thumb_runnables = []
+        # Keep only running QRunnables. Pending work is represented by lightweight
+        # (generation, index, thumbnail) tuples instead of queued QRunnable objects.
+        self._thumb_runnables = {}
+        self._thumb_queue = deque()
+        self._max_search_thumbnail_requests = 4
+        self._thumbnail_pool = QThreadPool.globalInstance()
         self.search_worker = None
         self.inspect_worker = None
         self.video_offset = 1
@@ -1109,12 +1132,10 @@ class SearchPage(QWidget):
             
             thumb_param = entry.get('thumbnail') or entry.get('id')
             if thumb_param:
-                runnable = ThumbnailRunnable(start_index + i, thumb_param)
-                current_gen = self._thumb_generation
-                runnable.signals.thumb_loaded.connect(lambda i, d, g=current_gen: self._on_thumb_if_current(i, d, g))
-                self._thumb_runnables.append(runnable)
-                QThreadPool.globalInstance().start(runnable)
-                
+                self._thumb_queue.append((self._thumb_generation, start_index + i, thumb_param))
+
+        self._schedule_search_thumbnails()
+
         # لو الزرار مكانش موجود في الـ Layout، نضيفه دلوقتي في الآخر
         if btn_idx == -1:
             self.search_results_layout.addWidget(self.load_more_btn)
@@ -1123,14 +1144,44 @@ class SearchPage(QWidget):
         if hasattr(self, '_saved_scroll_val'):
             QTimer.singleShot(50, lambda: self.search_scroll_area.verticalScrollBar().setValue(self._saved_scroll_val))
 
-    def _on_search_thumb_if_current(self, index, data, generation):
-        if generation != self._thumb_generation:
-            return
-        self.update_search_card_thumbnail(index, data)
+    def _schedule_search_thumbnails(self):
+        """Run a small, bounded number of search thumbnail requests at a time."""
+        while (
+            self._thumb_queue
+            and len(self._thumb_runnables) < self._max_search_thumbnail_requests
+        ):
+            generation, index, thumbnail = self._thumb_queue.popleft()
+            if generation != self._thumb_generation:
+                continue
+            if not 0 <= index < len(self.search_card_widgets):
+                continue
+
+            key = (generation, index)
+            if key in self._thumb_runnables:
+                continue
+
+            runnable = ThumbnailRunnable(index, thumbnail)
+            callback = SearchThumbnailCallback(self, generation, self)
+            runnable.signals.thumb_loaded.connect(callback.on_loaded)
+            runnable.signals.thumb_finished.connect(callback.on_finished)
+            self._thumb_runnables[key] = (runnable, callback)
+            self._thumbnail_pool.start(runnable)
 
     def _on_thumb_if_current(self, index, data, generation):
         if generation == self._thumb_generation:
             self.update_search_card_thumbnail(index, data)
+
+    def _on_search_thumb_finished(self, index, generation):
+        """Release the runnable after success or failure, then refill its slot."""
+        active = self._thumb_runnables.pop((generation, index), None)
+        if active:
+            active[1].deleteLater()
+        self._schedule_search_thumbnails()
+
+    def _invalidate_search_thumbnails(self):
+        """Drop queued requests but retain references to workers still running."""
+        self._thumb_generation += 1
+        self._thumb_queue.clear()
 
     def on_search_error(self, err_msg):
         self.load_more_spinner.stop()
@@ -1196,8 +1247,7 @@ class SearchPage(QWidget):
                         if sub_item.widget() not in (self.load_more_btn, self.load_more_spinner):
                             sub_item.widget().deleteLater()
         self.search_card_widgets.clear()
-        self._thumb_runnables.clear()
-        self._thumb_generation += 1
+        self._invalidate_search_thumbnails()
         self.load_more_btn.hide()
         self.load_more_spinner.hide()
 
