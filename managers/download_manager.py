@@ -23,6 +23,7 @@ class DownloadManager(QObject):
         self.shutdown_workers = []
         self.is_paused_by_network = False
         self.is_shutting_down = False
+        self._connection_check_pending = False
         
         self.update_max_concurrent()
         
@@ -253,12 +254,31 @@ class DownloadManager(QObject):
         self.download_finished.emit(worker)
         
         if is_conn_err:
-            if not self.network.is_internet_available():
+            self._request_connection_check_after_download_error()
+
+        if not self.is_paused_by_network and not self._connection_check_pending:
+            self.process_queue()
+
+    def _request_connection_check_after_download_error(self):
+        """Defer queue scheduling until an asynchronous connectivity probe completes."""
+        if self.is_shutting_down or self._connection_check_pending:
+            return
+
+        self._connection_check_pending = True
+        self.network.check_connection_async(self._on_download_connection_check_completed)
+
+    def _on_download_connection_check_completed(self, is_connected: bool):
+        self._connection_check_pending = False
+        if self.is_shutting_down:
+            return
+
+        if not is_connected:
+            if not self.is_paused_by_network:
                 self.is_paused_by_network = True
-                self.network.is_connected = False
-                self.network.start_polling(5000)
                 self.network_paused.emit()
-                
+            self.network.start_polling(5000)
+            return
+
         if not self.is_paused_by_network:
             self.process_queue()
 
@@ -290,7 +310,10 @@ class DownloadManager(QObject):
     def _on_connection_restored(self):
         self.is_paused_by_network = False
         self.network_resumed.emit()
-        self.process_queue()
+        # A failed worker may be waiting for the result callback from this same
+        # probe. Let that callback perform the single queue restart.
+        if not self._connection_check_pending:
+            self.process_queue()
 
     def cancel_all(self, preserve_partial_files=True):
         """Cancel every queued/running worker and retain live QThreads until exit.

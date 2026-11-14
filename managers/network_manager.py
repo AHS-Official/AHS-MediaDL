@@ -1,7 +1,11 @@
+import logging
 import socket
 import time
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QRunnable, QThreadPool
 from managers.settings_manager import SettingsManager
+
+
+logger = logging.getLogger(__name__)
 
 
 class _PingSignals(QObject):
@@ -41,6 +45,7 @@ class NetworkManager(QObject):
         self.is_connected = True
         self._first_check = True
         self._check_in_progress = False
+        self._pending_check_callbacks = []
         self.polling_timer = QTimer(self)
         self.polling_timer.timeout.connect(self._check_connection_async)
     
@@ -53,7 +58,7 @@ class NetworkManager(QObject):
         self.polling_timer.stop()
 
     def is_internet_available(self):
-        """فحص سريع متزامن يُستخدم عند الحاجة الفورية."""
+        """Legacy synchronous helper; do not call it from the GUI thread."""
         for host in [("8.8.8.8", 53), ("1.1.1.1", 53)]:
             try:
                 sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -65,19 +70,38 @@ class NetworkManager(QObject):
                 pass
         return False
             
-    def _check_connection_async(self):
+    def check_connection_async(self, callback=None):
+        """Check connectivity off the GUI thread and optionally report its result.
+
+        Requests made while a probe is already running share that probe. Their
+        callbacks are invoked once, on the NetworkManager thread, after the
+        connection state and transition signals have been updated.
+        """
+        if callback is not None:
+            if not callable(callback):
+                raise TypeError("callback must be callable")
+            self._pending_check_callbacks.append(callback)
+
         if self._check_in_progress:
             return
+
         self._check_in_progress = True
         runnable = _PingRunnable()
         runnable.signals.result.connect(self._on_ping_result)
         QThreadPool.globalInstance().start(runnable)
 
+    def _check_connection_async(self):
+        """Timer-compatible entry point for periodic background checks."""
+        self.check_connection_async()
+
     def _on_ping_result(self, currently_connected: bool):
         self._check_in_progress = False
+        callbacks = self._pending_check_callbacks
+        self._pending_check_callbacks = []
+
         prev_connected = self.is_connected
         self.is_connected = currently_connected
-        
+
         if self._first_check:
             self._first_check = False
             self.status_changed.emit(currently_connected)
@@ -89,6 +113,15 @@ class NetworkManager(QObject):
                 self.connection_restored.emit()
             else:
                 self.connection_lost.emit()
+
+        for callback in callbacks:
+            try:
+                callback(currently_connected)
+            except RuntimeError:
+                # The receiver may have been destroyed during application exit.
+                pass
+            except Exception:
+                logger.exception("Error in asynchronous connection-check callback")
 
 
 class NetworkTracker(QObject):

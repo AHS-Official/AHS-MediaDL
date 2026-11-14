@@ -66,6 +66,38 @@ if PYQT6_AVAILABLE:
             self.state_changed.emit()
 
 
+    class FakeNetworkManager(QObject):
+        connection_restored = pyqtSignal()
+        connection_lost = pyqtSignal()
+
+        def __init__(self, is_connected=True):
+            super().__init__()
+            self.is_connected = is_connected
+            self.pending_callbacks = []
+            self.polling_intervals = []
+
+        def check_connection_async(self, callback=None):
+            if callback is not None:
+                self.pending_callbacks.append(callback)
+
+        def start_polling(self, interval_ms=3000):
+            self.polling_intervals.append(interval_ms)
+
+        def resolve_check(self, currently_connected):
+            previous = self.is_connected
+            self.is_connected = currently_connected
+            if previous != currently_connected:
+                if currently_connected:
+                    self.connection_restored.emit()
+                else:
+                    self.connection_lost.emit()
+
+            callbacks = self.pending_callbacks
+            self.pending_callbacks = []
+            for callback in callbacks:
+                callback(currently_connected)
+
+
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadManager")
 class TestDownloadManager(unittest.TestCase):
 
@@ -215,6 +247,107 @@ class TestDownloadManager(unittest.TestCase):
         self.assertTrue(worker.is_cancelled)
         self.assertEqual(self.dm.active_workers, [])
         self.assertEqual(self.dm.waiting_workers, [])
+
+
+    def _make_manager_with_fake_network(self, is_connected=True):
+        network = FakeNetworkManager(is_connected=is_connected)
+        manager = DownloadManager(self.mock_settings, network)
+        return manager, network
+
+    def _finish_worker_with_connection_error(self, manager, worker):
+        worker.is_connection_error = True
+        manager.active_workers.append(worker)
+        worker.finished.connect(manager.on_worker_finished)
+        worker.finished.emit()
+
+    def test_connection_error_uses_async_check_and_defers_queue(self):
+        manager, network = self._make_manager_with_fake_network()
+        self._use_single_download_slot()
+        failed_worker = FakeWorker("/tmp/connection-error.mp4")
+        queued_worker = FakeWorker("/tmp/queued-after-check.mp4")
+        manager.waiting_workers.append(queued_worker)
+
+        self._finish_worker_with_connection_error(manager, failed_worker)
+
+        self.assertTrue(manager._connection_check_pending)
+        self.assertEqual(len(network.pending_callbacks), 1)
+        self.assertEqual(queued_worker.start_count, 0)
+
+        network.resolve_check(True)
+
+        self.assertFalse(manager._connection_check_pending)
+        self.assertFalse(manager.is_paused_by_network)
+        self.assertEqual(queued_worker.start_count, 1)
+        self.assertEqual(manager.active_workers, [queued_worker])
+
+    def test_offline_async_check_pauses_queue_and_starts_polling(self):
+        manager, network = self._make_manager_with_fake_network()
+        self._use_single_download_slot()
+        failed_worker = FakeWorker("/tmp/offline-error.mp4")
+        queued_worker = FakeWorker("/tmp/queued-offline.mp4")
+        manager.waiting_workers.append(queued_worker)
+        pause_events = []
+        manager.network_paused.connect(lambda: pause_events.append(True))
+
+        self._finish_worker_with_connection_error(manager, failed_worker)
+        network.resolve_check(False)
+
+        self.assertTrue(manager.is_paused_by_network)
+        self.assertEqual(queued_worker.start_count, 0)
+        self.assertEqual(network.polling_intervals, [5000])
+        self.assertEqual(pause_events, [True])
+
+    def test_multiple_connection_errors_share_one_pending_check(self):
+        manager, network = self._make_manager_with_fake_network()
+        first = FakeWorker("/tmp/first-connection-error.mp4")
+        second = FakeWorker("/tmp/second-connection-error.mp4")
+
+        self._finish_worker_with_connection_error(manager, first)
+        self._finish_worker_with_connection_error(manager, second)
+
+        self.assertTrue(manager._connection_check_pending)
+        self.assertEqual(len(network.pending_callbacks), 1)
+
+        network.resolve_check(True)
+        self.assertFalse(manager._connection_check_pending)
+
+    def test_connection_restored_signal_defers_queue_until_check_callback(self):
+        manager, network = self._make_manager_with_fake_network(is_connected=False)
+        self._use_single_download_slot()
+        manager.is_paused_by_network = True
+        failed_worker = FakeWorker("/tmp/network-was-down.mp4")
+        queued_worker = FakeWorker(
+            "/tmp/resume-after-check.mp4", paused=True, pause_reason="network"
+        )
+        manager.waiting_workers.append(queued_worker)
+
+        self._finish_worker_with_connection_error(manager, failed_worker)
+        self.assertTrue(manager._connection_check_pending)
+        self.assertEqual(queued_worker.start_count, 0)
+
+        network.resolve_check(True)
+
+        self.assertFalse(manager._connection_check_pending)
+        self.assertFalse(manager.is_paused_by_network)
+        self.assertEqual(queued_worker.start_count, 1)
+        self.assertEqual(manager.active_workers, [queued_worker])
+        self.assertEqual(manager.waiting_workers, [])
+
+    def test_non_connection_error_still_processes_queue_immediately(self):
+        manager, network = self._make_manager_with_fake_network()
+        self._use_single_download_slot()
+        finished_worker = FakeWorker("/tmp/ordinary-failure.mp4")
+        queued_worker = FakeWorker("/tmp/next-ordinary.mp4")
+        manager.active_workers.append(finished_worker)
+        manager.waiting_workers.append(queued_worker)
+        finished_worker.finished.connect(manager.on_worker_finished)
+
+        finished_worker.finished.emit()
+
+        self.assertEqual(network.pending_callbacks, [])
+        self.assertFalse(manager._connection_check_pending)
+        self.assertEqual(queued_worker.start_count, 1)
+        self.assertEqual(manager.active_workers, [queued_worker])
 
     def test_is_path_active(self):
         worker = MagicMock()
