@@ -51,6 +51,23 @@ class TestSettingsManager(unittest.TestCase):
         self.assertEqual(mgr2.get("theme"), "dark")
         self.assertEqual(mgr2.get("custom_concurrent_value"), 5)
 
+    @patch("managers.settings_manager.get_data_path")
+    def test_save_reports_success(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+
+        mgr.set("theme", "dark", save_immediately=False)
+
+        self.assertTrue(mgr.save())
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_save_reports_failure_when_atomic_replace_fails(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+
+        with patch("managers.settings_manager.os.replace", side_effect=OSError("disk full")):
+            self.assertFalse(mgr.save())
+
 
 if __name__ == "__main__":
     unittest.main()

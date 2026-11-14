@@ -171,11 +171,11 @@ class SettingsManager(QObject):
     def save_data(self, data_to_save):
         with self._lock:
             snapshot = dict(data_to_save)
-            
+
         try:
             tmp_file = self.settings_file + '.tmp'
             max_retries = 3
-            
+
             for attempt in range(max_retries):
                 try:
                     with open(tmp_file, 'w', encoding='utf-8') as f:
@@ -188,13 +188,13 @@ class SettingsManager(QObject):
                         time.sleep(0.2)
                     else:
                         raise
-                        
+
             for attempt in range(max_retries):
                 try:
                     os.replace(tmp_file, self.settings_file)
                     with self._lock:
                         self._last_mtime = os.path.getmtime(self.settings_file)
-                    break
+                    return True
                 except PermissionError:
                     if attempt < max_retries - 1:
                         time.sleep(0.2)
@@ -203,9 +203,11 @@ class SettingsManager(QObject):
         except Exception as e:
             logger.error(f"Error saving settings: {e}")
 
+        return False
+
     def save(self):
         with self._lock:
-            self.save_data(self.data)
+            return self.save_data(self.data)
 
     def reset_to_defaults(self):
         with self._lock:

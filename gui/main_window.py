@@ -891,5 +891,17 @@ class VideoDownloader(QWidget):
         if self._shutdown_timer is not None:
             self._shutdown_timer.stop()
 
+        # Flush deferred network-usage statistics after downloads have stopped.
+        from managers.network_manager import NetworkTracker
+        tracker = getattr(NetworkTracker, "_instance", None)
+        if tracker is not None:
+            try:
+                if not tracker.flush_pending_stats():
+                    logger.warning("Failed to flush pending network-usage statistics during shutdown")
+            except Exception:
+                logger.exception("Unexpected error while flushing network-usage statistics")
+            finally:
+                tracker.save_timer.stop()
+
         self._shutdown_complete = True
         self.close()

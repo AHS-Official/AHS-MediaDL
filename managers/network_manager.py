@@ -150,10 +150,11 @@ class NetworkTracker(QObject):
         self.all_time_rx = self.settings.get("all_time_rx", 0)
         self.current_rx_speed = 0
         self.rx_history = [0] * 60
-        
+        self._stats_dirty = False
+
         self.save_timer = QTimer(self)
         self.save_timer.timeout.connect(self._save_all_time_stats)
-        self.save_timer.start(10000)
+        self.save_timer.start(60000)
 
         self.last_update_time = None
 
@@ -171,8 +172,10 @@ class NetworkTracker(QObject):
         self.current_rx_speed = speed_bps
         added_bytes = int(speed_bps * dt)
         self.session_rx += added_bytes
-        self.all_time_rx += added_bytes
-        
+        if added_bytes > 0:
+            self.all_time_rx += added_bytes
+            self._stats_dirty = True
+
         self.rx_history.append(self.current_rx_speed)
         if len(self.rx_history) > 60:
             self.rx_history.pop(0)
@@ -180,7 +183,24 @@ class NetworkTracker(QObject):
         self.stats_updated.emit(self.get_stats())
 
     def _save_all_time_stats(self):
-        self.settings.set("all_time_rx", self.all_time_rx)
+        self.flush_pending_stats()
+
+    def flush_pending_stats(self):
+        """Persist accumulated usage only when it has changed.
+
+        Returns True when there was nothing to save or the settings file was
+        written successfully. A failed write leaves the data dirty so the
+        next timer tick or application shutdown can retry it.
+        """
+        if not self._stats_dirty:
+            return True
+
+        self.settings.set("all_time_rx", self.all_time_rx, save_immediately=False)
+        if not self.settings.save():
+            return False
+
+        self._stats_dirty = False
+        return True
 
     def get_stats(self):
         return {
