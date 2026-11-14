@@ -29,12 +29,13 @@ class VideoDownloader(QWidget):
 
         self.settings_manager = SettingsManager()
         self.network_manager = NetworkManager(self)
-        self.network_manager.status_changed.connect(lambda _: self.update_global_progress_ui())
+        self.network_manager.status_changed.connect(self._on_network_status_changed)
         self.network_manager.start_polling(3000)
         self.theme_manager = ThemeManager(self.settings_manager)
         self.history_manager = HistoryManager()
         self.notification_manager = NotificationManager(self.settings_manager)
         self.download_manager = DownloadManager(self.settings_manager, self.network_manager)
+        self.download_manager.worker_added.connect(self._on_global_worker_added)
         
         from managers.ui_manager import UIManager
         from managers.system_manager import SystemManager
@@ -232,7 +233,14 @@ class VideoDownloader(QWidget):
         self.ui_manager.change_page(0, animate=False) 
         self.global_progress_timer = QTimer(self)
         self.global_progress_timer.timeout.connect(self.update_global_progress_ui)
-        self.global_progress_timer.start(500)
+        self.global_progress_timer.setInterval(500)
+        self.download_manager.download_started.connect(self._on_global_download_activity_changed)
+        self.download_manager.download_finished.connect(self._on_global_download_activity_changed)
+        self._global_state_refresh_timer = QTimer(self)
+        self._global_state_refresh_timer.setSingleShot(True)
+        self._global_state_refresh_timer.setInterval(50)
+        self._global_state_refresh_timer.timeout.connect(self._flush_global_download_state)
+        self._on_network_status_changed(self.network_manager.is_connected)
         
         first_launch = self.settings_manager.get("first_launch", True)
         if first_launch:
@@ -528,11 +536,7 @@ class VideoDownloader(QWidget):
             mult = 1024 * 1024 if unit == "MB" else 1024
             limit_bps = int(val * mult)
 
-        from PyQt6 import sip
-        active = [
-            w for w in self.download_manager.active_workers
-            if not sip.isdeleted(w) and hasattr(w, 'isRunning') and w.isRunning() and not getattr(w, 'is_paused', False)
-        ]
+        active = self._get_live_active_workers()
         num_active = len(active)
         if num_active > 0 and limit_bps is not None:
             divided_limit = int(limit_bps / num_active)
@@ -568,56 +572,111 @@ class VideoDownloader(QWidget):
         self.downloads_popup.move(popup_x, popup_y)
         self.downloads_popup.show()
 
-    def update_global_progress_ui(self):
-        if not hasattr(self, 'page_downloads') or not hasattr(self, 'btn_dl_progress'):
+    def _get_live_active_workers(self):
+        """Return only live, unpaused workers currently downloading."""
+        from PyQt6 import sip
+
+        active = []
+        for worker in list(getattr(self.download_manager, "active_workers", ())):
+            try:
+                if sip.isdeleted(worker) or not worker.isRunning():
+                    continue
+                if getattr(worker, "is_paused", False) or getattr(worker, "is_cancelled", False):
+                    continue
+                active.append(worker)
+            except (AttributeError, RuntimeError, TypeError):
+                continue
+        return active
+
+    def _sync_global_progress_timer(self):
+        """Poll global progress only while at least one download is running."""
+        timer = getattr(self, "global_progress_timer", None)
+        if timer is None:
             return
-        self.page_downloads.check_empty_state()
-        cards = self.page_downloads.get_download_cards()
-        active_count = 0
-        total_progress = 0
-        for card in cards:
-            if hasattr(card, 'p_bar'):
-                val = card.p_bar.value()
-                # Check if card is currently active (downloading, not paused/completed/canceled/errored)
-                is_card_active = val < 100 and getattr(card, 'status_label', None) and not (
-                    "Paused" in card.status_label._full_text or 
-                    "مؤقتاً" in card.status_label._full_text or 
-                    "Canceled" in card.status_label._full_text or 
-                    "إلغاء" in card.status_label._full_text or 
-                    "Error" in card.status_label._full_text or
-                    "خطأ" in card.status_label._full_text or
-                    "Completed" in card.status_label._full_text or
-                    "تم التنزيل" in card.status_label._full_text
-                )
-                if is_card_active:
-                    total_progress += val
-                    active_count += 1
-        
-        avg_progress = float(total_progress / active_count) if active_count > 0 else 0.0
-        if active_count > 0:
+
+        has_active_downloads = bool(self._get_live_active_workers())
+        if has_active_downloads:
+            if not timer.isActive():
+                timer.start(500)
+        elif timer.isActive():
+            timer.stop()
+
+    def _on_global_worker_added(self, worker):
+        """Observe pause/resume/cancel events, including queued workers."""
+        state_signal = getattr(worker, "state_changed", None)
+        if state_signal is None:
+            return
+
+        try:
+            state_signal.disconnect(self._on_global_worker_state_changed)
+        except (TypeError, RuntimeError):
+            pass
+        try:
+            state_signal.connect(self._on_global_worker_state_changed)
+        except (TypeError, RuntimeError):
+            pass
+
+    def _schedule_global_download_state_refresh(self):
+        """Coalesce bursts of worker state changes into one UI refresh."""
+        timer = getattr(self, "_global_state_refresh_timer", None)
+        if timer is None:
+            self._flush_global_download_state()
+        elif not timer.isActive():
+            timer.start()
+
+    def _on_global_worker_state_changed(self):
+        """Schedule a refresh after a worker pause, resume or cancellation."""
+        self._schedule_global_download_state_refresh()
+
+    def _on_global_download_activity_changed(self, _worker=None):
+        """Schedule a refresh when a download starts or finishes."""
+        self._schedule_global_download_state_refresh()
+
+    def _flush_global_download_state(self):
+        """Apply coalesced queue, speed-limit and global-indicator updates."""
+        if hasattr(self, "page_downloads"):
+            self.page_downloads.check_empty_state()
+        self.update_active_speed_limits()
+        self._sync_global_progress_timer()
+        self.update_global_progress_ui()
+
+    def _on_network_status_changed(self, _is_connected):
+        """Update the network indicator when connectivity changes."""
+        self._sync_global_progress_timer()
+        self.update_global_progress_ui()
+
+    def update_global_progress_ui(self):
+        if not hasattr(self, "btn_dl_progress") or not hasattr(self, "download_manager"):
+            return
+
+        active_workers = self._get_live_active_workers()
+        progress_values = []
+        for worker in active_workers:
+            try:
+                percent = int(getattr(worker, "last_percent", 0) or 0)
+            except (TypeError, ValueError):
+                percent = 0
+            if percent < 100:
+                progress_values.append(max(0, percent))
+
+        if progress_values:
+            avg_progress = sum(progress_values) / len(progress_values)
             self.btn_dl_progress.set_progress(avg_progress, is_active=True)
         else:
             self.btn_dl_progress.set_progress(0.0, is_active=False)
 
-        # 🌐 تحديث مؤشر حالة شبكة الإنترنت والسرعة الحية
-        if hasattr(self, 'btn_network_speed'):
+        if hasattr(self, "btn_network_speed"):
             is_connected = self.network_manager.is_connected
-            total_speed_bps = 0.0
-            from PyQt6 import sip
-            if is_connected and hasattr(self.download_manager, 'active_workers'):
-                for worker in self.download_manager.active_workers:
-                    if getattr(worker, 'is_paused', False):
-                        continue
-                    if not sip.isdeleted(worker) and hasattr(worker, 'isRunning') and worker.isRunning():
-                        total_speed_bps += float(getattr(worker, 'current_speed_bps', 0) or 0)
-                        
+            total_speed_bps = sum(
+                float(getattr(worker, "current_speed_bps", 0) or 0)
+                for worker in active_workers
+            ) if is_connected else 0.0
+
             from managers.network_manager import NetworkTracker
             tracker = NetworkTracker()
             tracker.set_current_speed(total_speed_bps)
             stats = tracker.get_stats()
             self.btn_network_speed.update_speed(is_connected, stats.get("rx_speed", 0))
-            self.update_active_speed_limits()
-
 
 
     def retranslate_app(self):
@@ -809,6 +868,8 @@ class VideoDownloader(QWidget):
             self.network_manager.stop_polling()
         if hasattr(self, 'global_progress_timer') and self.global_progress_timer.isActive():
             self.global_progress_timer.stop()
+        if hasattr(self, '_global_state_refresh_timer') and self._global_state_refresh_timer.isActive():
+            self._global_state_refresh_timer.stop()
         if hasattr(self, '_ipc_server'):
             self._ipc_server.close()
         if hasattr(self, 'tray_icon'):

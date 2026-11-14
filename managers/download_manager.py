@@ -9,6 +9,7 @@ class DownloadManager(QObject):
     queue_updated = pyqtSignal()
     download_finished = pyqtSignal(object) # worker
     download_started = pyqtSignal(object) # worker
+    worker_added = pyqtSignal(object) # worker
     network_paused = pyqtSignal()
     network_resumed = pyqtSignal()
 
@@ -71,6 +72,7 @@ class DownloadManager(QObject):
         worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub)
         self._track_worker(worker)
         self.waiting_workers.insert(0, worker)
+        self.worker_added.emit(worker)
         self.process_queue()
         return worker
 
@@ -195,6 +197,7 @@ class DownloadManager(QObject):
         self._track_worker(worker)
         
         self.waiting_workers.append(worker)
+        self.worker_added.emit(worker)
         if start_immediately:
             self.process_queue()
 
