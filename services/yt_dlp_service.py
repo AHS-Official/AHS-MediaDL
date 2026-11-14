@@ -5,6 +5,9 @@ import shutil
 import urllib.request
 import urllib.parse
 import subprocess
+import queue
+import threading
+import tempfile
 from PyQt6.QtCore import QThread, pyqtSignal, QRunnable, QObject, QMutex, QMutexLocker, QThreadPool
 from utils.locales import tr
 from utils.logger import logger
@@ -178,6 +181,234 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
     except json.JSONDecodeError as err:
         logger.error(f"Failed to parse stdout JSON from yt-dlp: {err}")
         raise Exception(f"Failed to parse yt-dlp output: {err}") from err
+
+
+
+def _terminate_ytdlp_stream_process(
+    proc: subprocess.Popen,
+    reader_thread: threading.Thread,
+    stop_reader: threading.Event,
+    timeout: float = 1.0,
+) -> None:
+    """Stop a streaming yt-dlp process tree and release its stdout reader."""
+    stop_reader.set()
+
+    if os.name == "posix":
+        import signal
+
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        except OSError as err:
+            logger.warning(f"Failed to terminate yt-dlp stream process group: {err}")
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+
+        # Reap the direct child, then kill any remaining members of its group.
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            pass
+
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except OSError as err:
+            logger.warning(f"Failed to kill yt-dlp stream process group: {err}")
+            if proc.poll() is None:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+    else:
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                timeout=timeout,
+                check=False,
+            )
+        except Exception as err:
+            logger.warning(f"Failed to terminate yt-dlp stream process tree: {err}")
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            logger.error("yt-dlp stream process did not exit after forced termination")
+
+    reader_thread.join(timeout=timeout)
+    if reader_thread.is_alive():
+        logger.warning("yt-dlp stdout reader did not stop after process cleanup")
+    elif proc.stdout is not None:
+        proc.stdout.close()
+
+
+def run_ytdlp_json_stream(
+    extra_args: list[str],
+    on_item: Callable[[dict[str, Any]], None],
+    cancel_check: Callable[[], bool] | None = None,
+) -> int:
+    """Stream one yt-dlp JSON object per video without buffering the playlist.
+
+    Unlike ``--dump-single-json``, ``--dump-json`` writes one compact JSON
+    record per video. A bounded queue prevents the stdout reader from building
+    an unbounded in-memory backlog if parsing or callbacks fall behind.
+    """
+    ytdlp_path = BinaryManager.get_binary_path("yt-dlp")
+    if not ytdlp_path:
+        raise Exception(tr(
+            "error_ytdlp_missing",
+            "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder.",
+        ))
+
+    cmd = [ytdlp_path] + get_ytdlp_cli_args() + extra_args + ["--dump-json"]
+
+    startupinfo = None
+    creationflags = 0
+    if os.name == "nt":
+        startupinfo = subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = subprocess.SW_HIDE
+        creationflags = subprocess.CREATE_NO_WINDOW
+
+    output_queue: queue.Queue = queue.Queue(maxsize=32)
+    stop_reader = threading.Event()
+    end_of_stream = object()
+
+    # Redirect stderr to a temporary file so a full stderr pipe can never block
+    # yt-dlp. The file is read only if the process reports an error.
+    with tempfile.TemporaryFile(mode="w+b") as stderr_file:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=stderr_file,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            startupinfo=startupinfo,
+            creationflags=creationflags,
+            **({"start_new_session": True} if os.name == "posix" else {}),
+        )
+
+        reader_error: list[Exception] = []
+
+        def read_stdout() -> None:
+            try:
+                if proc.stdout is None:
+                    return
+                for line in proc.stdout:
+                    while not stop_reader.is_set():
+                        try:
+                            output_queue.put(line, timeout=0.1)
+                            break
+                        except queue.Full:
+                            continue
+                    if stop_reader.is_set():
+                        break
+            except Exception as err:
+                reader_error.append(err)
+            finally:
+                while not stop_reader.is_set():
+                    try:
+                        output_queue.put(end_of_stream, timeout=0.1)
+                        break
+                    except queue.Full:
+                        continue
+
+        reader_thread = threading.Thread(
+            target=read_stdout,
+            name="YtDlpJsonStreamReader",
+            daemon=True,
+        )
+        reader_thread.start()
+
+        item_count = 0
+        process_exit_time = None
+        try:
+            while True:
+                if cancel_check and cancel_check():
+                    raise Exception("CANCELLED")
+
+                try:
+                    line = output_queue.get(timeout=0.1)
+                except queue.Empty:
+                    if proc.poll() is not None:
+                        if process_exit_time is None:
+                            process_exit_time = time.monotonic()
+                        elif time.monotonic() - process_exit_time > 2.0 and reader_thread.is_alive():
+                            raise Exception("yt-dlp exited but its JSON output stream did not close")
+                    continue
+
+                if line is end_of_stream:
+                    break
+
+                if not line.strip():
+                    continue
+
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as err:
+                    raise Exception(
+                        f"Failed to parse yt-dlp JSON output line {item_count + 1}: {err}"
+                    ) from err
+
+                if not isinstance(item, dict):
+                    raise Exception(
+                        f"Unexpected yt-dlp JSON value on output line {item_count + 1}"
+                    )
+
+                on_item(item)
+                item_count += 1
+
+            wait_deadline = time.monotonic() + 5.0
+            while proc.poll() is None:
+                if cancel_check and cancel_check():
+                    raise Exception("CANCELLED")
+                if time.monotonic() >= wait_deadline:
+                    raise Exception("yt-dlp did not exit after closing its JSON output")
+                time.sleep(0.1)
+            return_code = proc.returncode
+
+            if return_code != 0:
+                stderr_file.seek(0)
+                stderr_text = stderr_file.read().decode("utf-8", errors="replace").strip()
+                raise Exception(
+                    stderr_text or f"yt-dlp process returned code {return_code}"
+                )
+
+            if reader_error:
+                raise Exception(f"Failed to read yt-dlp JSON output: {reader_error[0]}") from reader_error[0]
+
+            return item_count
+        except Exception:
+            _terminate_ytdlp_stream_process(proc, reader_thread, stop_reader)
+            raise
+        finally:
+            stop_reader.set()
+            reader_thread.join(timeout=1.0)
+            if not reader_thread.is_alive() and proc.stdout is not None and not proc.stdout.closed:
+                proc.stdout.close()
+
 
 class ThumbnailRunnableSignals(QObject):
     thumb_loaded = pyqtSignal(int, bytes)
@@ -434,7 +665,7 @@ class InspectWorker(QThread):
             if "LIST=RD" in url_upper or "LIST=UL" in url_upper or "LIST=LL" in url_upper or "LIST=LM" in url_upper or "LIST=WL" in url_upper:
                 is_auto_playlist = True
 
-        extra_args = ["--flat-playlist"]
+        extra_args = ["--flat-playlist", "--lazy-playlist"]
         if is_auto_playlist and limit > 0:
             extra_args += ["--playlist-end", str(limit)]
         extra_args.append(self.url)
@@ -444,117 +675,241 @@ class InspectWorker(QThread):
 
         subtitles_dict = {}
         try:
-            info = run_ytdlp_json(extra_args, cancel_check=lambda: self._is_cancelled)
+            stream_state = {
+                "first_info": None,
+                "is_playlist": False,
+                "title": None,
+                "playlist_id": None,
+                "uploader": "",
+                "thumbnail_url": None,
+                "entries": [],
+            }
+            bad_titles = {"[private video]", "[deleted video]", "[unavailable video]"}
+
+            def update_playlist_metadata(item):
+                if not stream_state["title"]:
+                    stream_state["title"] = (
+                        item.get("playlist_title")
+                        or item.get("playlist")
+                        or item.get("playlist_id")
+                    )
+                if not stream_state["playlist_id"]:
+                    stream_state["playlist_id"] = item.get("playlist_id")
+                if not stream_state["uploader"]:
+                    stream_state["uploader"] = (
+                        item.get("playlist_uploader")
+                        or item.get("playlist_channel")
+                        or item.get("uploader")
+                        or item.get("channel")
+                        or ""
+                    )
+                if not stream_state["thumbnail_url"]:
+                    # Flat per-video JSON does not guarantee a playlist cover.
+                    # Prefer it when supplied, otherwise use the first video thumb.
+                    stream_state["thumbnail_url"] = (
+                        item.get("playlist_thumbnail") or item.get("thumbnail")
+                    )
+
+            def append_playlist_entry(item):
+                video_title = item.get("title") or ""
+                if not isinstance(video_title, str) or not video_title:
+                    return
+                if video_title.lower() in bad_titles:
+                    return
+                if item.get("is_live") is True or str(item.get("live_status", "")).lower() in (
+                    "is_live", "is_upcoming"
+                ):
+                    return
+
+                stream_state["entries"].append({
+                    "id": item.get("id"),
+                    "title": video_title,
+                    "url": item.get("url") or f"https://www.youtube.com/watch?v={item.get('id')}",
+                    "thumbnail": item.get("thumbnail"),
+                    "duration": item.get("duration"),
+                    "view_count": item.get("view_count"),
+                    "upload_date": item.get("upload_date") or item.get("release_date"),
+                    "uploader": item.get("uploader") or item.get("channel") or stream_state["uploader"],
+                })
+
+            def looks_like_playlist_entry(item):
+                return bool(
+                    item.get("playlist_title")
+                    or item.get("playlist")
+                    or item.get("playlist_id")
+                    or item.get("playlist_index") is not None
+                )
+
+            def collect_json_item(item):
+                if stream_state["is_playlist"]:
+                    update_playlist_metadata(item)
+                    append_playlist_entry(item)
+                    return
+
+                first_info = stream_state["first_info"]
+                if first_info is None:
+                    if looks_like_playlist_entry(item):
+                        stream_state["is_playlist"] = True
+                        update_playlist_metadata(item)
+                        append_playlist_entry(item)
+                    else:
+                        # Keep only one full record until we know whether this
+                        # URL resolves to a single video or a multi-entry list.
+                        stream_state["first_info"] = item
+                    return
+
+                # A second JSON record means yt-dlp resolved a playlist even if
+                # this extractor omitted the optional playlist context fields.
+                stream_state["is_playlist"] = True
+                stream_state["first_info"] = None
+                update_playlist_metadata(first_info)
+                append_playlist_entry(first_info)
+                update_playlist_metadata(item)
+                append_playlist_entry(item)
+
+            run_ytdlp_json_stream(
+                extra_args,
+                collect_json_item,
+                cancel_check=lambda: self._is_cancelled,
+            )
             if self._is_cancelled:
                 return
+
+            def emit_playlist(title, thumbnail_url, entries):
+                self.playlist_signal.emit(title, b"", entries)
+                if thumbnail_url and show_thumbnails and not self._is_cancelled:
+                    try:
+                        req = urllib.request.Request(
+                            thumbnail_url,
+                            headers={"User-Agent": "Mozilla/5.0"},
+                        )
+                        image_data = urllib.request.urlopen(req, timeout=5).read()
+                        if image_data:
+                            self.thumbnail_signal.emit(image_data)
+                    except Exception as err:
+                        logger.error(f"Failed to download playlist thumbnail: {err}")
+
+            if stream_state["is_playlist"]:
+                title = (
+                    stream_state["title"]
+                    or stream_state["playlist_id"]
+                    or "Unknown Playlist"
+                )
+                emit_playlist(title, stream_state["thumbnail_url"], stream_state["entries"])
+                return
+
+            info = stream_state["first_info"]
+            if info is None:
+                # Empty playlists produce no --dump-json records. Preserve the
+                # previous empty-playlist behavior with a small single-JSON fallback.
+                info = run_ytdlp_json(
+                    extra_args,
+                    cancel_check=lambda: self._is_cancelled,
+                )
+                if self._is_cancelled:
+                    return
+                if "entries" in info:
+                    title = info.get("title", "Unknown Playlist")
+                    playlist_uploader = info.get("uploader") or info.get("channel") or ""
+                    entries = []
+                    for entry in info.get("entries", []):
+                        if not entry:
+                            continue
+                        video_title = entry.get("title", "")
+                        if not isinstance(video_title, str) or not video_title:
+                            continue
+                        if video_title.lower() in bad_titles:
+                            continue
+                        if entry.get("is_live") is True or str(entry.get("live_status", "")).lower() in (
+                            "is_live", "is_upcoming"
+                        ):
+                            continue
+                        entries.append({
+                            "id": entry.get("id"),
+                            "title": video_title,
+                            "url": entry.get("url") or f"https://www.youtube.com/watch?v={entry.get('id')}",
+                            "thumbnail": entry.get("thumbnail"),
+                            "duration": entry.get("duration"),
+                            "view_count": entry.get("view_count"),
+                            "upload_date": entry.get("upload_date") or entry.get("release_date"),
+                            "uploader": entry.get("uploader") or entry.get("channel") or playlist_uploader,
+                        })
+                    emit_playlist(title, info.get("thumbnail"), entries)
+                    return
 
             if info.get('is_live') or str(info.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
                 raise Exception(tr("err_live_stream_not_supported", "Live streams are not supported for downloading."))
 
-            if 'entries' in info:
-                title = info.get('title', 'Unknown Playlist')
-                playlist_uploader = info.get('uploader') or info.get('channel') or ''
-                entries = []
+            thumbnail_url = info.get('thumbnail')
+            title = info.get('title', 'Unknown Title')
+            duration = info.get('duration', 0)
+            formats = info.get('formats', [])
+            video_formats = {}
+            for f in formats:
+                size = f.get('filesize') or f.get('filesize_approx') or 0
+                h = f.get('height')
+                if f.get('vcodec') != 'none' and h and h >= 144:
+                    if h not in video_formats or size > video_formats[h]:
+                        video_formats[h] = size
+            format_list = []
+            for h in sorted(video_formats.keys(), reverse=True):
+                size_str = self.format_size(video_formats[h])
+                label = self.get_video_label(h)
+                display_text = f"🎬 {h}p - {label} - {size_str}"
+                format_code = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
+                format_list.append({'type': 'video', 'label': display_text, 'format_code': format_code})
+            if video_formats:
+                format_list.append({'type': 'separator'})
 
-                for entry in info.get('entries', []):
-                    if entry:
-                        video_title = entry.get('title', '')
-                        bad_titles = ['[private video]', '[deleted video]', '[unavailable video]']
-                        if not video_title or video_title.lower() in bad_titles:
-                            continue
-                        if entry.get('is_live') is True or str(entry.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
-                            continue
-                        entries.append({
-                            'id': entry.get('id'),
-                            'title': video_title,
-                            'url': entry.get('url', f"https://www.youtube.com/watch?v={entry.get('id')}"),
-                            'thumbnail': entry.get('thumbnail'),
-                            'duration': entry.get('duration'),
-                            'view_count': entry.get('view_count'),
-                            'upload_date': entry.get('upload_date') or entry.get('release_date'),
-                            'uploader': entry.get('uploader') or entry.get('channel') or playlist_uploader
-                        })
-                thumbnail_url = info.get('thumbnail')
-                self.playlist_signal.emit(title, b'', entries)
-                if thumbnail_url and show_thumbnails and not self._is_cancelled:
-                    try:
-                        req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
-                        image_data = urllib.request.urlopen(req, timeout=5).read()
-                        if image_data:
-                            self.thumbnail_signal.emit(image_data)
-                    except Exception as e:
-                        logger.error(f"Failed to download playlist thumbnail: {e}")
-            else:
-                title = info.get('title', 'Unknown Title')
-                duration = info.get('duration', 0)
-                formats = info.get('formats', [])
-                video_formats = {}
-                for f in formats:
-                    size = f.get('filesize') or f.get('filesize_approx') or 0
-                    h = f.get('height')
-                    if f.get('vcodec') != 'none' and h and h >= 144:
-                        if h not in video_formats or size > video_formats[h]:
-                            video_formats[h] = size
-                format_list = []
-                for h in sorted(video_formats.keys(), reverse=True):
-                    size_str = self.format_size(video_formats[h])
-                    label = self.get_video_label(h)
-                    display_text = f"🎬 {h}p - {label} - {size_str}"
-                    format_code = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
-                    format_list.append({'type': 'video', 'label': display_text, 'format_code': format_code})
-                if video_formats:
-                    format_list.append({'type': 'separator'})
+            audio_formats = {}
+            for f in formats:
+                if f.get('vcodec') == 'none' and f.get('acodec') != 'none':
+                    abr = f.get('abr') or 0
+                    ext = f.get('ext') or ''
+                    abr_int = int(round(abr)) if abr > 0 else 0
+                    if abr_int > 0:
+                        key = (ext, abr_int)
+                        size = f.get('filesize') or f.get('filesize_approx') or 0
+                        if key not in audio_formats or size > audio_formats[key]['size']:
+                            audio_formats[key] = {
+                                'format_id': f.get('format_id'),
+                                'ext': ext,
+                                'abr': abr_int,
+                                'size': size
+                            }
+            sorted_audio = sorted(audio_formats.values(), key=lambda x: x['abr'], reverse=True)
+            for f_info in sorted_audio:
+                abr = f_info['abr']
+                ext = f_info['ext'].upper()
+                size_str = self.format_size(f_info['size'])
+                display_text = f"🎵 {ext} ({abr}kbps) - {size_str}"
+                format_code = f"audio:{f_info['format_id']}:{f_info['ext']}:{abr}"
+                format_list.append({'type': 'audio', 'label': display_text, 'format_code': format_code})
 
-                audio_formats = {}
-                for f in formats:
-                    if f.get('vcodec') == 'none' and f.get('acodec') != 'none':
-                        abr = f.get('abr') or 0
-                        ext = f.get('ext') or ''
-                        abr_int = int(round(abr)) if abr > 0 else 0
-                        if abr_int > 0:
-                            key = (ext, abr_int)
-                            size = f.get('filesize') or f.get('filesize_approx') or 0
-                            if key not in audio_formats or size > audio_formats[key]['size']:
-                                audio_formats[key] = {
-                                    'format_id': f.get('format_id'),
-                                    'ext': ext,
-                                    'abr': abr_int,
-                                    'size': size
-                                }
-                sorted_audio = sorted(audio_formats.values(), key=lambda x: x['abr'], reverse=True)
-                for f_info in sorted_audio:
-                    abr = f_info['abr']
-                    ext = f_info['ext'].upper()
-                    size_str = self.format_size(f_info['size'])
-                    display_text = f"🎵 {ext} ({abr}kbps) - {size_str}"
-                    format_code = f"audio:{f_info['format_id']}:{f_info['ext']}:{abr}"
-                    format_list.append({'type': 'audio', 'label': display_text, 'format_code': format_code})
+            subs = info.get('subtitles')
+            if isinstance(subs, dict):
+                for lang in subs.keys():
+                    subtitles_dict[lang] = {'type': 'Manual', 'code': lang}
+            auto_subs = info.get('automatic_captions')
+            if isinstance(auto_subs, dict):
+                for lang in auto_subs.keys():
+                    if lang not in subtitles_dict:
+                        subtitles_dict[lang] = {'type': 'Auto', 'code': lang}
 
-                subs = info.get('subtitles')
-                if isinstance(subs, dict):
-                    for lang in subs.keys():
-                        subtitles_dict[lang] = {'type': 'Manual', 'code': lang}
-                auto_subs = info.get('automatic_captions')
-                if isinstance(auto_subs, dict):
-                    for lang in auto_subs.keys():
-                        if lang not in subtitles_dict:
-                            subtitles_dict[lang] = {'type': 'Auto', 'code': lang}
-
-                thumbnail_url = info.get('thumbnail')
-                extra_info = {
-                    'uploader': info.get('uploader') or info.get('channel') or '',
-                    'view_count': info.get('view_count'),
-                    'upload_date': info.get('upload_date') or info.get('release_date') or ''
-                }
-                self.result_signal.emit(title, duration, b'', format_list, subtitles_dict, extra_info)
-                if thumbnail_url and show_thumbnails and not self._is_cancelled:
-                    try:
-                        req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
-                        image_data = urllib.request.urlopen(req, timeout=5).read()
-                        if image_data:
-                            self.thumbnail_signal.emit(image_data)
-                    except Exception as e:
-                        logger.error(f"Failed to download video thumbnail: {e}")
+            extra_info = {
+                'uploader': info.get('uploader') or info.get('channel') or '',
+                'view_count': info.get('view_count'),
+                'upload_date': info.get('upload_date') or info.get('release_date') or ''
+            }
+            self.result_signal.emit(title, duration, b'', format_list, subtitles_dict, extra_info)
+            if thumbnail_url and show_thumbnails and not self._is_cancelled:
+                try:
+                    req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
+                    image_data = urllib.request.urlopen(req, timeout=5).read()
+                    if image_data:
+                        self.thumbnail_signal.emit(image_data)
+                except Exception as e:
+                    logger.error(f"Failed to download video thumbnail: {e}")
         except Exception as e:
             if self._is_cancelled:
                 return
