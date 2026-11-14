@@ -40,12 +40,13 @@ build/
 dist/
 *.spec
 
-# Local FFmpeg binaries (large executable files shouldn't be on GitHub)
+# Local FFmpeg binaries
 ffmpeg/
-bin/ffmpeg.exe
-bin/ffprobe.exe
 ffmpeg.exe
 ffprobe.exe
+
+# Application downloaded runtime binaries
+/bin/
 
 # IDE / Editor files
 .vscode/
