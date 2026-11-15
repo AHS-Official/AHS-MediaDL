@@ -1,12 +1,148 @@
-from PyQt6.QtWidgets import QPushButton, QAbstractButton, QSizePolicy
-from PyQt6.QtCore import Qt, QSize, QTimer, QRectF, QPropertyAnimation, pyqtProperty
-from PyQt6.QtGui import QPainter, QBrush, QColor, QPen
+from PyQt6.QtWidgets import (
+    QPushButton, QAbstractButton, QSizePolicy, QStyle, QStyleOptionButton,
+)
+from PyQt6.QtCore import (
+    Qt, QSize, QRect, QTimer, QRectF, QPropertyAnimation, pyqtProperty,
+)
+from PyQt6.QtGui import QPainter, QBrush, QColor, QPen, QIcon
 
 from managers.settings_manager import SettingsManager
 from utils.helpers import is_dark_theme
 from utils.locales import resolve_lang
 from utils.theme import get_accent_hex
 from utils.theme import get_accent_hex
+
+
+class SidebarNavButton(QPushButton):
+    """Sidebar page button with deterministic RTL/LTR content placement.
+
+    QPushButton's built-in icon/text layout can vary by platform style.  The
+    sidebar needs a stable layout: icon at the language edge, with the label
+    immediately beside it and aligned toward that same edge.  Only the button
+    content is custom-painted; normal QPushButton interaction, checked state,
+    signals, tooltips, and stylesheet backgrounds remain intact.
+    """
+
+    CONTENT_PADDING = 12
+    CONTENT_GAP = 9
+
+    def _contents_rect(self):
+        """Use the full button width, inset only by our explicit horizontal padding."""
+        contents = self.rect().adjusted(
+            self.CONTENT_PADDING, 0, -self.CONTENT_PADDING, 0
+        )
+        return contents if not contents.isEmpty() else self.rect()
+
+    def _content_geometry(self, contents_rect: QRect):
+        """Return icon and text rectangles anchored to the current language edge."""
+        if contents_rect.isEmpty():
+            return QRect(), QRect()
+
+        has_icon = not self.icon().isNull()
+        has_text = bool(self.text())
+
+        if not has_icon:
+            return QRect(), QRect(contents_rect)
+
+        icon_size = self.iconSize()
+        icon_width = min(icon_size.width(), contents_rect.width())
+        icon_height = min(icon_size.height(), contents_rect.height())
+        icon_y = contents_rect.top() + (contents_rect.height() - icon_height) // 2
+
+        if not has_text:
+            icon_x = contents_rect.left() + (contents_rect.width() - icon_width) // 2
+            return QRect(icon_x, icon_y, icon_width, icon_height), QRect()
+
+        is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+        if is_rtl:
+            icon_x = contents_rect.right() - icon_width + 1
+            text_left = contents_rect.left()
+            text_right = icon_x - self.CONTENT_GAP - 1
+            text_rect = QRect(
+                text_left, contents_rect.top(),
+                max(0, text_right - text_left + 1), contents_rect.height(),
+            )
+        else:
+            icon_x = contents_rect.left()
+            text_left = icon_x + icon_width + self.CONTENT_GAP
+            text_right = contents_rect.right()
+            text_rect = QRect(
+                text_left, contents_rect.top(),
+                max(0, text_right - text_left + 1), contents_rect.height(),
+            )
+
+        return QRect(icon_x, icon_y, icon_width, icon_height), text_rect
+
+    def paintEvent(self, event):
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+
+        # Keep the native/QSS button surface, hover, pressed, and checked states.
+        self.style().drawControl(
+            QStyle.ControlElement.CE_PushButtonBevel, option, painter, self
+        )
+
+        # Do not use SE_PushButtonContents here: some platform styles return a
+        # content rect sized around the default icon/text group rather than the
+        # full button width, which anchors Arabic labels toward the left.
+        contents = self._contents_rect()
+        icon_rect, text_rect = self._content_geometry(contents)
+
+        icon = self.icon()
+        if not icon.isNull() and icon_rect.isValid() and not icon_rect.isEmpty():
+            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+            state = QIcon.State.On if self.isChecked() else QIcon.State.Off
+            icon.paint(painter, icon_rect, Qt.AlignmentFlag.AlignCenter, mode, state)
+
+        text = self.text()
+        if text and text_rect.isValid() and not text_rect.isEmpty():
+            is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+            painter.setFont(self.font())
+            painter.setPen(self.palette().color(self.foregroundRole()))
+            painter.setLayoutDirection(
+                Qt.LayoutDirection.RightToLeft if is_rtl
+                else Qt.LayoutDirection.LeftToRight
+            )
+
+            # Avoid AlignRight/AlignLeft flags here. Some Qt platform styles
+            # mirror text alignment under RTL, which can leave the label at
+            # the far left while the icon is correctly anchored on the right.
+            # Position the text baseline explicitly so the label stays next
+            # to the icon on the language edge on every platform.
+            text_x, text_baseline, display_text = self._text_draw_position(
+                text_rect, text, painter.fontMetrics(), is_rtl
+            )
+            if display_text:
+                painter.drawText(text_x, text_baseline, display_text)
+
+    @staticmethod
+    def _text_draw_position(text_rect, text, font_metrics, is_rtl):
+        """Return an explicit baseline position for edge-aligned sidebar text."""
+        available_width = max(0, text_rect.width())
+        if available_width <= 0:
+            return text_rect.left(), text_rect.top(), ""
+
+        elide_mode = (
+            Qt.TextElideMode.ElideLeft if is_rtl
+            else Qt.TextElideMode.ElideRight
+        )
+        display_text = font_metrics.elidedText(text, elide_mode, available_width)
+        text_width = min(font_metrics.horizontalAdvance(display_text), available_width)
+
+        text_x = (
+            text_rect.right() - text_width + 1 if is_rtl
+            else text_rect.left()
+        )
+        text_baseline = (
+            text_rect.top()
+            + (text_rect.height() - font_metrics.height()) // 2
+            + font_metrics.ascent()
+        )
+        return text_x, text_baseline, display_text
+
 
 class ToggleSwitch(QAbstractButton):
 

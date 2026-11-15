@@ -453,12 +453,6 @@ class EmptyStateWidget(QWidget):
 
     def set_action(self, btn_text, callback, hint_text=""):
         """يضيف زر أكشن تحت الـ empty state مع hint text اختياري."""
-        from utils.theme import load_accent_theme, ACCENTS
-        accent_name = load_accent_theme()
-        acc_dict = ACCENTS.get(accent_name, ACCENTS["blue"])
-        gradient = acc_dict["accent"]
-        gradient_hover = acc_dict["accent_hover"]
-        gradient_pressed = acc_dict["accent_pressed"]
         if self._action_btn:
             self._action_btn.deleteLater()
         if self._hint_lbl:
@@ -468,23 +462,7 @@ class EmptyStateWidget(QWidget):
         self._action_btn.setFixedHeight(40)
         self._action_btn.setMinimumWidth(180)
         self._action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._action_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {gradient};
-                color: #ffffff;
-                border: none;
-                border-radius: 10px;
-                font-weight: 700;
-                font-size: 13px;
-                padding: 0 22px;
-            }}
-            QPushButton:hover {{
-                background: {gradient_hover};
-            }}
-            QPushButton:pressed {{
-                background: {gradient_pressed};
-            }}
-        """)
+        self._update_action_button_style()
         self._action_btn.clicked.connect(callback)
         self._btn_area.addWidget(self._action_btn, 0, Qt.AlignmentFlag.AlignCenter)
 
@@ -493,6 +471,32 @@ class EmptyStateWidget(QWidget):
             self._hint_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._hint_lbl.setStyleSheet("color: #475569; background: transparent; font-size: 11px;")
             self._btn_area.addWidget(self._hint_lbl, 0, Qt.AlignmentFlag.AlignCenter)
+
+    def _update_action_button_style(self):
+        """Refresh the empty-state action button using the currently selected accent."""
+        if self._action_btn is None:
+            return
+
+        from utils.theme import load_accent_theme, ACCENTS
+        accent_name = load_accent_theme()
+        accent = ACCENTS.get(accent_name, ACCENTS["blue"])
+        self._action_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {accent["accent"]};
+                color: #ffffff;
+                border: none;
+                border-radius: 10px;
+                font-weight: 700;
+                font-size: 13px;
+                padding: 0 22px;
+            }}
+            QPushButton:hover {{
+                background: {accent["accent_hover"]};
+            }}
+            QPushButton:pressed {{
+                background: {accent["accent_pressed"]};
+            }}
+        """)
 
     def show_loading(self, loading_title=""):
         if loading_title:
@@ -533,6 +537,7 @@ class EmptyStateWidget(QWidget):
         self.spinner.color = acc
         self.title_label.setStyleSheet(f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;")
         self.glow_ring.set_accent(acc)
+        self._update_action_button_style()
 
 class MultiLineElidedLabel(QLabel):
     """Label يعرض نصاً يلتف حتى سطرين كحد أقصى، ويضع نقاط الحذف (...) في النهاية."""

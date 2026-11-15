@@ -10,7 +10,10 @@ from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
 from gui.pages.settings_page import SettingsPage
 from core.downloader import DownloadWorker
-from gui.components.buttons import DownloadProgressButton, NotificationBellButton, NetworkSpeedWidget
+from gui.components.buttons import (
+    DownloadProgressButton, NotificationBellButton, NetworkSpeedWidget,
+    SidebarNavButton,
+)
 from gui.components.dialogs import NotificationsPopup, DownloadsPopup, InteractiveToast
 from utils.helpers import resource_path, get_colored_icon, get_current_theme_color, get_data_path, get_masked_app_icon
 from utils.locales import tr                                 
@@ -131,7 +134,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addSpacing(10)
         icon_color = get_current_theme_color()
         accent_color = get_accent_hex()
-        self.btn_nav_home = QPushButton(tr("nav_home", "Dashboard"))
+        self.btn_nav_home = SidebarNavButton(tr("nav_home", "Dashboard"))
         self.btn_nav_home.setIcon(get_colored_icon("assets/icons/search-lens.svg", accent_color))
         self.btn_nav_home.setIconSize(QSize(20, 20))
         self.btn_nav_home.setFixedHeight(42)
@@ -139,14 +142,14 @@ class VideoDownloader(QWidget):
         self.btn_nav_home.setChecked(True)
         self.btn_nav_home.setToolTip(tr("nav_home"))
         self.btn_nav_home.clicked.connect(lambda: self.ui_manager.change_page(0))
-        self.btn_nav_downloads = QPushButton(tr("nav_downloads", "Downloads"))
+        self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads", "Downloads"))
         self.btn_nav_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_nav_downloads.setIconSize(QSize(20, 20))
         self.btn_nav_downloads.setFixedHeight(42)
         self.btn_nav_downloads.setCheckable(True)
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
         self.btn_nav_downloads.clicked.connect(lambda: self.ui_manager.change_page(1))
-        self.btn_nav_history = QPushButton(tr("nav_history", "History"))
+        self.btn_nav_history = SidebarNavButton(tr("nav_history", "History"))
         self.btn_nav_history.setIcon(get_colored_icon("assets/icons/history.svg", icon_color))
         self.btn_nav_history.setIconSize(QSize(20, 20))
         self.btn_nav_history.setFixedHeight(42)
@@ -157,7 +160,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addWidget(self.btn_nav_downloads)
         sidebar_layout.addWidget(self.btn_nav_history)
         sidebar_layout.addStretch()
-        self.btn_nav_settings = QPushButton(tr("nav_settings", "Settings"))
+        self.btn_nav_settings = SidebarNavButton(tr("nav_settings", "Settings"))
         self.btn_nav_settings.setIcon(get_colored_icon("assets/icons/settings.svg", icon_color))
         self.btn_nav_settings.setIconSize(QSize(20, 20))
         self.btn_nav_settings.setFixedHeight(42)
@@ -433,6 +436,40 @@ class VideoDownloader(QWidget):
         if hasattr(self, 'btn_bell') and self.btn_bell:
             self.btn_bell.set_has_notifications(self.notification_manager.has_unread())
 
+    def _apply_layout_direction(self, is_rtl):
+        """Apply the selected language direction to the window and sidebar controls."""
+        direction = (
+            Qt.LayoutDirection.RightToLeft
+            if is_rtl else Qt.LayoutDirection.LeftToRight
+        )
+        self.setLayoutDirection(direction)
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(direction)
+
+        # Explicitly set direction on the sidebar subtree. Some styles/platforms
+        # keep QPushButton icon/text placement from the widget creation direction.
+        for name in (
+            "main_app_widget", "sidebar", "btn_nav_home",
+            "btn_nav_downloads", "btn_nav_history", "btn_nav_settings",
+        ):
+            widget = getattr(self, name, None)
+            if widget is not None:
+                widget.setLayoutDirection(direction)
+
+    def _refresh_directional_stylesheet(self, is_rtl):
+        """Rebuild direction-dependent QSS after the application language changes."""
+        theme_name = self.settings_manager.get("theme", "auto")
+        font_family = self.settings_manager.get("font_family", "System Default")
+        font_size = self.settings_manager.get("font_size", 12)
+        try:
+            stylesheet = get_style_sheet(
+                theme_name, font_family, font_size, is_rtl=is_rtl
+            )
+            self.setStyleSheet(stylesheet)
+        except Exception as exc:
+            logger.warning("Failed to refresh language-dependent styles: %s", exc)
+
     def apply_appearance(self, theme_name, font_family="System Default", font_size=12):
         """ تطبيق الثيم ونوع وحجم الخط فوراً ديناميكياً من ملف بايثون الثيمات """
         from PyQt6.QtWidgets import QApplication
@@ -447,12 +484,7 @@ class VideoDownloader(QWidget):
         from utils.locales import resolve_lang
         lang = resolve_lang(lang)
         is_rtl = (lang == "ar")
-        if is_rtl:
-            self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-            QApplication.instance().setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        else:
-            self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-            QApplication.instance().setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self._apply_layout_direction(is_rtl)
         if hasattr(self, 'theme_manager'):
             self.theme_manager.set_theme_mode(theme_name)
         try:
@@ -687,9 +719,9 @@ class VideoDownloader(QWidget):
         
         actual_lang = resolve_lang(lang)
         is_rtl = (actual_lang == "ar")
-        direction = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
-        self.setLayoutDirection(direction)
-        QApplication.instance().setLayoutDirection(direction)
+        self._apply_layout_direction(is_rtl)
+        # Refresh QSS too: its sidebar text alignment and border side depend on RTL/LTR.
+        self._refresh_directional_stylesheet(is_rtl)
         
         if self.sidebar_expanded:
             self.btn_nav_home.setText(tr("nav_home"))
