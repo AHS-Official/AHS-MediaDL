@@ -1,9 +1,7 @@
 from utils.logger import logger
 import os
-import sys
-import json
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QComboBox, QCheckBox, QSpinBox, QFontDialog, QMessageBox, QDoubleSpinBox, QFrame, QSplitter, QScrollArea, QFileDialog, QSlider
-from PyQt6.QtCore import QTimer, Qt, QSize, QThread, pyqtSignal
+from PyQt6.QtCore import QTimer, Qt, QSize
 from PyQt6.QtGui import QFontDatabase
 from utils.locales import tr, UI_LANGUAGE_OPTIONS
 from utils.helpers import resource_path, get_colored_icon
@@ -206,77 +204,13 @@ class SettingsPage(QWidget):
 
         general_layout.addWidget(box_bg)
 
-        # 3. Download Engines & Tools Management Group Box
-        box_engine, box_engine_layout = self.create_group_box(tr("set_engine_title"))
-        
-        # --- yt-dlp Section ---
-        ytdlp_title = QLabel(tr("tools_ytdlp_title"), self)
-        ytdlp_title.setStyleSheet("font-weight: bold; font-size: 13px;")
-        box_engine_layout.addWidget(ytdlp_title)
-
-        from services.binary_manager import BinaryManager
-        ytdlp_ver = BinaryManager.get_local_version("yt-dlp")
-        if ytdlp_ver == "Not Installed":
-            ytdlp_ver = tr("tools_status_missing")
-        ytdlp_loc = BinaryManager.get_binary_path("yt-dlp") or tr("tools_status_missing")
-
-        ytdlp_info_layout = QHBoxLayout()
-        self.lbl_ytdlp_ver = QLabel(tr("tools_current_version").format(ytdlp_ver), self)
-        self.lbl_ytdlp_ver.setStyleSheet("color: gray; font-size: 11px;")
-        self.lbl_ytdlp_loc = QLabel(f"({ytdlp_loc})", self)
-        self.lbl_ytdlp_loc.setStyleSheet("color: #64748b; font-size: 11px;")
-        ytdlp_info_layout.addWidget(self.lbl_ytdlp_ver)
-        ytdlp_info_layout.addWidget(self.lbl_ytdlp_loc)
-        ytdlp_info_layout.addStretch()
-        box_engine_layout.addLayout(ytdlp_info_layout)
-
-        ytdlp_action_layout = QHBoxLayout()
-        self.btn_update_ytdlp = QPushButton(tr("tools_btn_check_update"), self)
-        self.btn_update_ytdlp.setFixedWidth(140)
-        self.btn_update_ytdlp.clicked.connect(self.check_and_update_ytdlp)
-        self.lbl_ytdlp_status = QLabel("", self)
-        self.lbl_ytdlp_status.setStyleSheet("color: gray; font-size: 11px;")
-        ytdlp_action_layout.addWidget(self.btn_update_ytdlp)
-        ytdlp_action_layout.addWidget(self.lbl_ytdlp_status)
-        ytdlp_action_layout.addStretch()
-        box_engine_layout.addLayout(ytdlp_action_layout)
-
-        # Separator line
-        sep = QFrame(self)
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sep.setStyleSheet("background-color: rgba(128, 128, 128, 0.2); margin: 6px 0;")
-        box_engine_layout.addWidget(sep)
-
-        # --- FFmpeg Section ---
-        ffmpeg_title = QLabel(tr("tools_ffmpeg_title"), self)
-        ffmpeg_title.setStyleSheet("font-weight: bold; font-size: 13px;")
-        box_engine_layout.addWidget(ffmpeg_title)
-
-        ffmpeg_ver = BinaryManager.get_local_version("ffmpeg")
-        ffmpeg_loc = BinaryManager.get_binary_path("ffmpeg") or tr("tools_status_missing")
-
-        ffmpeg_info_layout = QHBoxLayout()
-        self.lbl_ffmpeg_ver = QLabel(tr("tools_current_version").format(ffmpeg_ver), self)
-        self.lbl_ffmpeg_ver.setStyleSheet("color: gray; font-size: 11px;")
-        self.lbl_ffmpeg_loc = QLabel(f"({ffmpeg_loc})", self)
-        self.lbl_ffmpeg_loc.setStyleSheet("color: #64748b; font-size: 11px;")
-        ffmpeg_info_layout.addWidget(self.lbl_ffmpeg_ver)
-        ffmpeg_info_layout.addWidget(self.lbl_ffmpeg_loc)
-        ffmpeg_info_layout.addStretch()
-        box_engine_layout.addLayout(ffmpeg_info_layout)
-
-        ffmpeg_action_layout = QHBoxLayout()
-        self.btn_update_ffmpeg = QPushButton(tr("tools_btn_check_update"), self)
-        self.btn_update_ffmpeg.setFixedWidth(140)
-        self.btn_update_ffmpeg.clicked.connect(self.check_and_update_ffmpeg)
-        self.lbl_ffmpeg_status = QLabel("", self)
-        self.lbl_ffmpeg_status.setStyleSheet("color: gray; font-size: 11px;")
-        ffmpeg_action_layout.addWidget(self.btn_update_ffmpeg)
-        ffmpeg_action_layout.addWidget(self.lbl_ffmpeg_status)
-        ffmpeg_action_layout.addStretch()
-        box_engine_layout.addLayout(ffmpeg_action_layout)
-
-        general_layout.addWidget(box_engine)
+        from gui.components.settings.engine_tools import EngineToolsWidget
+        self.engine_tools_widget = EngineToolsWidget(
+            download_manager=self.main_app.download_manager,
+            theme_manager=self.main_app.theme_manager,
+            parent=self,
+        )
+        general_layout.addWidget(self.engine_tools_widget)
 
         box_reset, box_reset_layout = self.create_group_box(tr("danger_zone"))
         self.btn_reset_defaults = QPushButton(tr("btn_reset_defaults"))
@@ -1084,6 +1018,8 @@ class SettingsPage(QWidget):
         if hasattr(self, 'cookies_src_combo'):
             self.cookies_src_combo.setItemText(0, tr("cookies_none"))
             self.cookies_src_combo.setItemText(8, tr("cookies_custom"))
+        if hasattr(self, "engine_tools_widget"):
+            self.engine_tools_widget.retranslate_ui()
 
     def update_icon_colors(self, icon_color):
         self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", icon_color))
@@ -1115,6 +1051,8 @@ class SettingsPage(QWidget):
         if hasattr(self, 'group_box_titles'):
             for title in self.group_box_titles:
                 title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {acc}; margin-bottom: 5px; background: transparent; border: none;")
+        if hasattr(self, "engine_tools_widget"):
+            self.engine_tools_widget.update_accent_colors()
 
     def load_subtitles_settings(self):
         """ قراءة إعدادات الترجمة وتطبيقها على الواجهة """
@@ -1277,76 +1215,3 @@ class SettingsPage(QWidget):
             self.main_app.update_app_download_rules(default_data)
             QMessageBox.information(self, tr("settings_title"), tr("toast_restart_required"))
             self.check_restart_required()
-
-    def _guard_active_downloads(self) -> bool:
-        """Returns True if safe to proceed, False if active or waiting downloads prevent updating."""
-        if hasattr(self.main_app, 'download_manager'):
-            dm = self.main_app.download_manager
-            active = getattr(dm, 'active_workers', [])
-            waiting = getattr(dm, 'waiting_workers', [])
-            zombie = getattr(dm, 'zombie_workers', [])
-            if (active and len(active) > 0) or (waiting and len(waiting) > 0) or (zombie and len(zombie) > 0):
-                QMessageBox.warning(
-                    self,
-                    tr("settings_title"),
-                    tr("tools_active_downloads_warn")
-                )
-                return False
-        return True
-
-    def check_and_update_engine(self):
-        self.check_and_update_ytdlp()
-
-    def check_and_update_ytdlp(self):
-        if not self._guard_active_downloads():
-            return
-        self.btn_update_ytdlp.setEnabled(False)
-        self.lbl_ytdlp_status.setText(tr("engine_checking"))
-        self.lbl_ytdlp_status.setStyleSheet("color: gray;")
-        
-        from gui.workers.binary_downloader import BinaryDownloaderWorker
-        self.ytdlp_worker = BinaryDownloaderWorker(download_yt_dlp=True, download_ffmpeg=False, parent=self)
-        self.ytdlp_worker.progress_signal.connect(lambda pct, s: self.lbl_ytdlp_status.setText(f"{s} ({pct}%)"))
-        self.ytdlp_worker.finished_signal.connect(self.on_ytdlp_update_finished)
-        self.ytdlp_worker.start()
-
-    def on_ytdlp_update_finished(self, success, result):
-        self.btn_update_ytdlp.setEnabled(True)
-        from services.binary_manager import BinaryManager
-        if success:
-            ver = BinaryManager.get_local_version("yt-dlp")
-            self.lbl_ytdlp_ver.setText(tr("tools_current_version").format(ver))
-            loc = BinaryManager.get_binary_path("yt-dlp") or "bin"
-            self.lbl_ytdlp_loc.setText(f"({loc})")
-            self.lbl_ytdlp_status.setText(tr("engine_update_success").format(ver))
-            self.lbl_ytdlp_status.setStyleSheet("color: #10b981; font-weight: bold;")
-        else:
-            self.lbl_ytdlp_status.setText(tr("engine_update_fail").format(result[:50]))
-            self.lbl_ytdlp_status.setStyleSheet("color: #ef4444;")
-
-    def check_and_update_ffmpeg(self):
-        if not self._guard_active_downloads():
-            return
-        self.btn_update_ffmpeg.setEnabled(False)
-        self.lbl_ffmpeg_status.setText(tr("engine_checking"))
-        self.lbl_ffmpeg_status.setStyleSheet("color: gray;")
-
-        from gui.workers.binary_downloader import BinaryDownloaderWorker
-        self.ffmpeg_worker = BinaryDownloaderWorker(download_yt_dlp=False, download_ffmpeg=True, parent=self)
-        self.ffmpeg_worker.progress_signal.connect(lambda pct, s: self.lbl_ffmpeg_status.setText(f"{s} ({pct}%)"))
-        self.ffmpeg_worker.finished_signal.connect(self.on_ffmpeg_update_finished)
-        self.ffmpeg_worker.start()
-
-    def on_ffmpeg_update_finished(self, success, result):
-        self.btn_update_ffmpeg.setEnabled(True)
-        from services.binary_manager import BinaryManager
-        if success:
-            ver = BinaryManager.get_local_version("ffmpeg")
-            self.lbl_ffmpeg_ver.setText(tr("tools_current_version").format(ver))
-            loc = BinaryManager.get_binary_path("ffmpeg") or "bin"
-            self.lbl_ffmpeg_loc.setText(f"({loc})")
-            self.lbl_ffmpeg_status.setText(tr("engine_update_success").format(ver))
-            self.lbl_ffmpeg_status.setStyleSheet("color: #10b981; font-weight: bold;")
-        else:
-            self.lbl_ffmpeg_status.setText(tr("engine_update_fail").format(result[:50]))
-            self.lbl_ffmpeg_status.setStyleSheet("color: #ef4444;")
