@@ -127,11 +127,7 @@ class DownloadCard(QFrame):
         if self.download_state == DownloadState.COMPLETED:
             return
 
-        display_text = msg
-        if self.download_state in {DownloadState.FAILED, DownloadState.CANCELLED}:
-            display_text = display_text.replace("❌", "").strip()
-
-        self.status_label.setText(display_text)
+        self.status_label.setText(msg)
         self.right_status_label.clear()
         self.right_status_label.hide()
         self.status_label.style().unpolish(self.status_label)
@@ -279,7 +275,7 @@ class DownloadCard(QFrame):
             self.status_icon_lbl.setPixmap(get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14))
 
     def action_cancel(self):
-        self.status_label.setText(tr("status_cancelled", "❌ Canceled"))
+        self.status_label.setText(tr("status_cancelled", "Canceled"))
         self.btn_pause.hide()
         self.btn_cancel.hide()
         self.btn_reload.show()
@@ -293,14 +289,14 @@ class DownloadCard(QFrame):
             self._is_paused = True
             self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_resume", "Resume"))
-            self.status_label.setText(tr("status_paused", "⏸️ Paused"))
+            self.status_label.setText(tr("status_paused", "Paused"))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.pause()
         else:
             self._is_paused = False
             self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
-            self.status_label.setText(tr("status_resuming", "⏳ Resuming..."))
+            self.status_label.setText(tr("status_resuming", "Resuming..."))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.resume()
 
@@ -364,12 +360,12 @@ class DownloadCard(QFrame):
         elif os.path.exists(folder_path):
             open_file_or_folder(folder_path)
         else:
-            self.status_label.setText("❌ File deleted or moved!")
+            self.status_label.setText(tr("file_deleted_or_moved", "File deleted or moved"))
 
     def reset_for_retry(self):
         """Resets the UI card state to waiting/retry state."""
         self.download_state = DownloadState.QUEUED
-        self.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+        self.status_label.setText(tr("status_waiting_queue", "Waiting in queue..."))
         self.status_icon_lbl.hide()
         self.current_status_icon_path = None
         self.right_status_label.clear()

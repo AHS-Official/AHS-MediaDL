@@ -30,8 +30,8 @@ class TestDownloadCardFinishedState(unittest.TestCase):
         )
 
     def test_display_text_does_not_determine_completion(self):
-        self.assertFalse(is_download_card_finished("✅ Download Completed"))
-        self.assertFalse(is_download_card_finished("❌ Download failed"))
+        self.assertFalse(is_download_card_finished("Download Completed"))
+        self.assertFalse(is_download_card_finished("Download failed"))
 
     def test_button_visibility_is_used_only_as_legacy_fallback(self):
         self.assertTrue(is_download_card_finished(None, reload_button_visible=True))

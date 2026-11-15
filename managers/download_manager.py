@@ -91,7 +91,7 @@ class DownloadManager(QObject):
         if hasattr(card, "reset_for_retry"):
             card.reset_for_retry()
         else:
-            card.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+            card.status_label.setText(tr("status_waiting_queue", "Waiting in queue..."))
             card.p_bar.setValue(0)
             card.btn_reload.hide()
             card.btn_open.hide()

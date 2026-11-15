@@ -333,7 +333,7 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
                     cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "copy", final_audio_path]
                     try:
                         total_dur = get_media_duration_seconds(actual_downloaded_file)
-                        status_prefix = tr("status_processing", "⚙️ Processing...")
+                        status_prefix = tr("status_processing", "Processing...")
                         res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
                         if res.returncode == 0 and os.path.exists(final_audio_path):
                             if os.path.exists(actual_downloaded_file):
@@ -343,7 +343,7 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
                         logger.error(f"Fallback FFmpeg copy failed: {ex}")
             else:
                 total_dur = get_media_duration_seconds(actual_downloaded_file)
-                status_prefix = tr("status_processing", "⚙️ Processing...")
+                status_prefix = tr("status_processing", "Processing...")
                 if worker:
                     worker.status_signal.emit(status_prefix)
                 if audio_container == "mp3":
@@ -371,7 +371,7 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
 
 def _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check=None):
     total_dur = get_media_duration_seconds(save_path)
-    status_prefix = tr("status_processing", "⚙️ Processing...")
+    status_prefix = tr("status_processing", "Processing...")
     
     if os.path.exists(target_sub_path):
         if audio_sub_format == "lrc":
@@ -401,7 +401,7 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
             alt_path = base_path + ext
             if os.path.exists(alt_path):
                 total_dur = get_media_duration_seconds(alt_path)
-                status_prefix = tr("status_processing", "⚙️ Processing...")
+                status_prefix = tr("status_processing", "Processing...")
                 cmd = [ffmpeg_path, "-y", "-i", alt_path, "-c", "copy", save_path]
                 try:
                     res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
@@ -420,7 +420,7 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
 
 def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, embed_subtitles, autoplay_subtitles, external_sub_format, ffmpeg_path, cancel_check=None):
     total_dur = get_media_duration_seconds(save_path)
-    status_prefix = tr("status_processing", "⚙️ Processing...")
+    status_prefix = tr("status_processing", "Processing...")
     if embed_subtitles:
         if worker:
             worker.status_signal.emit(status_prefix)
@@ -479,7 +479,7 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, c
     if worker:
         if hasattr(worker, "set_download_state"):
             worker.set_download_state("processing")
-        worker.status_signal.emit(tr("status_processing", "⚙️ Processing..."))
+        worker.status_signal.emit(tr("status_processing", "Processing..."))
     
     base_path, original_ext = os.path.splitext(save_path)
     target_sub_path = f"{base_path}.srt"

@@ -60,6 +60,6 @@ def create_download_card(
 
     # 4. Add to download queue
     main_app.download_manager.add_worker(worker)
-    new_card.update_status(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+    new_card.update_status(tr("status_waiting_queue", "Waiting in queue..."))
 
     return new_card, worker
