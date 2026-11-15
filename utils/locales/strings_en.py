@@ -40,9 +40,9 @@ STRINGS = {
     # Empty State Guide Dashboard
     "guide_welcome_title": "Welcome to AHS-MediaDL",
     "guide_welcome_sub": "The fast and premium media downloader of your choice",
-    "quick_action_paste": "📋 Paste & Download",
-    "quick_action_search": "🔍 Search YouTube",
-    "quick_action_settings": "⚙️ Open Settings",
+    "quick_action_paste": "Paste & Download",
+    "quick_action_search": "Search YouTube",
+    "quick_action_settings": "Open Settings",
     "step_1_title": "1. Copy Link",
     "step_1_sub": "Copy a video/playlist link from any supported platform",
     "step_2_title": "2. Paste or Search",

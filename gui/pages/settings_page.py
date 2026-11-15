@@ -4,7 +4,7 @@ import sys
 import json
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QComboBox, QCheckBox, QSpinBox, QFontDialog, QMessageBox, QDoubleSpinBox, QFrame, QSplitter, QScrollArea, QFileDialog, QSlider
 from PyQt6.QtCore import QTimer, Qt, QSize, QThread, pyqtSignal
-from PyQt6.QtGui import QFontDatabase, QIcon                                                 
+from PyQt6.QtGui import QFontDatabase
 from utils.locales import tr                          
 from utils.helpers import resource_path, get_colored_icon, get_current_theme_color
 from gui.components.buttons import ToggleSwitch
@@ -166,8 +166,8 @@ class SettingsPage(QWidget):
         self.clipboard_monitor_lbl = QLabel(tr("clipboard_monitor_label", "Monitor clipboard"))
         self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
 
-        self.info_lbl = QLabel("🛈")
-        self.info_lbl.setStyleSheet("color: #888888; font-size: 14px; font-weight: bold; background: transparent;")
+        self.info_lbl = QLabel()
+        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(14, 14))
         self.info_lbl.setToolTip(tooltip_txt)
 
         clipboard_monitor_layout.addWidget(self.clipboard_monitor_cb)
@@ -385,6 +385,7 @@ class SettingsPage(QWidget):
         self.path_combo.addItem(tr("path_always_ask", "Always Ask"), "always_ask")
         self.path_combo.addItem(tr("path_custom", "Custom"), "custom")
         self.btn_browse_path = QPushButton(tr("btn_browse", "Browse"))
+        self.btn_browse_path.setIconSize(QSize(16, 16))
         self.btn_browse_path.setFixedWidth(150)
         self.btn_browse_path.hide()
         self.btn_browse_path.clicked.connect(self.choose_folder_dialog_action)
@@ -506,6 +507,7 @@ class SettingsPage(QWidget):
         self.cookies_path_layout = QHBoxLayout()
         self.cookies_path_label = QLabel(tr("cookies_file_label", "Cookies File:"))
         self.btn_browse_cookies = QPushButton(tr("btn_browse_cookies", "Browse"))
+        self.btn_browse_cookies.setIconSize(QSize(16, 16))
         self.btn_browse_cookies.setFixedWidth(150)
         self.btn_browse_cookies.clicked.connect(self.choose_cookies_file_dialog_action)
         
@@ -825,9 +827,8 @@ class SettingsPage(QWidget):
         from PyQt6.QtWidgets import QFileDialog
         folder = QFileDialog.getExistingDirectory(self, tr("path_custom", "Select Folder"), self.main_app.last_save_dir)
         if folder:
-            folder_name = os.path.basename(folder) if os.path.basename(folder) else folder
-            self.btn_browse_path.setText(f"📁 {folder_name}")
-            self.custom_selected_path = folder                    
+            self.custom_selected_path = folder
+            self._update_browse_button_labels()
             self.save_downloads_settings()                          
 
     def toggle_speed_unit_action(self):
@@ -861,9 +862,6 @@ class SettingsPage(QWidget):
         idx = self.path_combo.findData(path_type)
         if idx != -1: self.path_combo.setCurrentIndex(idx)
         self.custom_selected_path = mgr.get("custom_path", "")
-        if self.custom_selected_path:
-            folder_name = os.path.basename(self.custom_selected_path) or self.custom_selected_path
-            self.btn_browse_path.setText(f"📁 {folder_name}")
         speed_type = mgr.get("speed_limit_type", "unlimited")
         idx = self.speed_combo.findData(speed_type)
         if idx != -1: self.speed_combo.setCurrentIndex(idx)
@@ -892,12 +890,7 @@ class SettingsPage(QWidget):
         idx = self.cookies_src_combo.findData(cookies_type)
         if idx != -1: self.cookies_src_combo.setCurrentIndex(idx)
         self.custom_cookies_selected_path = mgr.get("custom_cookies_path", "")
-        if self.custom_cookies_selected_path:
-            file_name = os.path.basename(self.custom_cookies_selected_path)
-            self.btn_browse_cookies.setText(f"📄 {file_name}")
-        else:
-            self.btn_browse_cookies.setText(tr("btn_browse_cookies", "Browse"))
-            
+
         self.path_combo.blockSignals(False)
         self.speed_combo.blockSignals(False)
         self.speed_spin.blockSignals(False)
@@ -911,6 +904,22 @@ class SettingsPage(QWidget):
         self.toggle_speed_widgets_visibility()
         self.toggle_concurrent_widgets_visibility()
         self.toggle_cookies_widgets_visibility()
+        self._update_browse_button_labels()
+
+    def _update_browse_button_labels(self):
+        folder_path = getattr(self, "custom_selected_path", "")
+        cookies_path = getattr(self, "custom_cookies_selected_path", "")
+
+        self.btn_browse_path.setText(
+            (os.path.basename(os.path.normpath(folder_path)) or folder_path)
+            if folder_path else tr("btn_browse", "Browse")
+        )
+        self.btn_browse_path.setToolTip(folder_path)
+        self.btn_browse_cookies.setText(
+            (os.path.basename(os.path.normpath(cookies_path)) or cookies_path)
+            if cookies_path else tr("btn_browse_cookies", "Browse")
+        )
+        self.btn_browse_cookies.setToolTip(cookies_path)
 
     def _do_save_downloads(self):
         """ حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة """
@@ -944,8 +953,7 @@ class SettingsPage(QWidget):
         file_path, _ = QFileDialog.getOpenFileName(self, tr("select_cookies_file", "Select Cookies File"), "", "Text Files (*.txt);;All Files (*)")
         if file_path:
             self.custom_cookies_selected_path = file_path
-            file_name = os.path.basename(file_path)
-            self.btn_browse_cookies.setText(f"📄 {file_name}")
+            self._update_browse_button_labels()
             self.save_downloads_settings()
 
     def check_restart_required(self):
@@ -1019,6 +1027,8 @@ class SettingsPage(QWidget):
 
         if hasattr(self, 'path_label'):
             self.path_label.setText(tr("path_label", "Save Path:"))
+        if hasattr(self, 'btn_browse_path'):
+            self._update_browse_button_labels()
         if hasattr(self, 'speed_label'):
             self.speed_label.setText(tr("speed_label", "Download Speed:"))
         if hasattr(self, 'concurrent_label'):
@@ -1077,8 +1087,11 @@ class SettingsPage(QWidget):
         self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", icon_color))
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
         self.item_general.setIcon(get_colored_icon("assets/icons/settings.svg", icon_color))
+        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", icon_color).pixmap(14, 14))
         self.item_appearance.setIcon(get_colored_icon("assets/icons/palette.svg", icon_color))
         self.item_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
+        self.btn_browse_path.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
+        self.btn_browse_cookies.setIcon(get_colored_icon("assets/icons/file-text.svg", icon_color))
         self.item_subtitles.setIcon(get_colored_icon("assets/icons/globe.svg", icon_color))
         self.item_output.setIcon(get_colored_icon("assets/icons/package.svg", icon_color))
         self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16))

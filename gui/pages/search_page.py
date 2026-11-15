@@ -250,20 +250,23 @@ class SearchPage(QWidget):
         qactions_layout.setContentsMargins(8, 4, 8, 4)
         qactions_layout.setSpacing(10)
 
-        self.btn_quick_paste = QPushButton(tr("quick_action_paste", "📋 Paste & Download"), self.guide_dashboard)
+        self.btn_quick_paste = QPushButton(tr("quick_action_paste", "Paste & Download"), self.guide_dashboard)
         self.btn_quick_paste.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_paste.setIconSize(QSize(15, 15))
         self.btn_quick_paste.setFixedHeight(32)
         self.btn_quick_paste.clicked.connect(self.quick_paste_action)
         qactions_layout.addWidget(self.btn_quick_paste)
 
-        self.btn_quick_search = QPushButton(tr("quick_action_search", "🔍 Search YouTube"), self.guide_dashboard)
+        self.btn_quick_search = QPushButton(tr("quick_action_search", "Search YouTube"), self.guide_dashboard)
         self.btn_quick_search.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_search.setIconSize(QSize(15, 15))
         self.btn_quick_search.setFixedHeight(32)
         self.btn_quick_search.clicked.connect(self.quick_search_action)
         qactions_layout.addWidget(self.btn_quick_search)
 
-        self.btn_quick_settings = QPushButton(tr("quick_action_settings", "⚙️ Open Settings"), self.guide_dashboard)
+        self.btn_quick_settings = QPushButton(tr("quick_action_settings", "Open Settings"), self.guide_dashboard)
         self.btn_quick_settings.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_quick_settings.setIconSize(QSize(15, 15))
         self.btn_quick_settings.setFixedHeight(32)
         self.btn_quick_settings.clicked.connect(self.quick_settings_action)
         qactions_layout.addWidget(self.btn_quick_settings)
@@ -1263,6 +1266,12 @@ class SearchPage(QWidget):
         elif hasattr(self, 'paste_btn') and self.paste_btn:
             self.paste_btn.setIcon(get_colored_icon("assets/icons/clipboard.svg", icon_color))
         self.inspect_btn.setIcon(get_colored_icon("assets/icons/search-lens.svg", "#ffffff"))
+        for button, icon_path in (
+            (self.btn_quick_paste, "assets/icons/clipboard.svg"),
+            (self.btn_quick_search, "assets/icons/search-lens.svg"),
+            (self.btn_quick_settings, "assets/icons/settings.svg"),
+        ):
+            button.setIcon(get_colored_icon(icon_path, icon_color))
         if hasattr(self, 'download_btn') and self.download_btn:
             self.download_btn.setIcon(QIcon())
         self.empty_state_widget.update_icon_color("assets/icons/search-lens.svg", icon_color)
@@ -1508,11 +1517,11 @@ class SearchPage(QWidget):
         if hasattr(self, 'lbl_platforms_sub'):
             self.lbl_platforms_sub.setText(tr("supported_platforms_sub", "Click any platform to focus and search"))
         if hasattr(self, 'btn_quick_paste'):
-            self.btn_quick_paste.setText(tr("quick_action_paste", "📋 Paste & Download"))
+            self.btn_quick_paste.setText(tr("quick_action_paste", "Paste & Download"))
         if hasattr(self, 'btn_quick_search'):
-            self.btn_quick_search.setText(tr("quick_action_search", "🔍 Search YouTube"))
+            self.btn_quick_search.setText(tr("quick_action_search", "Search YouTube"))
         if hasattr(self, 'btn_quick_settings'):
-            self.btn_quick_settings.setText(tr("quick_action_settings", "⚙️ Open Settings"))
+            self.btn_quick_settings.setText(tr("quick_action_settings", "Open Settings"))
 
         if hasattr(self, 'download_btn'):
             self.download_btn.setText(tr("start_download", "Download Now"))

@@ -40,9 +40,9 @@ STRINGS = {
     # لوحة دليل الصفحة الفارغة (Empty State Guide Dashboard)
     "guide_welcome_title": "مرحباً بك في AHS-MediaDL",
     "guide_welcome_sub": "منزل تنزيل الوسائط السريع والمميز المفضل لديك",
-    "quick_action_paste": "📋 لصق وتنزيل",
-    "quick_action_search": "🔍 البحث في يوتيوب",
-    "quick_action_settings": "⚙️ فتح الإعدادات",
+    "quick_action_paste": "لصق وتنزيل",
+    "quick_action_search": "البحث في يوتيوب",
+    "quick_action_settings": "فتح الإعدادات",
     "step_1_title": "1. انسخ الرابط",
     "step_1_sub": "انسخ رابط فيديو أو قائمة تشغيل من أي منصة مدعومة",
     "step_2_title": "2. الصق أو ابحث",
