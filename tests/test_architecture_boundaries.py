@@ -104,6 +104,34 @@ class TestArchitectureBoundaries(unittest.TestCase):
         )
         self.assertEqual(initializer.args.args[1].arg, "settings")
 
+    def test_theme_manager_owns_settings_backed_theme_state(self):
+        manager_imports = imported_modules(ROOT / "managers/theme_manager.py")
+        self.assertIn("utils.settings_protocol", manager_imports)
+        self.assertNotIn("managers.settings_manager", manager_imports)
+
+        for relative_path in ("utils/theme.py", "utils/helpers.py"):
+            modules = imported_modules(ROOT / relative_path)
+            self.assertNotIn(
+                "managers.settings_manager", modules,
+                f"{relative_path} must not create settings dependencies",
+            )
+
+        theme_source = (ROOT / "utils/theme.py").read_text(encoding="utf-8")
+        self.assertNotIn("def load_accent_theme", theme_source)
+        self.assertNotIn("def get_accent_hex", theme_source)
+        helper_source = (ROOT / "utils/helpers.py").read_text(encoding="utf-8")
+        self.assertNotIn("def is_dark_theme", helper_source)
+        self.assertNotIn("def get_current_theme_color", helper_source)
+
+        self.assertNotIn(
+            "get_current_theme_color",
+            (ROOT / "gui/pages/onboarding_page.py").read_text(encoding="utf-8"),
+        )
+        self.assertNotIn(
+            "is_dark_theme",
+            (ROOT / "gui/pages/downloads_page.py").read_text(encoding="utf-8"),
+        )
+
     def test_ui_consumers_receive_settings_instead_of_importing_the_manager(self):
         paths = (
             ROOT / "gui/components/buttons.py",

@@ -6,11 +6,8 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QPainter, QBrush, QColor, QPen, QIcon
 
-from utils.helpers import is_dark_theme
 from utils.settings_protocol import SettingsProvider
 from utils.locales import resolve_lang
-from utils.theme import get_accent_hex
-from utils.theme import get_accent_hex
 
 
 class SidebarNavButton(QPushButton):
@@ -146,8 +143,11 @@ class SidebarNavButton(QPushButton):
 
 class ToggleSwitch(QAbstractButton):
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("ToggleSwitch requires a theme manager")
+        self.theme_manager = theme_manager
         self.setCheckable(True)
         self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
         self.setFixedSize(46, 22)
@@ -182,10 +182,8 @@ class ToggleSwitch(QAbstractButton):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        from utils.theme import get_accent_hex
-        from utils.helpers import is_dark_theme
-        _off_color = "#475569" if is_dark_theme() else "#cbd5e1"
-        track_color = QColor(get_accent_hex()) if self.isChecked() else QColor(_off_color)
+        _off_color = "#475569" if self.theme_manager.is_dark() else "#cbd5e1"
+        track_color = QColor(self.theme_manager.get_accent_hex()) if self.isChecked() else QColor(_off_color)
         if not self.isEnabled():
             track_color = QColor(128, 128, 128, 60)
         painter.setBrush(QBrush(track_color))
@@ -262,8 +260,11 @@ class NotificationBellButton(QPushButton):
 
 class DownloadProgressButton(QPushButton):
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("DownloadProgressButton requires a theme manager")
+        self.theme_manager = theme_manager
         self.setFixedSize(32, 32)
         self.setFlat(True)
         self.setObjectName("DlProgressBtn")
@@ -287,8 +288,7 @@ class DownloadProgressButton(QPushButton):
             pen_track = QPen(QColor(128, 128, 128, 40), 2)
             painter.setPen(pen_track)
             painter.drawEllipse(2, 2, 28, 28)
-            from utils.theme import get_accent_hex
-            pen_arc = QPen(QColor(get_accent_hex()), 2)
+            pen_arc = QPen(QColor(self.theme_manager.get_accent_hex()), 2)
             pen_arc.setCapStyle(Qt.PenCapStyle.RoundCap)
             painter.setPen(pen_arc)
             span_angle = -int(self.percentage * 3.6 * 16)
@@ -300,9 +300,12 @@ class NetworkSpeedWidget(QPushButton):
     وقراءة السرعة الحية للمستهلك الإجمالي للتطبيق (0 KB/s, 1.5 MB/s, Offline).
     """
 
-    def __init__(self, parent=None, settings_provider: SettingsProvider | None = None):
+    def __init__(self, parent=None, settings_provider: SettingsProvider | None = None, theme_manager=None):
         super().__init__(parent)
         self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
+        if theme_manager is None:
+            raise ValueError("NetworkSpeedWidget requires a theme manager")
+        self.theme_manager = theme_manager
         self.setObjectName("NetworkSpeedWidget")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(30)
@@ -319,9 +322,8 @@ class NetworkSpeedWidget(QPushButton):
         self.setText("")
 
     def update_style(self):
-        from utils.theme import get_accent_hex
         from utils.helpers import get_colored_icon
-        accent_hex = get_accent_hex()
+        accent_hex = self.theme_manager.get_accent_hex()
         
         if self.is_connected:
             from utils.helpers import hex_to_rgba

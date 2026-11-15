@@ -27,6 +27,8 @@ if PYQT6_AVAILABLE:
 
         def __init__(self):
             self.settings_manager = _Settings()
+            self.theme_manager = MagicMock()
+            self.theme_manager.get_style.return_value = ""
             self.applied_stylesheet = None
 
         def setStyleSheet(self, stylesheet):
@@ -73,27 +75,25 @@ if PYQT6_AVAILABLE:
 class TestSidebarLanguageStylesheet(unittest.TestCase):
     def test_refresh_builds_rtl_stylesheet_using_current_preferences(self):
         harness = _StyleHarness()
-        with patch(
-            "gui.main_window.get_style_sheet",
-            return_value="QWidget#Sidebar QPushButton { text-align: right; }",
-        ) as build_stylesheet:
-            harness._refresh_directional_stylesheet(True)
+        harness.theme_manager.get_style.return_value = (
+            "QWidget#Sidebar QPushButton { text-align: right; }"
+        )
+        harness._refresh_directional_stylesheet(True)
 
-        build_stylesheet.assert_called_once_with(
-            "dark", "System Default", 12, is_rtl=True
+        harness.theme_manager.get_style.assert_called_once_with(
+            "System Default", 12, is_rtl=True
         )
         self.assertIn("text-align: right", harness.applied_stylesheet)
 
     def test_refresh_builds_ltr_stylesheet_when_language_is_not_arabic(self):
         harness = _StyleHarness()
-        with patch(
-            "gui.main_window.get_style_sheet",
-            return_value="QWidget#Sidebar QPushButton { text-align: left; }",
-        ) as build_stylesheet:
-            harness._refresh_directional_stylesheet(False)
+        harness.theme_manager.get_style.return_value = (
+            "QWidget#Sidebar QPushButton { text-align: left; }"
+        )
+        harness._refresh_directional_stylesheet(False)
 
-        build_stylesheet.assert_called_once_with(
-            "dark", "System Default", 12, is_rtl=False
+        harness.theme_manager.get_style.assert_called_once_with(
+            "System Default", 12, is_rtl=False
         )
         self.assertIn("text-align: left", harness.applied_stylesheet)
 

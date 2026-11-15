@@ -5,7 +5,7 @@ from tkinter import font
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame, QPushButton
 from PyQt6.QtCore import Qt, QSize, QTimer, QRect
 from PyQt6.QtGui import QPainter, QColor, QPen, QTextLayout, QTextOption
-from utils.helpers import get_colored_icon, get_current_theme_color, resource_path, is_dark_theme
+from utils.helpers import get_colored_icon, resource_path
 
 def get_relative_time(upload_date_str):
     """يُحوِّل صيغة تاريخ الـ yt-dlp (YYYYMMDD) إلى صيغة نسبية مثل 'قبل 9 أيام'."""
@@ -189,15 +189,17 @@ class LoadingSpinner(QWidget):
 
 class ResponsiveImage(QLabel):
 
-    def __init__(self, min_height=120, spinner_size=28):
+    def __init__(self, min_height=120, spinner_size=28, theme_manager=None):
         super().__init__()
+        if theme_manager is None:
+            raise ValueError("ResponsiveImage requires a theme manager")
+        self.theme_manager = theme_manager
         self._pixmap = None
         self._duration_text = ""
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setSizePolicy(self.sizePolicy().Policy.Expanding, self.sizePolicy().Policy.Expanding)
         self.setMinimumHeight(min_height)
-        from utils.helpers import is_dark_theme
-        _dark = is_dark_theme()
+        _dark = self.theme_manager.is_dark()
         _bg = "#1e293b" if _dark else "#e2e8f0"
         _border = "#334155" if _dark else "#cbd5e1"
         self.setStyleSheet(f"background-color: {_bg}; border-radius: 8px; border: 1px solid {_border};")
@@ -379,8 +381,11 @@ class PulsingGlowRing(QWidget):
 
 class EmptyStateWidget(QWidget):
 
-    def __init__(self, icon_path, title, subtitle="", parent=None, image_path=None):
+    def __init__(self, icon_path, title, subtitle="", parent=None, image_path=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("EmptyStateWidget requires a theme manager")
+        self.theme_manager = theme_manager
         self.icon_path = icon_path
         self.original_title = title
         self.original_subtitle = subtitle
@@ -397,8 +402,7 @@ class EmptyStateWidget(QWidget):
         container_layout.setContentsMargins(40, 40, 40, 40)
         container_layout.setSpacing(14)
 
-        from utils.theme import get_accent_hex
-        acc = get_accent_hex()
+        acc = self.theme_manager.get_accent_hex()
 
         # ── Loading Spinner (hidden by default) ──────────────────────────────
         self.spinner = LoadingSpinner(size=36, color=acc, parent=self)
@@ -418,7 +422,7 @@ class EmptyStateWidget(QWidget):
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon_label.setFixedSize(96, 96)
         self.icon_label.setStyleSheet("background: transparent;")
-        pixmap = get_colored_icon(icon_path, get_current_theme_color()).pixmap(QSize(52, 52))
+        pixmap = get_colored_icon(icon_path, self.theme_manager.get_theme_color()).pixmap(QSize(52, 52))
         self.icon_label.setPixmap(pixmap)
 
         container_layout.addWidget(self.icon_stack, 0, Qt.AlignmentFlag.AlignCenter)
@@ -477,9 +481,7 @@ class EmptyStateWidget(QWidget):
         if self._action_btn is None:
             return
 
-        from utils.theme import load_accent_theme, ACCENTS
-        accent_name = load_accent_theme()
-        accent = ACCENTS.get(accent_name, ACCENTS["blue"])
+        accent = self.theme_manager.get_accent_palette()
         self._action_btn.setStyleSheet(f"""
             QPushButton {{
                 background: {accent["accent"]};
@@ -517,7 +519,7 @@ class EmptyStateWidget(QWidget):
             self.icon_stack.show()
         self.icon_label.show()
         self.glow_ring.show()
-        pixmap = get_colored_icon(self.icon_path, get_current_theme_color()).pixmap(QSize(52, 52))
+        pixmap = get_colored_icon(self.icon_path, self.theme_manager.get_theme_color()).pixmap(QSize(52, 52))
         self.icon_label.setPixmap(pixmap)
         if hasattr(self, 'original_title'):
             self.title_label.setText(self.original_title)
@@ -532,8 +534,7 @@ class EmptyStateWidget(QWidget):
             self.icon_label.setPixmap(pixmap)
 
     def update_accent_color(self):
-        from utils.theme import get_accent_hex
-        acc = get_accent_hex()
+        acc = self.theme_manager.get_accent_hex()
         self.spinner.color = acc
         self.title_label.setStyleSheet(f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;")
         self.glow_ring.set_accent(acc)

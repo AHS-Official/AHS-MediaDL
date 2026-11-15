@@ -9,24 +9,26 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize
 from gui.components.cards import HistoryCard
 from utils.locales import tr
-from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
-from utils.theme import get_accent_hex, hex_to_rgb
+from utils.helpers import get_colored_icon
+from utils.theme import hex_to_rgb
 
 class DeleteConfirmDialog(QDialog):
     """نافذة تأكيد مخصصة للاختيار بين حذف السجل فقط أو حذف السجل مع الملف الأصلي من القرص."""
-    def __init__(self, count=1, parent=None):
+    def __init__(self, count=1, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("DeleteConfirmDialog requires a theme manager")
+        self.theme_manager = theme_manager
         self.count = count
         self.delete_files = False
         self.confirmed = False
-        self.setWindowTitle(tr("delete_dialog_title", "Confirm Delete"))
+        self.setWindowTitle(tr("delete_dialog_title"))
         self.setFixedWidth(420)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
 
-        from utils.helpers import is_dark_theme
-        acc = get_accent_hex()
+        acc = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc)
-        is_dark = is_dark_theme()
+        is_dark = self.theme_manager.is_dark()
         
         bg_color = "#17223a" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
@@ -64,7 +66,7 @@ class DeleteConfirmDialog(QDialog):
         icon_lbl.setPixmap(get_colored_icon("assets/icons/trash.svg", "#ef4444").pixmap(28, 28))
         header_layout.addWidget(icon_lbl)
 
-        title_lbl = QLabel(tr("delete_dialog_title", "Confirm Delete"))
+        title_lbl = QLabel(tr("delete_dialog_title"))
         t_font = title_lbl.font()
         t_font.setBold(True)
         t_font.setPointSize(t_font.pointSize() + 2)
@@ -74,7 +76,7 @@ class DeleteConfirmDialog(QDialog):
         layout.addLayout(header_layout)
 
         # Message Body
-        msg_text = tr("delete_dialog_msg", "How would you like to delete the selected items ({count})?").format(count=count)
+        msg_text = tr("delete_dialog_msg").format(count=count)
         body_lbl = QLabel(msg_text)
         body_lbl.setWordWrap(True)
         body_lbl.setStyleSheet(f"color: {text_secondary}; font-size: 13px;")
@@ -85,7 +87,7 @@ class DeleteConfirmDialog(QDialog):
         btns_layout.setSpacing(10)
 
         # Option 1: Delete history only
-        self.btn_hist_only = QPushButton(tr("btn_delete_history_only", "Delete from History Only"))
+        self.btn_hist_only = QPushButton(tr("btn_delete_history_only"))
         if is_dark:
             self.btn_hist_only.setStyleSheet("""
                 QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; }
@@ -100,7 +102,7 @@ class DeleteConfirmDialog(QDialog):
         btns_layout.addWidget(self.btn_hist_only)
 
         # Option 2: Delete history and file
-        self.btn_hist_and_file = QPushButton(tr("btn_delete_history_and_file", "Delete from History & Disk"))
+        self.btn_hist_and_file = QPushButton(tr("btn_delete_history_and_file"))
         self.btn_hist_and_file.setStyleSheet("""
             QPushButton { background-color: #ef4444; color: #ffffff; border: none; }
             QPushButton:hover { background-color: #dc2626; }
@@ -109,7 +111,7 @@ class DeleteConfirmDialog(QDialog):
         btns_layout.addWidget(self.btn_hist_and_file)
 
         # Option 3: Cancel
-        self.btn_cancel = QPushButton(tr("btn_cancel_selection", "Cancel"))
+        self.btn_cancel = QPushButton(tr("btn_cancel_selection"))
         if is_dark:
             self.btn_cancel.setStyleSheet("""
                 QPushButton { background-color: transparent; color: #94a3b8; border: 1px solid transparent; }
@@ -138,17 +140,19 @@ class DeleteConfirmDialog(QDialog):
 
 class DetailsDialog(QDialog):
     """نافذة أنيقة تعرض كافة تفاصيل العنصر المحمّل (الصورة، العنوان، الحجم، الرابط، المسار)."""
-    def __init__(self, item_data, parent=None):
+    def __init__(self, item_data, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("DetailsDialog requires a theme manager")
+        self.theme_manager = theme_manager
         self.item_data = item_data
-        self.setWindowTitle(tr("details_dialog_title", "Item Details"))
+        self.setWindowTitle(tr("details_dialog_title"))
         self.setFixedWidth(540)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
 
-        from utils.helpers import is_dark_theme
-        acc = get_accent_hex()
+        acc = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc)
-        is_dark = is_dark_theme()
+        is_dark = self.theme_manager.is_dark()
         
         bg_color = "#0f172a" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
@@ -189,7 +193,7 @@ class DetailsDialog(QDialog):
         info_icon_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", acc).pixmap(24, 24))
         top_layout.addWidget(info_icon_lbl)
 
-        title_lbl = QLabel(tr("details_dialog_title", "Item Details"))
+        title_lbl = QLabel(tr("details_dialog_title"))
         t_font = title_lbl.font()
         t_font.setBold(True)
         t_font.setPointSize(t_font.pointSize() + 3)
@@ -201,7 +205,7 @@ class DetailsDialog(QDialog):
 
         # Media Type Badge
         media_type = item_data.get('type', 'video')
-        type_str = tr("badge_video", "Video") if media_type == 'video' else tr("badge_audio", "Audio")
+        type_str = tr("badge_video") if media_type == 'video' else tr("badge_audio")
         badge_lbl = QLabel(type_str)
         badge_color = acc
         b_rgb = hex_to_rgb(badge_color)
@@ -254,9 +258,9 @@ class DetailsDialog(QDialog):
                 painter.end()
                 thumb_lbl.setPixmap(final_pix)
             else:
-                thumb_lbl.setPixmap(get_colored_icon(icon_file, get_current_theme_color()).pixmap(28, 28))
+                thumb_lbl.setPixmap(get_colored_icon(icon_file, self.main_app.theme_manager.get_theme_color()).pixmap(28, 28))
         else:
-            thumb_lbl.setPixmap(get_colored_icon(icon_file, get_current_theme_color()).pixmap(28, 28))
+            thumb_lbl.setPixmap(get_colored_icon(icon_file, self.main_app.theme_manager.get_theme_color()).pixmap(28, 28))
 
         p_layout.addWidget(thumb_lbl)
 
@@ -301,7 +305,7 @@ class DetailsDialog(QDialog):
             row.addWidget(val, 1)
 
             if copy_btn:
-                btn_c = QPushButton(tr("details_copy_link", "Copy Link"))
+                btn_c = QPushButton(tr("details_copy_link"))
                 btn_c.setIcon(get_colored_icon("assets/icons/clipboard.svg", acc))
                 btn_c.setIconSize(QSize(15, 15))
                 btn_c.setStyleSheet(f"""
@@ -316,7 +320,7 @@ class DetailsDialog(QDialog):
                 row.addWidget(btn_c)
 
             if open_btn:
-                btn_o = QPushButton(tr("details_open_folder", "Open Folder"))
+                btn_o = QPushButton(tr("details_open_folder"))
                 btn_o.setIcon(get_colored_icon("assets/icons/folder-open.svg", "#ffffff"))
                 btn_o.setIconSize(QSize(15, 15))
                 btn_o.setStyleSheet(f"""
@@ -330,19 +334,19 @@ class DetailsDialog(QDialog):
             dc_layout.addLayout(row)
 
         if item_data.get('date'):
-            add_row(tr("details_date", "Download Date"), item_data.get('date'))
+            add_row(tr("details_date"), item_data.get('date'))
         if item_data.get('size'):
-            add_row(tr("details_size", "File Size"), item_data.get('size'))
+            add_row(tr("details_size"), item_data.get('size'))
         if item_data.get('duration'):
-            add_row(tr("details_duration", "Duration"), item_data.get('duration'))
+            add_row(tr("details_duration"), item_data.get('duration'))
 
         url = item_data.get('url', '')
         if url:
-            add_row(tr("details_source_link", "Source Link"), url, copy_btn=True, action_fn=self._copy_link)
+            add_row(tr("details_source_link"), url, copy_btn=True, action_fn=self._copy_link)
 
         save_path = item_data.get('save_path', '')
         if save_path:
-            add_row(tr("details_save_path", "Save Path"), save_path, open_btn=True, action_fn=self._open_folder)
+            add_row(tr("details_save_path"), save_path, open_btn=True, action_fn=self._open_folder)
 
         layout.addWidget(details_container)
 
@@ -350,7 +354,7 @@ class DetailsDialog(QDialog):
         footer_layout = QHBoxLayout()
         footer_layout.addStretch()
 
-        btn_cancel = QPushButton(tr("btn_cancel_selection", "Cancel"))
+        btn_cancel = QPushButton(tr("btn_cancel_selection"))
         btn_cancel.setFixedSize(110, 36)
         btn_cancel.setStyleSheet(f"""
             QPushButton {{
@@ -374,8 +378,8 @@ class DetailsDialog(QDialog):
             QApplication.clipboard().setText(url)
             if hasattr(self.parent(), 'main_app') and hasattr(self.parent().main_app, 'show_notification'):
                 self.parent().main_app.show_notification(
-                    tr("details_copy_link", "Copy Link"),
-                    tr("details_link_copied", "Link copied to clipboard!")
+                    tr("details_copy_link"),
+                    tr("details_link_copied")
                 )
 
     def _open_folder(self):
@@ -412,22 +416,22 @@ class HistoryPage(QWidget):
         bar_layout.setSpacing(10)
 
         # Buttons on the Left
-        self.btn_select_all = QPushButton(tr("btn_select_all", "Select All"))
+        self.btn_select_all = QPushButton(tr("btn_select_all"))
         self.btn_select_all.clicked.connect(self.toggle_select_all)
         bar_layout.addWidget(self.btn_select_all)
 
-        self.btn_delete_selected = QPushButton(tr("btn_delete_selected", "Delete Selected ({count})").format(count=0))
+        self.btn_delete_selected = QPushButton(tr("btn_delete_selected").format(count=0))
         self.btn_delete_selected.clicked.connect(self.delete_selected_items)
         bar_layout.addWidget(self.btn_delete_selected)
 
-        self.btn_cancel_selection = QPushButton(tr("btn_cancel_selection", "Cancel"))
+        self.btn_cancel_selection = QPushButton(tr("btn_cancel_selection"))
         self.btn_cancel_selection.clicked.connect(self.exit_selection_mode)
         bar_layout.addWidget(self.btn_cancel_selection)
 
         bar_layout.addStretch()
 
         # Selection Count Text on the Right
-        self.lbl_selection_count = QLabel(tr("sel_mode_count", "{count} of {total} selected").format(count=0, total=0))
+        self.lbl_selection_count = QLabel(tr("sel_mode_count").format(count=0, total=0))
         bar_layout.addWidget(self.lbl_selection_count)
 
         self.update_selection_bar_style()
@@ -440,15 +444,16 @@ class HistoryPage(QWidget):
         from gui.components.common import EmptyStateWidget
         self.empty_state_widget = EmptyStateWidget(
             "assets/icons/inbox.svg",
-            tr("empty_history_title", "No Download History"),
-            tr("empty_history_sub", "Completed downloads will be recorded here."),
+            tr("empty_history_title"),
+            tr("empty_history_sub"),
             self,
-            image_path="assets/images/history_empty.png"
+            image_path="assets/images/history_empty.png",
+            theme_manager=self.main_app.theme_manager,
         )
         self.empty_state_widget.set_action(
-            tr("btn_start_download", "Start Downloading"),
+            tr("btn_start_downloading"),
             self._go_to_search,
-            tr("empty_history_hint", "Head to Search and paste a URL to begin")
+            tr("empty_history_hint")
         )
         main_layout.addWidget(self.empty_state_widget)
 
@@ -573,17 +578,17 @@ class HistoryPage(QWidget):
         total_count = len(self.cards)
 
         self.lbl_selection_count.setText(
-            tr("sel_mode_count", "{count} of {total} selected").format(count=selected_count, total=total_count)
+            tr("sel_mode_count").format(count=selected_count, total=total_count)
         )
         self.btn_delete_selected.setText(
-            tr("btn_delete_selected", "Delete Selected ({count})").format(count=selected_count)
+            tr("btn_delete_selected").format(count=selected_count)
         )
         self.btn_delete_selected.setEnabled(selected_count > 0)
 
         if selected_count == total_count and total_count > 0:
-            self.btn_select_all.setText(tr("btn_deselect_all", "Deselect All"))
+            self.btn_select_all.setText(tr("btn_deselect_all"))
         else:
-            self.btn_select_all.setText(tr("btn_select_all", "Select All"))
+            self.btn_select_all.setText(tr("btn_select_all"))
 
     def toggle_select_all(self):
         selected_count = sum(1 for card in self.cards if card.is_selected())
@@ -598,7 +603,7 @@ class HistoryPage(QWidget):
         if not selected_cards:
             return
 
-        dlg = DeleteConfirmDialog(count=len(selected_cards), parent=self)
+        dlg = DeleteConfirmDialog(count=len(selected_cards), parent=self, theme_manager=self.main_app.theme_manager)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.confirmed:
             entries_to_delete = [card.item_data for card in selected_cards]
             self.main_app.history_manager.remove_entries(
@@ -609,7 +614,7 @@ class HistoryPage(QWidget):
             self.load_history_ui()
 
     def delete_single_card(self, card):
-        dlg = DeleteConfirmDialog(count=1, parent=self)
+        dlg = DeleteConfirmDialog(count=1, parent=self, theme_manager=self.main_app.theme_manager)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.confirmed:
             self.main_app.history_manager.remove_entries(
                 [card.item_data], 
@@ -619,7 +624,7 @@ class HistoryPage(QWidget):
             self.load_history_ui()
 
     def show_details_dialog(self, card):
-        dlg = DetailsDialog(card.item_data, parent=self)
+        dlg = DetailsDialog(card.item_data, parent=self, theme_manager=self.main_app.theme_manager)
         dlg.exec()
 
     def update_icon_colors(self, icon_color):
@@ -636,8 +641,8 @@ class HistoryPage(QWidget):
         if not hasattr(self, 'selection_bar'):
             return
 
-        is_dark = is_dark_theme()
-        acc = get_accent_hex()
+        is_dark = self.main_app.theme_manager.is_dark()
+        acc = self.main_app.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc)
 
         bar_bg = "#1e293b" if is_dark else "#ffffff"
@@ -717,16 +722,16 @@ class HistoryPage(QWidget):
 
     def retranslate_ui(self):
         if hasattr(self, 'btn_select_all'):
-            self.btn_select_all.setText(tr("btn_select_all", "Select All"))
+            self.btn_select_all.setText(tr("btn_select_all"))
         if hasattr(self, 'btn_cancel_selection'):
-            self.btn_cancel_selection.setText(tr("btn_cancel_selection", "Cancel"))
+            self.btn_cancel_selection.setText(tr("btn_cancel_selection"))
         
         if hasattr(self, 'empty_state_widget'):
-            self.empty_state_widget.title_label.setText(tr("empty_history_title", "No Download History"))
+            self.empty_state_widget.title_label.setText(tr("empty_history_title"))
             if hasattr(self.empty_state_widget, 'subtitle_label'):
-                self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub", "Completed downloads will be recorded here."))
+                self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
             if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
-                self.empty_state_widget._action_btn.setText(tr("btn_start_download", "Start Downloading"))
+                self.empty_state_widget._action_btn.setText(tr("btn_start_downloading"))
             
         if hasattr(self, 'update_selection_bar_ui'):
             self.update_selection_bar_ui()

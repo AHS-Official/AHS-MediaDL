@@ -5,19 +5,35 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PyQt6.QtCore import QBuffer, QIODevice
-from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtWidgets import QApplication
+try:
+    from PyQt6.QtCore import QBuffer, QIODevice
+    from PyQt6.QtGui import QColor, QImage
+    from PyQt6.QtWidgets import QApplication
+    from gui.components.cards import SearchResultCard
+    PYQT6_AVAILABLE = True
+except ImportError:
+    PYQT6_AVAILABLE = False
 
-from gui.components.cards import SearchResultCard
+
+class FakeThemeManager:
+    def is_dark(self):
+        return True
+
+    def get_theme_color(self):
+        return "#f8fafc"
+
+    def get_accent_hex(self):
+        return "#ff5e3a"
 
 
+@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for SearchResultCard tests")
 class TestSearchResultCardThumbnail(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
+        app_stub = type("MainAppStub", (), {"theme_manager": FakeThemeManager()})()
         self.card = SearchResultCard(
             title="Thumbnail regression",
             url="https://example.test/video",
@@ -26,6 +42,7 @@ class TestSearchResultCardThumbnail(unittest.TestCase):
             view_count=100,
             thumbnail_url="https://example.test/thumb.jpg",
             download_callback=lambda *args: None,
+            main_app=app_stub,
         )
 
     def tearDown(self):

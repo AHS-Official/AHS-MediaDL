@@ -4,14 +4,6 @@
 ║      Generates QSS dynamically with Font & Mode injection     ║
 ╚══════════════════════════════════════════════════════════════╝
 """
-import os
-import time
-import threading
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QGuiApplication
-
-from utils.helpers import is_dark_theme
-
 ACCENTS = {
     "orange": {
         "accent": "qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #ff5e3a, stop:1 #ff2a5f)",
@@ -107,52 +99,16 @@ LIGHT = {
     "empty_state_badge_border": ACCENTS["blue"]["badge_border_light"]
 }
 
-# كاش لحفظ اللون الحالي عشان منقراش الهارد ديسك كل ثانية
-_accent_cache = {"name": None, "hex": None, "hover": None, "ts": 0.0}
-_accent_cache_lock = threading.Lock()
-
-def load_accent_theme():
-    try:
-        from managers.settings_manager import SettingsManager
-        return SettingsManager().get("accent_theme", "orange")
-    except Exception:
-        return "orange"
-
-def get_accent_hex():
-    global _accent_cache
-    with _accent_cache_lock:
-        now = time.monotonic()
-        # لو الكاش لسه جديد (أقل من ثانية) ومحفوظ فيه لون، رجعه فوراً
-        if now - _accent_cache["ts"] < 1.0 and _accent_cache["hex"]:
-            return _accent_cache["hex"]
-            
-        accent_name = load_accent_theme()
-        if accent_name != _accent_cache["name"] or not _accent_cache["hex"]:
-            _accent_cache["name"] = accent_name
-            _accent_cache["hex"] = ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hex"]
-            _accent_cache["hover"] = ACCENTS.get(accent_name, ACCENTS["blue"])["accent_hover_hex"]
-        
-        _accent_cache["ts"] = now
-        return _accent_cache["hex"]
-
-def get_accent_hover_hex():
-    global _accent_cache
-    # بنستدعي get_accent_hex الأول عشان نتأكد إن الكاش محدث
-    get_accent_hex()
-    with _accent_cache_lock:
-        return _accent_cache["hover"]
-
 def hex_to_rgb(hex_str):
     hex_str = hex_str.lstrip('#')
     return tuple(int(hex_str[i:i+2], 16) for i in (0, 2, 4))
 
-def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_rtl=False):
+def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_rtl=False, accent_theme="orange"):
     if theme_mode == "auto":
         from utils.helpers import detect_system_theme
         theme_mode = detect_system_theme()
 
-    accent_name = load_accent_theme()
-    acc = ACCENTS.get(accent_name, ACCENTS["blue"])
+    acc = ACCENTS.get(accent_theme, ACCENTS["orange"])
 
     # Inject dynamic accent colors
     if theme_mode == "dark":
@@ -559,47 +515,3 @@ def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_r
         border: 1px solid {c['empty_state_badge_border']};
         border-radius: 48px;
     }}"""
-
-class ThemeManager:
-    def __init__(self, settings_manager):
-        self.settings = settings_manager
-        self._current_override = None
-
-    def get_palette(self):
-        """ترجع قاموس الألوان (DARK أو LIGHT) بناءً على الثيم الحالي."""
-        from utils.helpers import is_dark_theme
-        return DARK if is_dark_theme() else LIGHT
-
-    def set_theme_mode(self, mode):
-        self._current_override = mode
-
-    def get_theme_mode(self):
-        if self._current_override:
-            return self._current_override
-        return self.settings.get("theme", "auto")
-
-    def get_actual_theme(self):
-        theme = self.get_theme_mode()
-        if theme == "auto":
-            from utils.helpers import detect_system_theme
-            return detect_system_theme()
-        return theme
-
-    def get_theme_color(self):
-        actual = self.get_actual_theme()
-        return "#f1f5f9" if actual == "dark" else "#0f172a"
-
-    def get_accent_theme_name(self):
-        return self.settings.get("accent_theme", "orange")
-
-    def get_accent_hex(self):
-        name = self.get_accent_theme_name()
-        return ACCENTS.get(name, ACCENTS["orange"])["accent_hex"]
-
-    def get_accent_hover_hex(self):
-        name = self.get_accent_theme_name()
-        return ACCENTS.get(name, ACCENTS["orange"])["accent_hover_hex"]
-
-    def get_style(self, font_family="System Default", font_size=12, is_rtl=False):
-        theme = self.get_theme_mode()
-        return get_style_sheet(theme, font_family, font_size, is_rtl)

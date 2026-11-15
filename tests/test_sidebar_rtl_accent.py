@@ -2,7 +2,6 @@
 
 import os
 import unittest
-from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -20,6 +19,22 @@ except ImportError:
 
 
 if PYQT6_AVAILABLE:
+    class FakeThemeManager:
+        def __init__(self, accent_name="orange"):
+            self.accent_name = accent_name
+
+        def is_dark(self):
+            return True
+
+        def get_theme_color(self):
+            return "#f8fafc"
+
+        def get_accent_palette(self):
+            return ACCENTS[self.accent_name]
+
+        def get_accent_hex(self):
+            return self.get_accent_palette()["accent_hex"]
+
     class SidebarDirectionHarness(QWidget):
         _apply_layout_direction = VideoDownloader._apply_layout_direction
 
@@ -119,20 +134,21 @@ class TestSidebarRtlAndAccent(unittest.TestCase):
         self.assertFalse(text_rect.isValid())
 
     def test_empty_state_action_button_refreshes_accent_without_recreation(self):
+        theme_manager = FakeThemeManager("orange")
         widget = EmptyStateWidget(
             "assets/icons/download.svg",
             "No active downloads",
             "Downloads will appear here.",
+            theme_manager=theme_manager,
         )
         self.addCleanup(widget.deleteLater)
 
-        with patch("utils.theme.load_accent_theme", return_value="orange"):
-            widget.set_action("Start a New Download", lambda: None)
+        widget.set_action("Start a New Download", lambda: None)
         button = widget._action_btn
         self.assertIn(ACCENTS["orange"]["accent"], button.styleSheet())
 
-        with patch("utils.theme.load_accent_theme", return_value="blue"):
-            widget.update_accent_color()
+        theme_manager.accent_name = "blue"
+        widget.update_accent_color()
 
         self.assertIs(widget._action_btn, button)
         self.assertIn(ACCENTS["blue"]["accent"], button.styleSheet())

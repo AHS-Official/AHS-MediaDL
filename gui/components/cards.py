@@ -5,15 +5,18 @@ import subprocess
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QVBoxLayout, QLabel, QPushButton, QProgressBar, QCheckBox, QMenu
 from PyQt6.QtCore import Qt, QSize, pyqtSignal, QPoint, QPropertyAnimation, QEasingCurve
 from PyQt6.QtGui import QPainter, QColor, QAction
-from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
+from utils.helpers import get_colored_icon
 from utils.locales import tr
 from utils.download_state import DownloadState
 from gui.components.common import ResponsiveImage, ElidedLabel
 
 class DownloadCard(QFrame):
 
-    def __init__(self, title, thumbnail_pixmap, save_path=""):
+    def __init__(self, title, thumbnail_pixmap, save_path="", theme_manager=None):
         super().__init__()
+        if theme_manager is None:
+            raise ValueError("DownloadCard requires a theme manager")
+        self.theme_manager = theme_manager
         self.save_path = save_path
         self.current_percent = 0
         self._is_paused = False
@@ -36,10 +39,8 @@ class DownloadCard(QFrame):
             is_audio = False
             if save_path:
                 ext = os.path.splitext(save_path)[1].lower()
-                if ext in ['.mp3', '.m4a', '.opus', '.wav', '.flac']:
-                    is_audio = True
-            from utils.helpers import is_dark_theme
-            _dark = is_dark_theme()
+                is_audio = ext in {".mp3", ".m4a", ".opus", ".wav", ".flac"}
+            _dark = self.theme_manager.is_dark()
             placeholder_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
             _icon_color = "#f1f5f9" if _dark else "#0f172a"
             _bg_color = "#111827" if _dark else "#f1f5f9"
@@ -107,7 +108,7 @@ class DownloadCard(QFrame):
 
     def create_icon_button(self, icon_path, tooltip):
         btn = QPushButton()
-        icon = get_colored_icon(icon_path, get_current_theme_color())
+        icon = get_colored_icon(icon_path, self.theme_manager.get_theme_color())
         btn.setIcon(icon)
         btn.setIconSize(QSize(18, 18))
         btn.setToolTip(tooltip)
@@ -197,8 +198,7 @@ class DownloadCard(QFrame):
 
     def _set_status_icon(self, icon_path, color=None):
         if color is None:
-            from utils.theme import get_accent_hex
-            color = get_accent_hex()
+            color = self.theme_manager.get_accent_hex()
         self.status_icon_lbl.setPixmap(get_colored_icon(icon_path, color).pixmap(14, 14))
         self.status_icon_lbl.show()
         self.current_status_icon_path = icon_path
@@ -292,7 +292,7 @@ class DownloadCard(QFrame):
             self.worker.cancel()
 
     def action_pause_resume(self):
-        icon_color = get_current_theme_color()
+        icon_color = self.theme_manager.get_theme_color()
         if not self._is_paused:
             self._is_paused = True
             self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
@@ -446,6 +446,9 @@ class HistoryCard(QFrame):
         self.duration = duration
         self.size = size
         self.main_app = main_app
+        self.theme_manager = getattr(main_app, "theme_manager", None)
+        if self.theme_manager is None:
+            raise ValueError("HistoryCard requires a theme manager")
         self.selection_mode = False
 
         self._press_pos = None
@@ -556,9 +559,9 @@ class HistoryCard(QFrame):
                 painter.end()
                 self.thumb_lbl.setPixmap(final_pix)
             else:
-                self.thumb_lbl.setPixmap(get_colored_icon(icon_file, get_current_theme_color()).pixmap(24, 24))
+                self.thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24))
         else:
-            self.thumb_lbl.setPixmap(get_colored_icon(icon_file, get_current_theme_color()).pixmap(24, 24))
+            self.thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24))
 
         layout.addWidget(self.thumb_lbl)
 
@@ -583,10 +586,9 @@ class HistoryCard(QFrame):
             sub_layout.addWidget(bullet_lbl)
 
         import html
-        from utils.theme import get_accent_hex
         url_lbl = QLabel()
         safe_url = html.escape(url, quote=True)
-        url_lbl.setText(f'<a href="{safe_url}" style="color: {get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>')
+        url_lbl.setText(f'<a href="{safe_url}" style="color: {self.theme_manager.get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>')
         url_lbl.setOpenExternalLinks(True)
         url_lbl.setStyleSheet("font-size: 11px;")
         sub_layout.addWidget(url_lbl)
@@ -601,7 +603,7 @@ class HistoryCard(QFrame):
         self.btn_play.setToolTip(tr("ctx_play_file"))
         self.btn_play.setFixedSize(36, 36)
         self.btn_play.setFlat(True)
-        self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", get_current_theme_color()))
+        self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color()))
         self.btn_play.setIconSize(QSize(20, 20))
         self.btn_play.clicked.connect(self.action_open_file)
 
@@ -644,7 +646,7 @@ class HistoryCard(QFrame):
 
     def update_icon_colors(self, icon_color=None):
         if not icon_color:
-            icon_color = get_current_theme_color()
+            icon_color = self.theme_manager.get_theme_color()
         icon_file = "assets/icons/video.svg" if getattr(self, 'media_type', 'video') == "video" else "assets/icons/music.svg"
         if not self.thumb_path or not os.path.exists(self.thumb_path):
             self.thumb_lbl.setPixmap(get_colored_icon(icon_file, icon_color).pixmap(QSize(24, 24)))
@@ -655,8 +657,7 @@ class HistoryCard(QFrame):
         if hasattr(self, 'btn_swipe_delete'):
             self.btn_swipe_delete.setIcon(get_colored_icon("assets/icons/trash.svg", "#ffffff"))
         if not getattr(self, 'has_real_thumbnail', False):
-            from utils.helpers import is_dark_theme
-            _dark = is_dark_theme()
+            _dark = self.theme_manager.is_dark()
             is_audio = False
             if self.save_path:
                 ext = os.path.splitext(self.save_path)[1].lower()
@@ -670,16 +671,11 @@ class HistoryCard(QFrame):
         self.update_card_style()
 
     def update_card_style(self):
-        from utils.theme import get_accent_hex, hex_to_rgb
-        from utils.helpers import detect_system_theme
-        acc_hex = get_accent_hex()
+        from utils.theme import hex_to_rgb
+        acc_hex = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc_hex)
 
-        is_dark = True
-        if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
-            is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        else:
-            is_dark = (detect_system_theme() == "dark")
+        is_dark = self.theme_manager.is_dark()
 
         if is_dark:
             bg_card = "#1e293b"
@@ -850,26 +846,26 @@ class HistoryCard(QFrame):
         menu = QMenu(self)
 
         # 1. Play file
-        play_action = QAction(get_colored_icon("assets/icons/play.svg", get_current_theme_color()), tr("ctx_play_file"), self)
+        play_action = QAction(get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color()), tr("ctx_play_file"), self)
         file_exists = bool(self.save_path and os.path.exists(self.save_path))
         play_action.setEnabled(file_exists)
         play_action.triggered.connect(self.action_open_file)
         menu.addAction(play_action)
 
         # 2. Redownload
-        redownload_action = QAction(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()), tr("ctx_redownload"), self)
+        redownload_action = QAction(get_colored_icon("assets/icons/restart.svg", self.theme_manager.get_theme_color()), tr("ctx_redownload"), self)
         redownload_action.triggered.connect(self.action_redownload)
         menu.addAction(redownload_action)
 
         # 3. Details
-        details_action = QAction(get_colored_icon("assets/icons/info.svg", get_current_theme_color()), tr("ctx_details"), self)
+        details_action = QAction(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()), tr("ctx_details"), self)
         details_action.triggered.connect(lambda checked=False, obj=self: obj.request_details.emit(obj))
         menu.addAction(details_action)
 
         menu.addSeparator()
 
         # 4. Select
-        select_action = QAction(get_colored_icon("assets/icons/check.svg", get_current_theme_color()), tr("ctx_select"), self)
+        select_action = QAction(get_colored_icon("assets/icons/check.svg", self.theme_manager.get_theme_color()), tr("ctx_select"), self)
         select_action.triggered.connect(lambda checked=False, obj=self: obj.request_selection_mode.emit(obj))
         menu.addAction(select_action)
 
@@ -897,6 +893,9 @@ class SearchResultCard(QFrame):
         self.download_callback = download_callback
         self.inspect_callback = inspect_callback
         self.main_app = main_app
+        self.theme_manager = getattr(main_app, "theme_manager", None)
+        if self.theme_manager is None:
+            raise ValueError("SearchResultCard requires a theme manager")
         self.is_playlist = is_playlist
         self.duration_sec = duration_sec
         self.view_count = view_count
@@ -912,7 +911,7 @@ class SearchResultCard(QFrame):
         
         # Thumbnail label
         from gui.components.common import ResponsiveImage
-        self.thumb_lbl = ResponsiveImage(min_height=56, spinner_size=18)
+        self.thumb_lbl = ResponsiveImage(min_height=56, spinner_size=18, theme_manager=self.theme_manager)
         self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(100, 56)
         self.thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;")
@@ -939,8 +938,8 @@ class SearchResultCard(QFrame):
         self.badge = QLabel()
         if is_playlist:
             self.badge.setText(tr("badge_playlist"))
-            from utils.theme import get_accent_hex, hex_to_rgb
-            acc = get_accent_hex()
+            from utils.theme import hex_to_rgb
+            acc = self.theme_manager.get_accent_hex()
             rgb = hex_to_rgb(acc)
             self.badge.setStyleSheet(f"""
                 background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12);
@@ -953,8 +952,8 @@ class SearchResultCard(QFrame):
             """)
         else:
             self.badge.setText(tr("badge_video"))
-            from utils.theme import get_accent_hex, hex_to_rgb
-            _acc = get_accent_hex()
+            from utils.theme import hex_to_rgb
+            _acc = self.theme_manager.get_accent_hex()
             _rgb = hex_to_rgb(_acc)
             self.badge.setStyleSheet(f"""
                 background-color: rgba({_rgb[0]}, {_rgb[1]}, {_rgb[2]}, 0.12);
@@ -1037,7 +1036,7 @@ class SearchResultCard(QFrame):
                 border-color: #3b82f6;
             }
         """)
-        self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", get_current_theme_color()))
+        self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", self.theme_manager.get_theme_color()))
         self.btn_inspect.setIconSize(QSize(17, 17))
         self.btn_inspect.clicked.connect(self.action_inspect)
         actions_layout.addWidget(self.btn_inspect)
@@ -1110,28 +1109,18 @@ class SearchResultCard(QFrame):
         
         self.thumb_lbl.hide_loading()
         icon_name = "package.svg" if self.is_playlist else "video.svg"
-        placeholder_icon = get_colored_icon(f"assets/icons/{icon_name}", get_current_theme_color())
+        placeholder_icon = get_colored_icon(f"assets/icons/{icon_name}", self.theme_manager.get_theme_color())
         self.thumb_lbl.setPixmap(placeholder_icon.pixmap(QSize(24, 24)))
                 
     def update_icon_colors(self, icon_color=None):
-        from utils.helpers import is_dark_theme
-        self.update_theme(is_dark=is_dark_theme())
+        self.update_theme(is_dark=self.theme_manager.is_dark())
 
     def update_theme(self, is_dark=None):
-        from utils.theme import get_accent_hex, hex_to_rgb
+        from utils.theme import hex_to_rgb
         if is_dark is None:
-            from utils.helpers import is_dark_theme
-            if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
-                is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-            else:
-                win = self.window()
-                if win and hasattr(win, 'theme_manager'):
-                    self.main_app = win
-                    is_dark = (win.theme_manager.get_actual_theme() == "dark")
-                else:
-                    is_dark = is_dark_theme()
-            
-        accent = get_accent_hex()
+            is_dark = self.theme_manager.is_dark()
+
+        accent = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(accent)
 
         if is_dark:

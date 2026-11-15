@@ -22,9 +22,8 @@ from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, Playl
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from gui.components.quality_tiles import SkeletonVideoCard
 from utils.helpers import (
-    clean_and_shorten_title, get_colored_icon, get_current_theme_color, hex_to_rgba
+    clean_and_shorten_title, get_colored_icon, hex_to_rgba
 )
-from utils.theme import get_accent_hex
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
 
@@ -95,7 +94,7 @@ class SearchPage(QWidget):
 
         self.smart_paste_btn = QPushButton(self.search_capsule)
         self.smart_paste_btn.setObjectName("btn_smart_paste")
-        self.smart_paste_btn.setIcon(get_colored_icon("assets/icons/clipboard.svg", get_current_theme_color()))
+        self.smart_paste_btn.setIcon(get_colored_icon("assets/icons/clipboard.svg", self.main_app.theme_manager.get_theme_color()))
         self.smart_paste_btn.setIconSize(QSize(18, 18))
         self.smart_paste_btn.setFixedSize(38, 38)
         self.smart_paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -176,7 +175,8 @@ class SearchPage(QWidget):
             tr("empty_home_title"),
             tr("empty_home_sub"),
             self,
-            image_path="assets/images/home_empty.png"
+            image_path="assets/images/home_empty.png",
+            theme_manager=self.main_app.theme_manager,
         )
         self.empty_state_widget.hide()
         page_single_layout.addWidget(self.empty_state_widget)
@@ -338,7 +338,7 @@ class SearchPage(QWidget):
         page_single_layout.addWidget(self.guide_dashboard)
         self.update_guide_theme()
 
-        self.skeleton_card = SkeletonVideoCard(self.page_single)
+        self.skeleton_card = SkeletonVideoCard(self.page_single, theme_manager=self.main_app.theme_manager)
         self.skeleton_card.hide()
         page_single_layout.addWidget(self.skeleton_card)
 
@@ -458,7 +458,8 @@ class SearchPage(QWidget):
             tr("search_empty_title"),
             tr("search_empty_sub"),
             self,
-            image_path="assets/images/home_empty.png"
+            image_path="assets/images/home_empty.png",
+            theme_manager=self.main_app.theme_manager,
         )
         page_search_layout.addWidget(self.search_empty_state)
 
@@ -483,7 +484,7 @@ class SearchPage(QWidget):
         self.load_more_btn.setStyleSheet(f"""
             QPushButton {{
                 background: transparent;
-                color: {get_accent_hex()};
+                color: {self.main_app.theme_manager.get_accent_hex()};
                 border: none;
                 padding: 6px 12px;
                 font-size: 14px;
@@ -491,7 +492,7 @@ class SearchPage(QWidget):
                 text-decoration: underline;
             }}
             QPushButton:hover {{
-                color: {get_accent_hex()};
+                color: {self.main_app.theme_manager.get_accent_hex()};
                 opacity: 0.8;
             }}
             QPushButton:disabled {{
@@ -502,7 +503,7 @@ class SearchPage(QWidget):
         self.load_more_btn.hide()
         page_search_layout.addWidget(self.load_more_btn)
 
-        self.load_more_spinner = LoadingSpinner(size=28, color="#3b82f6", parent=self)
+        self.load_more_spinner = LoadingSpinner(size=28, color=self.main_app.theme_manager.get_accent_hex(), parent=self)
         self.load_more_spinner.hide()
 
     def on_platform_clicked(self, name):
@@ -1097,7 +1098,7 @@ class SearchPage(QWidget):
             self._append_search_cards(results)
 
     def _append_search_cards(self, results):
-        icon_color = get_current_theme_color()
+        icon_color = self.main_app.theme_manager.get_theme_color()
         start_index = len(self.search_card_widgets)
         
         self.load_more_spinner.stop()
@@ -1288,11 +1289,9 @@ class SearchPage(QWidget):
     def update_guide_theme(self):
         if not hasattr(self, 'guide_dashboard'):
             return
-        from utils.theme import load_accent_theme, ACCENTS
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         accent_hex = self.main_app.theme_manager.get_accent_hex()
-        _accent_name = load_accent_theme()
-        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        _acc_dict = self.main_app.theme_manager.get_accent_palette()
         accent_hover = _acc_dict["accent_hover_hex"]
         
         card_bg = "#1e293b" if is_dark else "#ffffff"

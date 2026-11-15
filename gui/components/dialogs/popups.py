@@ -16,9 +16,9 @@ from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation
 from PyQt6.QtGui import QPainter, QColor, QPen, QLinearGradient, QPainterPath
 
 from utils.locales import tr
-from utils.theme import get_accent_hex, hex_to_rgb
+from utils.theme import hex_to_rgb
 from managers.network_manager import NetworkTracker
-from utils.settings_protocol import MutableSettingsProvider, SettingsProvider
+from utils.settings_protocol import MutableSettingsProvider
 
 
 class NotificationsPopup(QFrame):
@@ -159,7 +159,6 @@ class DownloadsPopup(QFrame):
         self.p_bar.setMinimumHeight(10)
         self.p_bar.setMaximumHeight(10)
         self.p_bar.setTextVisible(False)
-        from utils.theme import get_accent_hex
         self.p_bar.setStyleSheet(f"""
             QProgressBar {{
                 background-color: rgba(128, 128, 128, 0.15);
@@ -167,7 +166,7 @@ class DownloadsPopup(QFrame):
                 border: none;
             }}
             QProgressBar::chunk {{
-                background-color: {get_accent_hex()};
+                background-color: {self.main_app.theme_manager.get_accent_hex()};
                 border-radius: 5px;
             }}
         """)
@@ -256,12 +255,14 @@ class DownloadsPopup(QFrame):
 
 class InteractiveToast(QWidget):
 
-    def __init__(self, title, message, url, callback, parent_win=None, settings_provider: SettingsProvider | None = None):
+    def __init__(self, title, message, url, callback, parent_win=None, theme_manager=None):
         super().__init__()
         self.url = url
         self.callback = callback
         self.parent_win = parent_win
-        self.settings_provider = settings_provider or getattr(parent_win, "settings_manager", None)
+        self.theme_manager = theme_manager or getattr(parent_win, "theme_manager", None)
+        if self.theme_manager is None:
+            raise ValueError("InteractiveToast requires a theme manager")
         self.initUI(title, message)
 
     def initUI(self, title, message):
@@ -274,12 +275,9 @@ class InteractiveToast(QWidget):
         frame = QFrame(self)
         frame.setObjectName("ToastFrame")
 
-        theme = self.settings_provider.get("theme", "auto") if self.settings_provider else "auto"
-        if theme == "auto":
-            from utils.helpers import detect_system_theme
-            theme = detect_system_theme()
+        theme = self.theme_manager.get_actual_theme()
 
-        acc_hex = get_accent_hex()
+        acc_hex = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc_hex)
 
         if theme == "dark":
@@ -401,8 +399,11 @@ class InteractiveToast(QWidget):
 
 
 class NetworkChartWidget(QWidget):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("NetworkChartWidget requires a theme manager")
+        self.theme_manager = theme_manager
         self.setFixedHeight(80)
         self.history = [0] * 60
         self.max_val = 1
@@ -425,7 +426,7 @@ class NetworkChartWidget(QWidget):
         if not self.history:
             return
             
-        accent = QColor(get_accent_hex())
+        accent = QColor(self.theme_manager.get_accent_hex())
         
         path = QPainterPath()
         fill_path = QPainterPath()
@@ -463,11 +464,12 @@ class NetworkChartWidget(QWidget):
 
 
 class NetworkStatsDialog(QFrame):
-    def __init__(self, parent=None, settings_provider: MutableSettingsProvider | None = None):
+    def __init__(self, parent=None, settings_provider: MutableSettingsProvider | None = None, theme_manager=None):
         super().__init__(parent)
         self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
-        if self.settings_provider is None:
-            raise ValueError("NetworkStatsDialog requires a settings provider")
+        self.theme_manager = theme_manager or getattr(parent, "theme_manager", None)
+        if self.settings_provider is None or self.theme_manager is None:
+            raise ValueError("NetworkStatsDialog requires settings and theme providers")
         self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(300)
@@ -479,13 +481,8 @@ class NetworkStatsDialog(QFrame):
         self.update_timer.timeout.connect(self.refresh_stats)
         
     def _setup_ui(self):
-        accent_hex = get_accent_hex()
-        from utils.helpers import detect_system_theme
-
-        theme = self.settings_provider.get("theme", "auto")
-        if theme == "auto":
-            theme = detect_system_theme()
-        is_dark = (theme == "dark")
+        accent_hex = self.theme_manager.get_accent_hex()
+        is_dark = self.theme_manager.is_dark()
         
         text_color = "white" if is_dark else "#0f172a"
         sub_text = "#94a3b8" if is_dark else "#64748b"
@@ -521,7 +518,7 @@ class NetworkStatsDialog(QFrame):
         header.setObjectName("Title")
         layout.addWidget(header)
         
-        self.chart = NetworkChartWidget()
+        self.chart = NetworkChartWidget(self, theme_manager=self.theme_manager)
         layout.addWidget(self.chart)
         
         speeds_layout = QHBoxLayout()
@@ -586,12 +583,7 @@ class NetworkStatsDialog(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         
-        from utils.helpers import detect_system_theme
-
-        theme = self.settings_provider.get("theme", "auto")
-        if theme == "auto":
-            theme = detect_system_theme()
-        is_dark = (theme == "dark")
+        is_dark = self.theme_manager.is_dark()
         
         if is_dark:
             bg_color = QColor(30, 41, 59, 250)

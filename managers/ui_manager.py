@@ -1,16 +1,15 @@
 from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, Qt
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from utils.locales import tr
-from utils.theme import get_accent_hex
-from utils.helpers import get_colored_icon, get_current_theme_color
+from utils.helpers import get_colored_icon
 
 class UIManager:
     def __init__(self, main_window):
         self.mw = main_window
 
     def toggle_sidebar(self):
-        icon_color = get_current_theme_color()
-        accent_color = get_accent_hex()
+        icon_color = self.mw.theme_manager.get_theme_color()
+        accent_color = self.mw.theme_manager.get_accent_hex()
         is_rtl = (self.mw.layoutDirection() == Qt.LayoutDirection.RightToLeft)
 
         target_width = 60 if self.mw.sidebar_expanded else 215
@@ -36,7 +35,7 @@ class UIManager:
             self.mw.btn_nav_downloads.setText("")
             self.mw.btn_nav_history.setText("")
             self.mw.btn_nav_settings.setText("")
-            self.mw.lbl_logo.setToolTip("MediaDL — Click to expand")
+            self.mw.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
             self.mw.sidebar_expanded = False
         else:
             self.mw.logo_text.show()

@@ -14,26 +14,25 @@ from gui.components.buttons import (
     SidebarNavButton,
 )
 from gui.components.dialogs import NotificationsPopup, DownloadsPopup, InteractiveToast
-from utils.helpers import resource_path, get_colored_icon, get_current_theme_color, get_data_path, get_masked_app_icon
+from utils.helpers import resource_path, get_colored_icon, get_data_path, get_masked_app_icon
 from utils.locales import tr                                 
-from utils.theme import get_style_sheet, get_accent_hex                                            
+from managers.theme_manager import ThemeManager
 
 class VideoDownloader(QWidget):
 
-    def __init__(self):
+    def __init__(self, settings_manager=None, theme_manager=None):
         super().__init__()
         from managers.settings_manager import SettingsManager
-        from utils.theme import ThemeManager
         from managers.history_manager import HistoryManager
         from managers.notification_manager import NotificationManager
         from managers.download_manager import DownloadManager
         from managers.network_manager import NetworkManager
 
-        self.settings_manager = SettingsManager()
+        self.settings_manager = settings_manager or SettingsManager()
+        self.theme_manager = theme_manager or ThemeManager(self.settings_manager)
         self.network_manager = NetworkManager(self)
         self.network_manager.status_changed.connect(self._on_network_status_changed)
         self.network_manager.start_polling(3000)
-        self.theme_manager = ThemeManager(self.settings_manager)
         self.history_manager = HistoryManager()
         self.notification_manager = NotificationManager(self.settings_manager)
         self.download_manager = DownloadManager(self.settings_manager, self.network_manager)
@@ -115,7 +114,7 @@ class VideoDownloader(QWidget):
         self.header_layout.addWidget(self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         
         self.logo_text = QLabel("AHS-MediaDL")
-        self.logo_text.setStyleSheet(f"color: {get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
+        self.logo_text.setStyleSheet(f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
         self.header_layout.addWidget(self.logo_text)
         from PyQt6.QtWidgets import QSizePolicy
         self.header_spacer = QWidget()
@@ -124,15 +123,15 @@ class VideoDownloader(QWidget):
         self.header_layout.addWidget(self.header_spacer)
         self.btn_menu = QPushButton()
         self.btn_menu.setObjectName("btn_menu")
-        self.btn_menu.setIcon(get_colored_icon("assets/icons/collapse.svg", get_current_theme_color()))
+        self.btn_menu.setIcon(get_colored_icon("assets/icons/collapse.svg", self.theme_manager.get_theme_color()))
         self.btn_menu.setIconSize(QSize(16, 16))
         self.btn_menu.setFixedSize(28, 28)
         self.btn_menu.clicked.connect(self.ui_manager.toggle_sidebar)
         self.header_layout.addWidget(self.btn_menu)
         sidebar_layout.addWidget(self.header_widget)
         sidebar_layout.addSpacing(10)
-        icon_color = get_current_theme_color()
-        accent_color = get_accent_hex()
+        icon_color = self.theme_manager.get_theme_color()
+        accent_color = self.theme_manager.get_accent_hex()
         self.btn_nav_home = SidebarNavButton(tr("nav_home"))
         self.btn_nav_home.setIcon(get_colored_icon("assets/icons/search-lens.svg", accent_color))
         self.btn_nav_home.setIconSize(QSize(20, 20))
@@ -195,17 +194,17 @@ class VideoDownloader(QWidget):
         """)
         top_header_layout.addWidget(self.page_title_lbl)
         top_header_layout.addStretch()
-        self.btn_network_speed = NetworkSpeedWidget(self, settings_provider=self.settings_manager)
+        self.btn_network_speed = NetworkSpeedWidget(self, settings_provider=self.settings_manager, theme_manager=self.theme_manager)
         self.btn_network_speed.clicked.connect(self.show_network_stats_dialog)
         top_header_layout.addWidget(self.btn_network_speed)
-        self.btn_dl_progress = DownloadProgressButton(self)
-        self.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", get_current_theme_color()))
+        self.btn_dl_progress = DownloadProgressButton(self, theme_manager=self.theme_manager)
+        self.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", self.theme_manager.get_theme_color()))
         self.btn_dl_progress.setIconSize(QSize(18, 18))
         self.btn_dl_progress.setToolTip(tr("active_downloads_summary"))
         self.btn_dl_progress.clicked.connect(self.show_downloads_popup)
         top_header_layout.addWidget(self.btn_dl_progress)
         self.btn_bell = NotificationBellButton(self)
-        self.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", get_current_theme_color()))
+        self.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", self.theme_manager.get_theme_color()))
         self.btn_bell.setIconSize(QSize(18, 18))
         self.btn_bell.setToolTip(tr("notifications_title"))
         self.btn_bell.clicked.connect(self.show_bell_popup)
@@ -263,7 +262,7 @@ class VideoDownloader(QWidget):
     def show_network_stats_dialog(self):
         if not hasattr(self, 'network_stats_dialog'):
             from gui.components.dialogs import NetworkStatsDialog
-            self.network_stats_dialog = NetworkStatsDialog(self, settings_provider=self.settings_manager)
+            self.network_stats_dialog = NetworkStatsDialog(self, settings_provider=self.settings_manager, theme_manager=self.theme_manager)
         
         from PyQt6.QtCore import QPoint
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))
@@ -284,8 +283,8 @@ class VideoDownloader(QWidget):
 
     def _refresh_nav_icons(self):
         """يلوّن أيقونات الـ sidebar: الـ active بالأكسنت والباقي بلون الثيم."""
-        icon_color = get_current_theme_color()
-        accent_color = get_accent_hex()
+        icon_color = self.theme_manager.get_theme_color()
+        accent_color = self.theme_manager.get_accent_hex()
         nav_map = [
             (self.btn_nav_home,      "assets/icons/search-lens.svg"),
             (self.btn_nav_downloads, "assets/icons/download.svg"),
@@ -428,12 +427,11 @@ class VideoDownloader(QWidget):
 
     def _refresh_directional_stylesheet(self, is_rtl):
         """Rebuild direction-dependent QSS after the application language changes."""
-        theme_name = self.settings_manager.get("theme", "auto")
         font_family = self.settings_manager.get("font_family", "System Default")
         font_size = self.settings_manager.get("font_size", 12)
         try:
-            stylesheet = get_style_sheet(
-                theme_name, font_family, font_size, is_rtl=is_rtl
+            stylesheet = self.theme_manager.get_style(
+                font_family, font_size, is_rtl=is_rtl
             )
             self.setStyleSheet(stylesheet)
         except Exception as exc:
@@ -457,16 +455,11 @@ class VideoDownloader(QWidget):
         if hasattr(self, 'theme_manager'):
             self.theme_manager.set_theme_mode(theme_name)
         try:
-            qss_content = get_style_sheet(theme_name, font_family, font_size, is_rtl=is_rtl)
+            qss_content = self.theme_manager.get_style(font_family, font_size, is_rtl=is_rtl)
             self.setStyleSheet(qss_content)
         except Exception:
             pass
-        from utils.theme import DARK, LIGHT
-        actual_theme = theme_name
-        if theme_name == "auto":
-            from utils.helpers import detect_system_theme
-            actual_theme = detect_system_theme()
-        icon_color = DARK["text_primary"] if actual_theme == "dark" else LIGHT["text_primary"]
+        icon_color = self.theme_manager.get_theme_color()
         # Refresh nav icons with accent for active button
         self._refresh_nav_icons()
         menu_icon = "assets/icons/collapse.svg" if self.sidebar_expanded else "assets/icons/expand.svg"
@@ -480,7 +473,7 @@ class VideoDownloader(QWidget):
         if hasattr(self, 'lbl_logo') and self.lbl_logo:
             self.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
         if hasattr(self, 'logo_text') and self.logo_text:
-            self.logo_text.setStyleSheet(f"color: {get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
+            self.logo_text.setStyleSheet(f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
         if hasattr(self, 'page_search') and hasattr(self.page_search, 'update_icon_colors'):
             self.page_search.update_icon_colors(icon_color)
         if hasattr(self, 'page_downloads') and hasattr(self.page_downloads, 'update_icon_colors'):

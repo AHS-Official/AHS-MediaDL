@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QIcon, QPixmap
-from utils.helpers import get_colored_icon, get_current_theme_color, resource_path
+from utils.helpers import get_colored_icon, resource_path
 from utils.locales import tr, set_current_language, resolve_lang, UI_LANGUAGE_OPTIONS
 from gui.components.buttons import ToggleSwitch
 
@@ -388,7 +388,7 @@ class OnboardingPage(QWidget):
         self.bg_label.setStyleSheet("font-size: 14px; font-weight: 500;")
         bg_layout.addWidget(self.bg_label)
         bg_layout.addStretch()
-        self.sw_bg = ToggleSwitch(self)
+        self.sw_bg = ToggleSwitch(self, theme_manager=self.main_app.theme_manager)
         self.sw_bg.setChecked(self.main_app.settings_manager.get("run_in_background", False))
         bg_layout.addWidget(self.sw_bg)
         toggles_layout.addLayout(bg_layout)
@@ -405,7 +405,7 @@ class OnboardingPage(QWidget):
         self.clip_label.setStyleSheet("font-size: 14px; font-weight: 500;")
         clip_layout.addWidget(self.clip_label)
         clip_layout.addStretch()
-        self.sw_clip = ToggleSwitch(self)
+        self.sw_clip = ToggleSwitch(self, theme_manager=self.main_app.theme_manager)
         self.sw_clip.setChecked(self.main_app.settings_manager.get("clipboard_monitor", False))
         clip_layout.addWidget(self.sw_clip)
         toggles_layout.addLayout(clip_layout)

@@ -62,6 +62,10 @@ def run_main_app_mode() -> None:
     set_app_user_model_id('AHS-MediaDL')
 
     app = init_qt_app()
+    from managers.settings_manager import SettingsManager
+    from managers.theme_manager import ThemeManager
+    settings_manager = SettingsManager()
+    theme_manager = ThemeManager(settings_manager)
     app.setQuitOnLastWindowClosed(False)
 
     cli_arg = ""
@@ -86,12 +90,12 @@ def run_main_app_mode() -> None:
     if not BinaryManager.are_all_tools_available() and "--startup" not in sys.argv:
         from PyQt6.QtWidgets import QDialog
         from gui.components.dialogs.setup_dialog import SetupDialog
-        setup = SetupDialog()
+        setup = SetupDialog(theme_manager=theme_manager)
         if setup.exec() != QDialog.DialogCode.Accepted:
             if not BinaryManager.are_all_tools_available():
                 sys.exit(0)
 
-    ex = VideoDownloader()
+    ex = VideoDownloader(settings_manager=settings_manager, theme_manager=theme_manager)
 
     def on_new_connection() -> None:
         client_socket = server.nextPendingConnection()

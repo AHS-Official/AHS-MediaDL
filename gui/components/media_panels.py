@@ -25,10 +25,8 @@ from gui.components.common import (
 )
 from gui.components.quality_tiles import QualityGridWidget
 from utils.helpers import (
-    get_colored_icon, get_current_theme_color,
-    get_full_language_name, clean_and_shorten_title, is_dark_theme
+    get_colored_icon, get_full_language_name, clean_and_shorten_title
 )
-from utils.theme import get_accent_hex
 from utils.locales import tr
 
 
@@ -90,7 +88,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         header_layout.setSpacing(16)
 
         # Thumbnail with duration overlay on the LEFT (200x112, 16:9 ratio)
-        self.thumb_label = ResponsiveImage(min_height=112)
+        self.thumb_label = ResponsiveImage(min_height=112, theme_manager=self.main_app.theme_manager)
         self.thumb_label.setFixedSize(200, 112)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_layout.addWidget(self.thumb_label, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -119,8 +117,8 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.btn_rename.setObjectName("btn_rename_title")
         self.btn_rename.setFixedSize(28, 28)
         self.btn_rename.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_rename.setToolTip(tr("rename_btn_tooltip", "Rename file before downloading"))
-        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", get_current_theme_color()))
+        self.btn_rename.setToolTip(tr("rename_btn_tooltip"))
+        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", self.main_app.theme_manager.get_theme_color()))
         self.btn_rename.setIconSize(QSize(15, 15))
         self.btn_rename.clicked.connect(self._on_rename_clicked)
         title_row.addWidget(self.btn_rename, alignment=Qt.AlignmentFlag.AlignTop)
@@ -218,7 +216,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         tab_layout.setContentsMargins(3, 3, 3, 3)
         tab_layout.setSpacing(6)
 
-        self.tab_video_btn = QPushButton(tr('tab_video', 'Video'), self.tab_container)
+        self.tab_video_btn = QPushButton(tr('tab_video'), self.tab_container)
         self.tab_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_video_btn.setCheckable(True)
         self.tab_video_btn.setChecked(True)
@@ -227,7 +225,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.tab_video_btn.clicked.connect(lambda: self._on_tab_changed("video"))
         tab_layout.addWidget(self.tab_video_btn)
 
-        self.tab_audio_btn = QPushButton(tr('tab_music', 'Music'), self.tab_container)
+        self.tab_audio_btn = QPushButton(tr('tab_music'), self.tab_container)
         self.tab_audio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_audio_btn.setCheckable(True)
         self.tab_audio_btn.setFixedHeight(30)
@@ -246,7 +244,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.quality_header_icon.setFixedSize(16, 16)
         quality_header_layout.addWidget(self.quality_header_icon)
 
-        self.quality_section_header = QLabel(tr('choose_video_quality', 'Choose quality:'), self.hero_card)
+        self.quality_section_header = QLabel(tr('choose_video_quality'), self.hero_card)
         q_hdr_font = QFont()
         q_hdr_font.setPointSize(10)
         q_hdr_font.setBold(True)
@@ -256,7 +254,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
         card_layout.addLayout(quality_header_layout)
 
-        self.quality_grid = QualityGridWidget(self.hero_card)
+        self.quality_grid = QualityGridWidget(self.hero_card, theme_manager=self.main_app.theme_manager)
         self.quality_grid.quality_selected.connect(self._on_quality_tile_selected)
         card_layout.addWidget(self.quality_grid)
 
@@ -283,7 +281,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.sub_header_icon.setFixedSize(16, 16)
         sub_header_layout.addWidget(self.sub_header_icon)
 
-        self.sub_header_lbl = QLabel(tr('subtitles_header', 'Subtitles:'), self.sub_section)
+        self.sub_header_lbl = QLabel(tr('subtitles_header'), self.sub_section)
         sub_hdr_font = QFont()
         sub_hdr_font.setPointSize(10)
         sub_hdr_font.setBold(True)
@@ -321,7 +319,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.folder_header_icon.setFixedSize(16, 16)
         folder_header_layout.addWidget(self.folder_header_icon)
 
-        self.folder_header_lbl = QLabel(tr('save_directory_label', 'Save Directory:'), self.folder_section)
+        self.folder_header_lbl = QLabel(tr('save_directory_label'), self.folder_section)
         f_hdr_font = QFont()
         f_hdr_font.setPointSize(10)
         f_hdr_font.setBold(True)
@@ -340,7 +338,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.folder_path_input.setFixedHeight(34)
         folder_row.addWidget(self.folder_path_input, stretch=1)
 
-        self.folder_change_btn = QPushButton(tr('btn_change_folder', 'Change'), self.folder_section)
+        self.folder_change_btn = QPushButton(tr('btn_change_folder'), self.folder_section)
         self.folder_change_btn.setObjectName("FolderChangeBtn")
         self.folder_change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_change_btn.setFixedHeight(34)
@@ -363,14 +361,14 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         controls_layout.setContentsMargins(0, 4, 0, 0)
         controls_layout.setSpacing(14)
 
-        self.remember_choice_cb = QCheckBox(tr("remember_my_choice", "Always remember my format choice"), self.hero_card)
+        self.remember_choice_cb = QCheckBox(tr("remember_my_choice"), self.hero_card)
         self.remember_choice_cb.setCursor(Qt.CursorShape.PointingHandCursor)
         self.remember_choice_cb.toggled.connect(self.on_remember_choice_toggled)
         controls_layout.addWidget(self.remember_choice_cb)
 
         controls_layout.addStretch()
 
-        self.cancel_btn = QPushButton(tr('btn_cancel', 'Cancel'), self.hero_card)
+        self.cancel_btn = QPushButton(tr('btn_cancel'), self.hero_card)
         self.cancel_btn.setObjectName("btn_cancel_hero")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(38)
@@ -378,7 +376,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.cancel_btn.clicked.connect(self._on_cancel_clicked)
         controls_layout.addWidget(self.cancel_btn)
 
-        self.download_btn = QPushButton(tr('start_download', 'Download Now'), self.hero_card)
+        self.download_btn = QPushButton(tr('start_download'), self.hero_card)
         self.download_btn.setObjectName("btn_download_hero")
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.setFixedHeight(38)
@@ -401,12 +399,12 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         if mode == "video":
             self.tab_video_btn.setChecked(True)
             self.tab_audio_btn.setChecked(False)
-            self.quality_section_header.setText(tr('choose_video_quality', 'اختر الجودة:'))
+            self.quality_section_header.setText(tr('choose_video_quality'))
             self.quality_header_icon.setPixmap(get_colored_icon("assets/icons/clapperboard.svg", text_primary).pixmap(16, 16))
         else:
             self.tab_video_btn.setChecked(False)
             self.tab_audio_btn.setChecked(True)
-            self.quality_section_header.setText(tr('choose_audio_quality', 'اختر جودة الصوت:'))
+            self.quality_section_header.setText(tr('choose_audio_quality'))
             self.quality_header_icon.setPixmap(get_colored_icon("assets/icons/music.svg", text_primary).pixmap(16, 16))
         self.quality_grid.set_mode(mode)
         self._apply_tab_styles()
@@ -416,11 +414,11 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         from gui.components.quality_tiles import parse_format_title, parse_format_size
         title_name = parse_format_title(fmt_info)
         size_str = parse_format_size(fmt_info)
-        badge_prefix = tr('selected_quality_badge', 'Selected Quality:')
-        accent = get_accent_hex()
+        badge_prefix = tr('selected_quality_badge')
+        accent = self.main_app.theme_manager.get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
         self.badge_icon_lbl.show()
-        if size_str and size_str != tr("size_unknown", "Unknown") and "Unknown" not in size_str:
+        if size_str and size_str != tr("size_unknown") and "Unknown" not in size_str:
             badge_text = f"{badge_prefix} {title_name} (~{size_str})"
         else:
             badge_text = f"{badge_prefix} {title_name}"
@@ -443,7 +441,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
     def _on_change_folder_clicked(self):
         current_dir = self.main_app.last_save_dir or os.path.join(os.path.expanduser("~"), "Downloads")
-        new_dir = QFileDialog.getExistingDirectory(self, tr("dialog_save_media_as", "Select Save Folder"), current_dir)
+        new_dir = QFileDialog.getExistingDirectory(self, tr("dialog_save_media_as"), current_dir)
         if new_dir:
             self.main_app.last_save_dir = new_dir
             self.folder_path_input.setText(new_dir)
@@ -459,8 +457,8 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         current_title = self.title_label.text().strip() or self.clean_title
         new_title, ok = QInputDialog.getText(
             self,
-            tr("rename_dialog_title", "Rename File"),
-            tr("rename_dialog_prompt", "Enter the new file name:"),
+            tr("rename_dialog_title"),
+            tr("rename_dialog_prompt"),
             QLineEdit.EchoMode.Normal,
             current_title
         )
@@ -625,17 +623,17 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
                 self.duration_str = f"{h:02d}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
                 self.thumb_label.set_duration_text(self.duration_str)
 
-        accent = get_accent_hex()
+        accent = self.main_app.theme_manager.get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14))
         self.badge_icon_lbl.show()
-        self.quality_badge_lbl.setText(tr("search_loading_formats", "Fetching formats... please wait."))
+        self.quality_badge_lbl.setText(tr("search_loading_formats"))
         self.download_btn.setEnabled(False)
 
         # Subtitles placeholder state
         self.sub_combo.blockSignals(True)
         self.sub_combo.clear()
         hour_icon = get_colored_icon("assets/icons/hourglass.svg", "#94a3b8")
-        self.sub_combo.addItem(hour_icon, tr("fetching_subtitles", "Fetching subtitles..."), "")
+        self.sub_combo.addItem(hour_icon, tr("fetching_subtitles"), "")
         self.sub_combo.setEnabled(False)
         self.sub_cb.setEnabled(False)
         self.sub_cb.setChecked(False)
@@ -707,7 +705,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
         # First option: None
         cancel_icon = get_colored_icon("assets/icons/cancel.svg", "#ef4444")
-        self.sub_combo.addItem(cancel_icon, tr('none_subtitle', 'None'), "")
+        self.sub_combo.addItem(cancel_icon, tr('none_subtitle'), "")
 
         globe_icon = get_colored_icon("assets/icons/globe.svg", "#3b82f6")
         best_match_idx = -1
@@ -716,9 +714,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
             is_orig = "-orig" in lang_code.lower() or "-original" in lang_code.lower()
             type_val = s_info.get('type', 'Manual') if isinstance(s_info, dict) else 'Manual'
             code_val = s_info.get('code', lang_code) if isinstance(s_info, dict) else lang_code
-            type_tag = tr("manual_tag", "manual") if type_val == 'Manual' else tr("auto_tag", "auto")
+            type_tag = tr("manual_tag") if type_val == 'Manual' else tr("auto_tag")
             if is_orig:
-                type_str = f"{tr('original_tag', 'original')} - {type_tag}"
+                type_str = f"{tr('original_tag')} - {type_tag}"
             else:
                 type_str = type_tag
             lang_name = get_full_language_name(lang_code)
@@ -748,7 +746,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.sub_combo.blockSignals(True)
         self.sub_combo.clear()
         cancel_icon = get_colored_icon("assets/icons/cancel.svg", "#ef4444")
-        self.sub_combo.addItem(cancel_icon, tr('no_subtitles_found', 'No subtitles available'), "")
+        self.sub_combo.addItem(cancel_icon, tr('no_subtitles_found'), "")
         self.sub_combo.setEnabled(False)
         self.sub_cb.setChecked(False)
         self.sub_combo.blockSignals(False)
@@ -805,11 +803,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.tab_audio_btn.setIcon(get_colored_icon("assets/icons/music.svg", text_active if self.tab_audio_btn.isChecked() else text_inactive))
 
     def update_theme(self):
-        from utils.theme import load_accent_theme, ACCENTS
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        accent = get_accent_hex()
-        _accent_name = load_accent_theme()
-        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        is_dark = self.main_app.theme_manager.is_dark()
+        accent = self.main_app.theme_manager.get_accent_hex()
+        _acc_dict = self.main_app.theme_manager.get_accent_palette()
         accent_gradient = _acc_dict["accent"]
         accent_gradient_hover = _acc_dict["accent_hover"]
 
@@ -1030,8 +1026,11 @@ class PlaylistItemSkeleton(QFrame):
     كارت فيديو هيكلي نابض (Pulse Shimmer) يظهر داخل قائمة التشغيل أثناء جلب العناصر.
     يحاكي تصميم كارت الفيديو الحقيقي (مؤشر التحديد، رقم الترتيب، الصورة المصغرة، سطر العنوان والمدة).
     """
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("PlaylistItemSkeleton requires a theme manager")
+        self.theme_manager = theme_manager
         self._thumb_generation = 0
         self.setObjectName("PlaylistItemSkeleton")
         self.setFixedHeight(64)
@@ -1095,12 +1094,7 @@ class PlaylistItemSkeleton(QFrame):
         self._apply_style()
 
     def _get_is_dark(self):
-        p = self.parent()
-        while p:
-            if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
-                return p.main_app.theme_manager.get_actual_theme() == "dark"
-            p = p.parent()
-        return is_dark_theme()
+        return self.theme_manager.is_dark()
     def _apply_style(self):
         is_dark = self._get_is_dark()
         a_frac = self._alpha / 255.0
@@ -1145,8 +1139,11 @@ class PlaylistItemRow(QFrame):
     """
     toggled = pyqtSignal(bool)
 
-    def __init__(self, index, entry, show_thumbnails=True, parent=None):
+    def __init__(self, index, entry, show_thumbnails=True, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("PlaylistItemRow requires a theme manager")
+        self.theme_manager = theme_manager
         self.index = index
         self.entry = entry
         self.show_thumbnails = show_thumbnails
@@ -1179,7 +1176,7 @@ class PlaylistItemRow(QFrame):
         row_layout.addWidget(self.num_lbl)
 
         # 3. Video thumbnail (16:9 ratio, 80x45)
-        self.thumb_lbl = ResponsiveImage(min_height=45, spinner_size=16)
+        self.thumb_lbl = ResponsiveImage(min_height=45, spinner_size=16, theme_manager=self.theme_manager)
         self.thumb_lbl.setFixedSize(80, 45)
         self.thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if self.show_thumbnails:
@@ -1282,20 +1279,9 @@ class PlaylistItemRow(QFrame):
 
     def update_style(self, is_dark=None):
         if is_dark is None:
-            main_app = getattr(self.parent(), 'main_app', None)
-            if not main_app:
-                p = self.parent()
-                while p:
-                    if hasattr(p, 'main_app'):
-                        main_app = p.main_app
-                        break
-                    p = p.parent()
-            if main_app and hasattr(main_app, 'theme_manager'):
-                is_dark = (main_app.theme_manager.get_actual_theme() == "dark")
-            else:
-                is_dark = True
+            is_dark = self.theme_manager.is_dark()
 
-        accent = get_accent_hex()
+        accent = self.theme_manager.get_accent_hex()
         is_checked = self.cb.isChecked()
         bg_card = "#0b1424" if is_dark else "#f8fafc"
         border_card = accent if is_checked else ("#1e293b" if is_dark else "#e2e8f0")
@@ -1497,7 +1483,7 @@ class PlaylistItemDelegate(QStyledItemDelegate):
         entry = index.data(PlaylistListModel.EntryRole) or {}
         selected = index.data(Qt.ItemDataRole.CheckStateRole) == Qt.CheckState.Checked
         is_dark = self.panel.main_app.theme_manager.get_actual_theme() == "dark"
-        accent = QColor(get_accent_hex())
+        accent = QColor(self.panel.main_app.theme_manager.get_accent_hex())
         bg_color = QColor("#0b1424" if is_dark else "#f8fafc")
         border_color = accent if selected else QColor("#1e293b" if is_dark else "#e2e8f0")
         primary = QColor("#f1f5f9" if is_dark else "#0f172a")
@@ -1699,7 +1685,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         thumb_box = QVBoxLayout(self.thumb_container)
         thumb_box.setContentsMargins(0, 0, 0, 0)
 
-        self.thumb_label = ResponsiveImage(min_height=112)
+        self.thumb_label = ResponsiveImage(min_height=112, theme_manager=self.main_app.theme_manager)
         self.thumb_label.setFixedSize(200, 112)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         thumb_box.addWidget(self.thumb_label)
@@ -1713,7 +1699,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.badge_pl_icon.setFixedSize(12, 12)
         self.badge_pl_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", "#ffffff").pixmap(12, 12))
         pl_badge_layout.addWidget(self.badge_pl_icon)
-        self.badge_pl_text = QLabel(tr('playlist_badge_text', 'Playlist'), self.badge_playlist)
+        self.badge_pl_text = QLabel(tr('playlist_badge_text'), self.badge_playlist)
         self.badge_pl_text.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 10px; border: none; background: transparent;")
         pl_badge_layout.addWidget(self.badge_pl_text)
         self.badge_playlist.setStyleSheet("""
@@ -1814,7 +1800,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         tab_layout.setContentsMargins(3, 3, 3, 3)
         tab_layout.setSpacing(4)
 
-        self.tab_video_btn = QPushButton(tr('tab_video', 'Video'), self.tab_container)
+        self.tab_video_btn = QPushButton(tr('tab_video'), self.tab_container)
         self.tab_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_video_btn.setCheckable(True)
         self.tab_video_btn.setChecked(True)
@@ -1823,7 +1809,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.tab_video_btn.clicked.connect(lambda: self._on_mode_changed("video"))
         tab_layout.addWidget(self.tab_video_btn)
 
-        self.tab_audio_btn = QPushButton(tr('tab_music', 'Music'), self.tab_container)
+        self.tab_audio_btn = QPushButton(tr('tab_music'), self.tab_container)
         self.tab_audio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_audio_btn.setCheckable(True)
         self.tab_audio_btn.setFixedHeight(30)
@@ -1869,7 +1855,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         sub_layout.setContentsMargins(14, 6, 14, 6)
         sub_layout.setSpacing(8)
 
-        self.sub_cb = QCheckBox(tr('set_subtitles', 'Subtitles'), self.sub_frame)
+        self.sub_cb = QCheckBox(tr('set_subtitles'), self.sub_frame)
         self.sub_cb.setCursor(Qt.CursorShape.PointingHandCursor)
         self.sub_cb.setIconSize(QSize(16, 16))
         self.sub_cb.setChecked(False)
@@ -1878,7 +1864,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.sub_info_icon = QLabel(self.sub_frame)
         self.sub_info_icon.setFixedSize(16, 16)
         self.sub_info_icon.setCursor(Qt.CursorShape.WhatsThisCursor)
-        self.sub_info_icon.setToolTip(tr("sub_info_tooltip", "Subtitles will be downloaded if available"))
+        self.sub_info_icon.setToolTip(tr("sub_info_tooltip"))
         sub_layout.addWidget(self.sub_info_icon)
 
         sub_row_layout.addWidget(self.sub_frame)
@@ -1894,7 +1880,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.videos_list_icon.setFixedSize(16, 16)
         videos_header.addWidget(self.videos_list_icon)
 
-        self.videos_list_title = QLabel(tr('videos_list_header', 'Videos List:'), self.hero_card)
+        self.videos_list_title = QLabel(tr('videos_list_header'), self.hero_card)
         v_title_font = QFont()
         v_title_font.setPointSize(10)
         v_title_font.setBold(True)
@@ -1903,7 +1889,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
         videos_header.addStretch()
 
-        self.btn_select_all = QPushButton(tr('select_all', 'Select All'), self.hero_card)
+        self.btn_select_all = QPushButton(tr('select_all'), self.hero_card)
         self.btn_select_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_select_all.clicked.connect(self.select_all_items)
         videos_header.addWidget(self.btn_select_all)
@@ -1912,7 +1898,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         pipe_lbl.setStyleSheet("color: #475569; font-weight: bold;")
         videos_header.addWidget(pipe_lbl)
 
-        self.btn_deselect_all = QPushButton(tr('deselect_all', 'Deselect All'), self.hero_card)
+        self.btn_deselect_all = QPushButton(tr('deselect_all'), self.hero_card)
         self.btn_deselect_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_deselect_all.clicked.connect(self.deselect_all_items)
         videos_header.addWidget(self.btn_deselect_all)
@@ -1980,7 +1966,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.folder_header_icon.setFixedSize(16, 16)
         folder_header_layout.addWidget(self.folder_header_icon)
 
-        self.folder_header_lbl = QLabel(tr('save_directory_label', 'Save Directory:'), self.folder_section)
+        self.folder_header_lbl = QLabel(tr('save_directory_label'), self.folder_section)
         f_hdr_font = QFont()
         f_hdr_font.setPointSize(10)
         f_hdr_font.setBold(True)
@@ -1999,7 +1985,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.folder_path_input.setFixedHeight(34)
         folder_row.addWidget(self.folder_path_input, stretch=1)
 
-        self.folder_change_btn = QPushButton(tr('btn_change_folder', 'Change'), self.folder_section)
+        self.folder_change_btn = QPushButton(tr('btn_change_folder'), self.folder_section)
         self.folder_change_btn.setObjectName("FolderChangeBtn")
         self.folder_change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_change_btn.setFixedHeight(34)
@@ -2022,14 +2008,14 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         controls_layout.setContentsMargins(0, 4, 0, 0)
         controls_layout.setSpacing(14)
 
-        self.remember_choice_cb = QCheckBox(tr("remember_my_choice", "Always remember my format choice"), self.hero_card)
+        self.remember_choice_cb = QCheckBox(tr("remember_my_choice"), self.hero_card)
         self.remember_choice_cb.setCursor(Qt.CursorShape.PointingHandCursor)
         self.remember_choice_cb.toggled.connect(self.on_remember_choice_toggled)
         controls_layout.addWidget(self.remember_choice_cb)
 
         controls_layout.addStretch()
 
-        self.cancel_btn = QPushButton(tr('btn_cancel', 'Cancel'), self.hero_card)
+        self.cancel_btn = QPushButton(tr('btn_cancel'), self.hero_card)
         self.cancel_btn.setObjectName("btn_cancel_hero")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(38)
@@ -2037,7 +2023,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.cancel_btn.clicked.connect(self._on_cancel_clicked)
         controls_layout.addWidget(self.cancel_btn)
 
-        self.download_btn = QPushButton(tr('start_download', 'Download Now'), self.hero_card)
+        self.download_btn = QPushButton(tr('start_download'), self.hero_card)
         self.download_btn.setObjectName("btn_download_hero")
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.setFixedHeight(38)
@@ -2062,7 +2048,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
     def _on_change_folder_clicked(self):
         curr = self.folder_path_input.text() or self.main_app.last_save_dir
-        folder = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist", "Select Folder for Playlist"), curr)
+        folder = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist"), curr)
         if folder:
             self.folder_path_input.setText(folder)
             self.main_app.last_save_dir = folder
@@ -2091,7 +2077,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         self.title_label.setToolTip(title)
 
         total_videos = len(entries)
-        count_str = tr('playlist_videos_count', '{} videos').format(total_videos)
+        count_str = tr('playlist_videos_count').format(total_videos)
         self.count_label.setText(count_str)
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         sec_color = "#94a3b8" if is_dark else "#64748b"
@@ -2190,10 +2176,10 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
             entries_count = extra_info.get('entries_count') or extra_info.get('view_count')
 
         if entries_count and str(entries_count).strip().lower() not in ('none', '', '0'):
-            count_str = tr('playlist_videos_count', '{} videos').format(entries_count)
+            count_str = tr('playlist_videos_count').format(entries_count)
             self.count_label.setText(count_str)
         else:
-            self.count_label.setText(tr('playlist_calculating', 'Calculating...'))
+            self.count_label.setText(tr('playlist_calculating'))
         self.count_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", sec_color).pixmap(14, 14))
         self.count_icon.show()
 
@@ -2202,10 +2188,10 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         else:
             self.thumb_label.show_loading()
 
-        accent = get_accent_hex()
+        accent = self.main_app.theme_manager.get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14))
         self.badge_icon_lbl.show()
-        self.pl_counter_lbl.setText(tr("search_loading_playlist", "Fetching playlist items... please wait."))
+        self.pl_counter_lbl.setText(tr("search_loading_playlist"))
         self.download_btn.setEnabled(False)
         self.btn_select_all.setEnabled(False)
         self.btn_deselect_all.setEnabled(False)
@@ -2256,7 +2242,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         ]
 
         active_spec = video_pills_spec if self.current_mode == "video" else audio_pills_spec
-        accent = get_accent_hex()
+        accent = self.main_app.theme_manager.get_accent_hex()
 
         for label_text, code_prefix in active_spec:
             btn = QPushButton(label_text, self.quality_pills_container)
@@ -2458,7 +2444,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
     def _show_skeletons(self):
         self._clear_skeletons()
         for _ in range(3):
-            self._skeleton_layout.addWidget(PlaylistItemSkeleton(parent=self._skeleton_container))
+            self._skeleton_layout.addWidget(PlaylistItemSkeleton(parent=self._skeleton_container, theme_manager=self.main_app.theme_manager))
         self._skeleton_layout.addStretch()
         self._pl_content_stack.setCurrentWidget(self._skeleton_container)
 
@@ -2500,8 +2486,8 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
     def update_selection_counter(self):
         total = self._playlist_model.rowCount()
         selected = self._playlist_model.selection_count()
-        count_text = tr("playlist_selected_count", "Selected: {} of {} videos").format(selected, total)
-        accent = get_accent_hex()
+        count_text = tr("playlist_selected_count").format(selected, total)
+        accent = self.main_app.theme_manager.get_accent_hex()
         self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
         self.badge_icon_lbl.show()
         self.pl_counter_lbl.setText(count_text)
@@ -2580,7 +2566,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
 
     def _apply_pill_styles(self):
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        accent = get_accent_hex()
+        accent = self.main_app.theme_manager.get_accent_hex()
         if "#" in accent and len(accent) == 7:
             r = int(accent[1:3], 16)
             g = int(accent[3:5], 16)
@@ -2621,11 +2607,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
                 """)
 
     def update_theme(self):
-        from utils.theme import load_accent_theme, ACCENTS
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        accent = get_accent_hex()
-        _accent_name = load_accent_theme()
-        _acc_dict = ACCENTS.get(_accent_name, ACCENTS["blue"])
+        is_dark = self.main_app.theme_manager.is_dark()
+        accent = self.main_app.theme_manager.get_accent_hex()
+        _acc_dict = self.main_app.theme_manager.get_accent_palette()
         accent_gradient = _acc_dict["accent"]
         accent_gradient_hover = _acc_dict["accent_hover"]
 

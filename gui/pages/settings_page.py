@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLis
 from PyQt6.QtCore import QTimer, Qt, QSize, QThread, pyqtSignal
 from PyQt6.QtGui import QFontDatabase
 from utils.locales import tr, UI_LANGUAGE_OPTIONS
-from utils.helpers import resource_path, get_colored_icon, get_current_theme_color
+from utils.helpers import resource_path, get_colored_icon
 from gui.components.buttons import ToggleSwitch
 
 class SettingsPage(QWidget):
@@ -31,8 +31,7 @@ class SettingsPage(QWidget):
         box_layout.setContentsMargins(15, 15, 15, 15)
         box_layout.setSpacing(12)
         title = QLabel(title_text)
-        from utils.theme import get_accent_hex
-        title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {get_accent_hex()}; margin-bottom: 5px; background: transparent; border: none;")
+        title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {self.main_app.theme_manager.get_accent_hex()}; margin-bottom: 5px; background: transparent; border: none;")
         if not hasattr(self, 'group_box_titles'):
             self.group_box_titles = []
         self.group_box_titles.append(title)
@@ -45,7 +44,7 @@ class SettingsPage(QWidget):
         main_layout.setSpacing(15)
         top_bar = QHBoxLayout()
         self.btn_back = QPushButton()
-        self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", get_current_theme_color()))
+        self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", self.main_app.theme_manager.get_theme_color()))
         self.btn_back.setIconSize(QSize(20, 20))
         self.btn_back.setFixedSize(35, 35)
         self.btn_back.clicked.connect(lambda: self.main_app.ui_manager.change_page(0))
@@ -54,15 +53,14 @@ class SettingsPage(QWidget):
         self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")
         top_bar.addWidget(self.title_lbl)
         self.toast_label = QLabel("")
-        from utils.theme import get_accent_hex
-        self.toast_label.setStyleSheet(f"color: {get_accent_hex()}; font-weight: bold; margin-left: 15px;")
+        self.toast_label.setStyleSheet(f"color: {self.main_app.theme_manager.get_accent_hex()}; font-weight: bold; margin-left: 15px;")
         top_bar.addWidget(self.toast_label)
         top_bar.addStretch()
         self.btn_restart = QPushButton(tr("btn_restart"))
-        self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()))
+        self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", self.main_app.theme_manager.get_theme_color()))
         self.btn_restart.setIconSize(QSize(16, 16))
         self.btn_restart.setMinimumWidth(140)
-        self.btn_restart.setStyleSheet(f"background-color: {get_accent_hex()}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
+        self.btn_restart.setStyleSheet(f"background-color: {self.main_app.theme_manager.get_accent_hex()}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
         self.btn_restart.hide()
         self.btn_restart.clicked.connect(self.restart_application)
         top_bar.addWidget(self.btn_restart)
@@ -76,11 +74,11 @@ class SettingsPage(QWidget):
             QListWidget { border-right: none; background: transparent; }
             QListWidget::item { padding: 8px 12px; border-radius: 5px; font-size: 13px; }
         """)
-        self.item_general = QListWidgetItem(get_colored_icon("assets/icons/settings.svg", get_current_theme_color()), tr("set_general"))
-        self.item_appearance = QListWidgetItem(get_colored_icon("assets/icons/palette.svg", get_current_theme_color()), tr("set_appearance"))
-        self.item_downloads = QListWidgetItem(get_colored_icon("assets/icons/download.svg", get_current_theme_color()), tr("set_downloads"))
-        self.item_subtitles = QListWidgetItem(get_colored_icon("assets/icons/globe.svg", get_current_theme_color()), tr("set_subtitles"))
-        self.item_output = QListWidgetItem(get_colored_icon("assets/icons/package.svg", get_current_theme_color()), tr("set_output_format"))
+        self.item_general = QListWidgetItem(get_colored_icon("assets/icons/settings.svg", self.main_app.theme_manager.get_theme_color()), tr("set_general"))
+        self.item_appearance = QListWidgetItem(get_colored_icon("assets/icons/palette.svg", self.main_app.theme_manager.get_theme_color()), tr("set_appearance"))
+        self.item_downloads = QListWidgetItem(get_colored_icon("assets/icons/download.svg", self.main_app.theme_manager.get_theme_color()), tr("set_downloads"))
+        self.item_subtitles = QListWidgetItem(get_colored_icon("assets/icons/globe.svg", self.main_app.theme_manager.get_theme_color()), tr("set_subtitles"))
+        self.item_output = QListWidgetItem(get_colored_icon("assets/icons/package.svg", self.main_app.theme_manager.get_theme_color()), tr("set_output_format"))
         self.categories_list.addItem(self.item_general)
         self.categories_list.addItem(self.item_appearance)
         self.categories_list.addItem(self.item_downloads)
@@ -127,7 +125,7 @@ class SettingsPage(QWidget):
         noti_layout = QHBoxLayout()
         noti_layout.setContentsMargins(0, 0, 0, 0)
         noti_layout.setSpacing(8)
-        self.noti_cb = ToggleSwitch()
+        self.noti_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.noti_cb.setChecked(True)
         self.noti_lbl = QLabel(tr("enable_notifications"))
         self.noti_lbl.setStyleSheet("background: transparent;")
@@ -140,7 +138,7 @@ class SettingsPage(QWidget):
         show_thumbnails_layout = QHBoxLayout()
         show_thumbnails_layout.setContentsMargins(0, 0, 0, 0)
         show_thumbnails_layout.setSpacing(8)
-        self.show_thumbnails_cb = ToggleSwitch()
+        self.show_thumbnails_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.show_thumbnails_cb.setChecked(True)
         self.show_thumbnails_lbl = QLabel(tr("show_thumbnails_inspect"))
         self.show_thumbnails_lbl.setStyleSheet("background: transparent;")
@@ -157,7 +155,7 @@ class SettingsPage(QWidget):
         clipboard_monitor_layout.setContentsMargins(0, 0, 0, 0)
         clipboard_monitor_layout.setSpacing(8)
 
-        self.clipboard_monitor_cb = ToggleSwitch()
+        self.clipboard_monitor_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         tooltip_txt = tr("clipboard_monitor_tooltip")
         self.clipboard_monitor_cb.setToolTip(tooltip_txt)
         self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
@@ -166,7 +164,7 @@ class SettingsPage(QWidget):
         self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
 
         self.info_lbl = QLabel()
-        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(14, 14))
+        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(14, 14))
         self.info_lbl.setToolTip(tooltip_txt)
 
         clipboard_monitor_layout.addWidget(self.clipboard_monitor_cb)
@@ -180,7 +178,7 @@ class SettingsPage(QWidget):
         auto_collect_layout.setContentsMargins(0, 0, 0, 0)
         auto_collect_layout.setSpacing(8)
 
-        self.auto_collect_cb = ToggleSwitch()
+        self.auto_collect_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.auto_collect_cb.setToolTip(tr("auto_collect_links_tooltip"))
         self.auto_collect_cb.toggled.connect(self.save_general_settings)
 
@@ -197,7 +195,7 @@ class SettingsPage(QWidget):
         run_bg_layout.setContentsMargins(0, 0, 0, 0)
         run_bg_layout.setSpacing(8)
 
-        self.run_bg_cb = ToggleSwitch()
+        self.run_bg_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.run_bg_lbl = QLabel(tr("run_in_background_label"))
         self.run_bg_lbl.setStyleSheet("background: transparent;")
 
@@ -437,11 +435,11 @@ class SettingsPage(QWidget):
         speed_layout.addStretch()
         box_speed_layout.addLayout(speed_layout)
         fallback_quality_layout = QHBoxLayout()
-        self.quality_fallback_cb = ToggleSwitch()
+        self.quality_fallback_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.quality_fallback_lbl = QLabel(tr("quality_fallback_label"))
         self.quality_fallback_lbl.setStyleSheet("background: transparent;")
         self.quality_fallback_info_icon = QLabel()
-        self.quality_fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
+        self.quality_fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
         self.quality_fallback_info_icon.setToolTip(tr("quality_fallback_tooltip"))
         fallback_quality_layout.addWidget(self.quality_fallback_cb)
         fallback_quality_layout.addWidget(self.quality_fallback_lbl)
@@ -541,11 +539,11 @@ class SettingsPage(QWidget):
         subtitles_layout.addWidget(box_pref)
         box_sub_fallback, box_sub_fallback_layout = self.create_group_box(tr("subtitle_fallback_policy"))
         fallback_layout = QHBoxLayout()
-        self.fallback_cb = ToggleSwitch()
+        self.fallback_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.fallback_lbl = QLabel(tr("sub_fallback_label"))
         self.fallback_lbl.setStyleSheet("background: transparent;")
         self.fallback_info_icon = QLabel()
-        self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
+        self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
         self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip"))
         fallback_layout.addWidget(self.fallback_cb)
         fallback_layout.addWidget(self.fallback_lbl)
@@ -571,18 +569,18 @@ class SettingsPage(QWidget):
         video_container_layout.addStretch()
         box_vid_out_layout.addLayout(video_container_layout)
         embed_layout = QHBoxLayout()
-        self.embed_subtitles_cb = ToggleSwitch()
+        self.embed_subtitles_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.embed_subtitles_lbl = QLabel(tr("embed_subtitles_label"))
         self.embed_subtitles_lbl.setStyleSheet("background: transparent;")
         self.embed_subtitles_info_icon = QLabel()
-        self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
+        self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
         self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip"))
         
-        self.autoplay_subtitles_cb = ToggleSwitch()
+        self.autoplay_subtitles_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
         self.autoplay_subtitles_lbl = QLabel(tr("autoplay_subtitles_label"))
         self.autoplay_subtitles_lbl.setStyleSheet("background: transparent;")
         self.autoplay_info_icon = QLabel()
-        self.autoplay_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
+        self.autoplay_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
         self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip"))
         
         embed_layout.addWidget(self.embed_subtitles_cb)
@@ -1105,8 +1103,7 @@ class SettingsPage(QWidget):
             self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16))
 
     def update_accent_colors(self):
-        from utils.theme import get_accent_hex
-        acc = get_accent_hex()
+        acc = self.main_app.theme_manager.get_accent_hex()
         
         # تحديث زر إعادة التشغيل والإشعار
         if hasattr(self, 'toast_label'):

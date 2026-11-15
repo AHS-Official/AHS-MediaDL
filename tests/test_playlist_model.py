@@ -3,7 +3,6 @@
 import os
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -85,6 +84,10 @@ class TestPlaylistListModel(unittest.TestCase):
             def get_actual_theme():
                 return "dark"
 
+            @staticmethod
+            def get_accent_hex():
+                return "#3b82f6"
+
         panel = SimpleNamespace(
             main_app=SimpleNamespace(theme_manager=FakeThemeManager()),
             _show_playlist_thumbnails=True,
@@ -105,14 +108,13 @@ class TestPlaylistListModel(unittest.TestCase):
         option.direction = Qt.LayoutDirection.RightToLeft
 
         try:
-            with patch("gui.components.media_panels.get_accent_hex", return_value="#3b82f6"):
-                delegate.paint(painter, option, model.index(0, 0))
-                thumbnail_pixel = image.pixelColor(480, 20)
-                self.assertGreater(thumbnail_pixel.red(), 200)
-                self.assertLess(thumbnail_pixel.green(), 100)
+            delegate.paint(painter, option, model.index(0, 0))
+            thumbnail_pixel = image.pixelColor(480, 20)
+            self.assertGreater(thumbnail_pixel.red(), 200)
+            self.assertLess(thumbnail_pixel.green(), 100)
 
-                panel._show_playlist_thumbnails = False
-                delegate.paint(painter, option, model.index(0, 0))
+            panel._show_playlist_thumbnails = False
+            delegate.paint(painter, option, model.index(0, 0))
         finally:
             painter.end()
 

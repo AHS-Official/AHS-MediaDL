@@ -28,7 +28,7 @@ class DownloadController:
 
         main_app = self.main_app
 
-        card = DownloadCard(title, thumbnail_pixmap, save_path)
+        card = DownloadCard(title, thumbnail_pixmap, save_path, theme_manager=main_app.theme_manager)
         card.url = url
         card.format_code = format_code
         card.sub_lang = sub_lang

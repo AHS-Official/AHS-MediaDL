@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from gui.controllers.download_controller import DownloadController
+from utils.locales import tr
 
 
 class FakeSignal:
@@ -21,10 +22,11 @@ class FakeButton:
 
 
 class FakeDownloadCard:
-    def __init__(self, title, thumbnail_pixmap, save_path):
+    def __init__(self, title, thumbnail_pixmap, save_path, theme_manager=None):
         self.title = title
         self.thumbnail_pixmap = thumbnail_pixmap
         self.save_path = save_path
+        self.theme_manager = theme_manager
         self.btn_reload = FakeButton()
 
     def attach_worker(self, worker):
@@ -62,7 +64,8 @@ class TestDownloadController(unittest.TestCase):
         self.assertIsInstance(card, FakeDownloadCard)
         self.assertIs(card.worker, worker)
         self.assertEqual(card.thumbnail_url, "https://example.test/thumb.jpg")
-        self.assertEqual(card.status, "Waiting in queue...")
+        self.assertIs(card.theme_manager, app.theme_manager)
+        self.assertEqual(card.status, tr("status_waiting_queue"))
         app.cards_layout.insertWidget.assert_called_once_with(0, card)
         app.download_manager.add_worker.assert_called_once_with(worker)
         self.assertIsNotNone(card.btn_reload.clicked.callback)

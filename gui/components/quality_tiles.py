@@ -12,8 +12,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
 from PyQt6.QtGui import QColor, QPainter, QPen, QBrush, QFont
 
-from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
-from utils.theme import get_accent_hex
+from utils.helpers import get_colored_icon
 from utils.locales import tr
 import re
 
@@ -88,7 +87,7 @@ def parse_format_size(format_info):
         return m.group(1).strip()
     m_unk = _UNKNOWN_PATTERN.search(clean)
     if m_unk or "unknown" in clean.lower():
-        return tr("size_unknown", "Unknown")
+        return tr("size_unknown")
     return ""
 
 
@@ -99,8 +98,11 @@ class QualityTileWidget(QFrame):
     """
     clicked = pyqtSignal(int)
 
-    def __init__(self, index, format_info, is_selected=False, parent=None):
+    def __init__(self, index, format_info, is_selected=False, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("QualityTileWidget requires a theme manager")
+        self.theme_manager = theme_manager
         self.index = index
         self.format_info = format_info
         self._is_selected = is_selected
@@ -151,11 +153,11 @@ class QualityTileWidget(QFrame):
 
         # ── File Size (e.g. Size: 155.7 MB) ───────────────────────────────────
         size_text = self._parse_clean_size()
-        prefix = tr("size_prefix_simple", "Size:")
-        if size_text and size_text != tr("size_unknown", "Unknown") and "Unknown" not in size_text:
+        prefix = tr("size_prefix_simple")
+        if size_text and size_text != tr("size_unknown") and "Unknown" not in size_text:
             full_size_str = f"{prefix} {size_text}"
         else:
-            full_size_str = tr("size_unknown", "Unknown")
+            full_size_str = tr("size_unknown")
         self.size_lbl = QLabel(full_size_str, self)
         self.size_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         size_font = QFont()
@@ -170,7 +172,7 @@ class QualityTileWidget(QFrame):
         return parse_format_size(self.format_info)
 
     def _update_check_icon(self):
-        accent_hex = get_accent_hex()
+        accent_hex = self.theme_manager.get_accent_hex()
         if self._is_selected:
             self.check_lbl.setStyleSheet(f"""
                 QLabel {{
@@ -210,16 +212,11 @@ class QualityTileWidget(QFrame):
         super().leaveEvent(event)
 
     def _get_is_dark(self):
-        p = self.parent()
-        while p:
-            if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
-                return p.main_app.theme_manager.get_actual_theme() == "dark"
-            p = p.parent()
-        return is_dark_theme()  # Fallback to global theme check
+        return self.theme_manager.is_dark()
 
     def _apply_style(self):
         is_dark = self._get_is_dark()
-        accent = get_accent_hex()
+        accent = self.theme_manager.get_accent_hex()
 
         if "#" in accent and len(accent) == 7:
             r = int(accent[1:3], 16)
@@ -277,8 +274,11 @@ class QualityTileSkeleton(QFrame):
     مربع جودة هيكلي نابض (Pulse Shimmer) يظهر أثناء عملية جلب الصيغ.
     يحاكي شكل وتوزيع مربع الجودة الحقيقي (أيقونة، عنوان الجودة، حجم الملف).
     """
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("QualityTileSkeleton requires a theme manager")
+        self.theme_manager = theme_manager
         self.setObjectName("QualityTileSkeleton")
         self.setFixedHeight(78)
         self.setMinimumWidth(110)
@@ -343,12 +343,7 @@ class QualityTileSkeleton(QFrame):
         self._apply_style()
 
     def _get_is_dark(self):
-        p = self.parent()
-        while p:
-            if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
-                return p.main_app.theme_manager.get_actual_theme() == "dark"
-            p = p.parent()
-        return is_dark_theme()
+        return self.theme_manager.is_dark()
 
     def _apply_style(self):
         is_dark = self._get_is_dark()
@@ -395,8 +390,11 @@ class QualityGridWidget(QWidget):
     """
     quality_selected = pyqtSignal(int, dict)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("QualityGridWidget requires a theme manager")
+        self.theme_manager = theme_manager
         self.all_formats = []
         self.video_formats = []
         self.audio_formats = []
@@ -432,7 +430,7 @@ class QualityGridWidget(QWidget):
         for i in range(count):
             row = i // columns
             col = i % columns
-            skel = QualityTileSkeleton(parent=self)
+            skel = QualityTileSkeleton(parent=self, theme_manager=self.theme_manager)
             self.grid_layout.addWidget(skel, row, col)
             self.tile_widgets.append(skel)
 
@@ -488,7 +486,7 @@ class QualityGridWidget(QWidget):
             global_idx = self.all_formats.index(fmt) if fmt in self.all_formats else i
             is_sel = (fmt.get('format_code') == self.selected_format_code)
 
-            tile = QualityTileWidget(global_idx, fmt, is_selected=is_sel, parent=self)
+            tile = QualityTileWidget(global_idx, fmt, is_selected=is_sel, parent=self, theme_manager=self.theme_manager)
             tile.clicked.connect(self._on_tile_clicked)
             self.grid_layout.addWidget(tile, row, col)
             self.tile_widgets.append(tile)
@@ -540,8 +538,11 @@ class SkeletonVideoCard(QFrame):
     كارت هيكلي عصري ونابض (Skeleton Shimmer Card) يظهر أثناء عملية فحص الرابط
     وجلب بيانات الفيديو، ليمنح المستخدم شعوراً بالحداثة والسرعة ويثبت مكان الكارت في الشاشة.
     """
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("SkeletonVideoCard requires a theme manager")
+        self.theme_manager = theme_manager
         self.setObjectName("SkeletonVideoCard")
         self.setFixedHeight(340)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -616,12 +617,7 @@ class SkeletonVideoCard(QFrame):
         layout.addStretch()
 
     def _get_is_dark(self):
-        p = self.parent()
-        while p:
-            if hasattr(p, 'main_app') and hasattr(p.main_app, 'theme_manager'):
-                return p.main_app.theme_manager.get_actual_theme() == "dark"
-            p = p.parent()
-        return is_dark_theme()
+        return self.theme_manager.is_dark()
 
     def _pulse_tick(self):
         self._alpha += 4 * self._direction

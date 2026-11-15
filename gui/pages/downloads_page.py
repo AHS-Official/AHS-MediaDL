@@ -16,8 +16,8 @@ from PyQt6.QtCore import Qt, QSize, QTimer
 from gui.components.cards import DownloadCard
 from gui.components.common import EmptyStateWidget
 from utils.locales import tr
-from utils.helpers import get_colored_icon, get_current_theme_color
-from utils.theme import get_accent_hex, hex_to_rgb
+from utils.helpers import get_colored_icon
+from utils.theme import hex_to_rgb
 from utils.download_state import is_download_card_finished
 
 
@@ -105,7 +105,8 @@ class DownloadsPage(QWidget):
             tr("empty_downloads_title"),
             tr("empty_downloads_sub"),
             self.empty_container,
-            image_path="assets/images/download_empty.png"
+            image_path="assets/images/download_empty.png",
+            theme_manager=self.main_app.theme_manager,
         )
         self.empty_state_widget.set_action(
             tr("btn_start_new_download"),
@@ -118,7 +119,7 @@ class DownloadsPage(QWidget):
         self.btn_clipboard_download.setObjectName("btn_clipboard_quick")
         self.btn_clipboard_download.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_clipboard_download.setIcon(
-            get_colored_icon("assets/icons/clipboard.svg", get_current_theme_color())
+            get_colored_icon("assets/icons/clipboard.svg", self.main_app.theme_manager.get_theme_color())
         )
         self.btn_clipboard_download.setIconSize(QSize(16, 16))
         self.btn_clipboard_download.setFixedHeight(40)
@@ -299,13 +300,9 @@ class DownloadsPage(QWidget):
         self.check_empty_state()
 
     def update_theme(self):
-        from utils.helpers import is_dark_theme
-        if hasattr(self, 'main_app') and self.main_app and hasattr(self.main_app, 'theme_manager'):
-            is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        else:
-            is_dark = is_dark_theme()
+        is_dark = self.main_app.theme_manager.is_dark()
 
-        accent = get_accent_hex()
+        accent = self.main_app.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(accent)
 
         bg_bar = "#1e293b" if is_dark else "#ffffff"

@@ -12,8 +12,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
 from PyQt6.QtCore import Qt, QSize, QThreadPool
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
-from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
-from utils.theme import get_accent_hex
+from utils.helpers import get_colored_icon
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
 
@@ -45,8 +44,8 @@ class QualitySelectionDialog(QDialog):
         self.center_on_parent()
 
     def initUI(self):
-        is_dark = is_dark_theme()
-        accent = get_accent_hex()
+        is_dark = self.main_app.theme_manager.is_dark()
+        accent = self.main_app.theme_manager.get_accent_hex()
         bg_card = "#0d1527" if is_dark else "#ffffff"
         border_color = "#1e293b" if is_dark else "#e2e8f0"
         text_color = "#f1f5f9" if is_dark else "#0f172a"
@@ -368,8 +367,8 @@ class PlaylistSelectionDialog(QDialog):
         self.center_on_parent()
 
     def initUI(self):
-        is_dark = is_dark_theme()
-        accent = get_accent_hex()
+        is_dark = self.main_app.theme_manager.is_dark()
+        accent = self.main_app.theme_manager.get_accent_hex()
         self.bg_color = "#0d1527" if is_dark else "#ffffff"
         self.bg_card  = "#0d1527" if is_dark else "#ffffff"
         self.border_color = "#1e293b" if is_dark else "#e2e8f0"

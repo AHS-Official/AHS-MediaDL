@@ -410,26 +410,6 @@ def open_file_or_folder(path: str, select_file: bool = False) -> None:
         else:
             subprocess.Popen(['open', path])
 
-def is_dark_theme() -> bool:
-    """
-    Returns True if the current theme is dark, False if light.
-    Robust detection that survives hex value changes.
-    """
-    try:
-        from managers.settings_manager import SettingsManager
-        theme = SettingsManager().get("theme", "auto")
-    except Exception:
-        theme = "auto"
-    if theme == "auto":
-        theme = detect_system_theme()
-    return theme == "dark"
-
-def get_current_theme_color() -> str:
-    """
-    Returns default icon/text color hex based on active settings theme.
-    """
-    return "#f1f5f9" if is_dark_theme() else "#0f172a"
-
 def get_full_language_name(code: str) -> str:
     """
     Converts 2-letter language code (e.g., 'ar', 'en') to human-readable language name.
@@ -439,13 +419,13 @@ def get_full_language_name(code: str) -> str:
     """
     from utils.locales import tr
     lang_names = {
-        "ar": tr("lang_ar_name", "Arabic"),
-        "en": tr("lang_en_name", "English"),
-        "fr": tr("lang_fr_name", "French"),
-        "es": tr("lang_es_name", "Spanish"),
-        "de": tr("lang_de_name", "German"),
-        "ru": tr("lang_ru_name", "Russian"),
-        "zh": tr("lang_zh_name", "Chinese")
+        "ar": tr("lang_ar_name"),
+        "en": tr("lang_en_name"),
+        "fr": tr("lang_fr_name"),
+        "es": tr("lang_es_name"),
+        "de": tr("lang_de_name"),
+        "ru": tr("lang_ru_name"),
+        "zh": tr("lang_zh_name")
     }
     base_code = code.split('-')[0].lower()
     iso_languages = {

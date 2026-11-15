@@ -15,15 +15,17 @@ from PyQt6.QtGui import QIcon, QPixmap
 
 from services.binary_manager import BinaryManager
 from gui.workers.binary_downloader import BinaryDownloaderWorker
-from utils.helpers import resource_path, get_current_theme_color, get_colored_icon, is_dark_theme
-from utils.theme import LIGHT, get_accent_hex
+from utils.helpers import resource_path, get_colored_icon
 from utils.locales import tr
 from utils.logger import logger
 
 
 class SetupDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
+        if theme_manager is None:
+            raise ValueError("SetupDialog requires a theme manager")
+        self.theme_manager = theme_manager
         self.worker = None
         self.setWindowTitle(tr("setup_title"))
         self.setMinimumSize(520, 310)
@@ -37,9 +39,8 @@ class SetupDialog(QDialog):
         self.start_download()
 
     def initUI(self):
-        is_dark = is_dark_theme()
-        from utils.theme import DARK, LIGHT
-        _palette = DARK if is_dark else LIGHT
+        is_dark = self.theme_manager.is_dark()
+        _palette = self.theme_manager.get_palette()
         bg_color = _palette["bg_base"]
         bg_card = _palette["bg_card"]
         text_color = _palette["text_primary"]
@@ -70,7 +71,7 @@ class SetupDialog(QDialog):
                 height: 18px;
             }}
             QProgressBar::chunk {{
-                background-color: {get_accent_hex()};
+                background-color: {self.theme_manager.get_accent_hex()};
                 border-radius: 5px;
             }}
             QPushButton {{
@@ -132,7 +133,7 @@ class SetupDialog(QDialog):
         self.btn_layout.setSpacing(10)
 
         self.btn_retry = QPushButton(tr("setup_retry"), self)
-        self.btn_retry.setStyleSheet(f"background-color: {get_accent_hex()}; color: white; border: none;")
+        self.btn_retry.setStyleSheet(f"background-color: {self.theme_manager.get_accent_hex()}; color: white; border: none;")
         self.btn_retry.clicked.connect(self.start_download)
         self.btn_retry.hide()
         self.btn_layout.addWidget(self.btn_retry)
