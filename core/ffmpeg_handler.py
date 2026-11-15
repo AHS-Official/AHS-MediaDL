@@ -477,6 +477,8 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, c
     يقوم بتحديث واجهة المستخدم عبر إرسال إشارات الحالة من خلال الـ worker الممرر.
     """
     if worker:
+        if hasattr(worker, "set_download_state"):
+            worker.set_download_state("processing")
         worker.status_signal.emit(tr("status_processing", "⚙️ Processing..."))
     
     base_path, original_ext = os.path.splitext(save_path)

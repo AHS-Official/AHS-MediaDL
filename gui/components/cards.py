@@ -7,6 +7,7 @@ from PyQt6.QtCore import Qt, QSize, pyqtSignal, QPoint, QPropertyAnimation, QEas
 from PyQt6.QtGui import QPainter, QColor, QAction
 from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
 from utils.locales import tr
+from utils.download_state import DownloadState
 from gui.components.common import ResponsiveImage, ElidedLabel
 
 class DownloadCard(QFrame):
@@ -16,6 +17,7 @@ class DownloadCard(QFrame):
         self.save_path = save_path
         self.current_percent = 0
         self._is_paused = False
+        self.download_state = DownloadState.QUEUED
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
         self.setMinimumHeight(110)
@@ -121,213 +123,150 @@ class DownloadCard(QFrame):
         self.p_bar.setValue(val)
 
     def update_status(self, msg):
-        clean_msg = msg
-
-        # 1. Clean Structured Format from downloader.py
-        # Format: DOWNLOADING | downloaded / total | speed | eta
-        if msg.startswith("DOWNLOADING | "):
-            parts = msg.split(" | ")
-            size_part = parts[1].strip() if len(parts) > 1 else ""
-            speed_part = parts[2].strip() if len(parts) > 2 else ""
-            eta_part = parts[3].strip() if len(parts) > 3 else ""
-
-            self.status_label.setObjectName("StatusLabelActive")
-            self.status_label.setText(f"{size_part} • {self.current_percent}%")
-            self.status_label.setToolTip(f"{size_part} • {self.current_percent}%")
-
-            right_str = ""
-            if speed_part and eta_part:
-                right_str = f"{speed_part} | {eta_part}"
-            elif speed_part:
-                right_str = f"{speed_part}"
-            elif eta_part:
-                right_str = f"{eta_part}"
-
-            self.right_status_label.setText(right_str)
-            self.right_status_label.show()
-
-            from utils.theme import get_accent_hex
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/rocket.svg", get_accent_hex()).pixmap(14, 14))
-            self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/rocket.svg"
-          
+        """Display a localized message without inferring the worker's state."""
+        if self.download_state == DownloadState.COMPLETED:
             return
 
-        # 2. Legacy / fallback format with pipe separators
-        if " | " in clean_msg and any(k in clean_msg for k in ["Speed:", "السرعة:", "ETA:", "الوقت المتبقي:"]):
-            parts = clean_msg.split(" | ")
-            size_part = parts[0]
-            for pfx in ["⏳", "Downloading...", "Downloading video...", "Downloading audio...", "جاري تحميل الفيديو...", "جاري تحميل الصوت...", "جاري التحميل..."]:
-                size_part = size_part.replace(pfx, "").strip()
+        display_text = msg
+        if self.download_state in {DownloadState.FAILED, DownloadState.CANCELLED}:
+            display_text = display_text.replace("❌", "").strip()
 
-            speed_val = ""
-            eta_val = ""
-            for p in parts[1:]:
-                if "Speed:" in p or "السرعة:" in p:
-                    speed_val = p.split(":", 1)[1].strip()
-                elif "ETA:" in p or "الوقت المتبقي:" in p:
-                    eta_val = p.split(":", 1)[1].strip()
+        self.status_label.setText(display_text)
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
 
-            self.status_label.setObjectName("StatusLabelActive")
-            self.status_label.setText(f"{size_part} • {self.current_percent}%")
-            self.status_label.setToolTip(f"{size_part} • {self.current_percent}%")
+    def update_download_metrics(self, size_text, speed_text, eta_text):
+        """Display structured transfer metrics received from the worker."""
+        self.status_label.setObjectName("StatusLabelActive")
+        self.status_label.setText(f"{size_text} • {self.current_percent}%")
+        self.status_label.setToolTip(f"{size_text} • {self.current_percent}%")
 
-            right_str = ""
-            if speed_val and eta_val:
-                right_str = f"🚀 {speed_val}    ⌛ {eta_val}"
-            elif speed_val:
-                right_str = f"🚀 {speed_val}"
-            elif eta_val:
-                right_str = f"⌛ {eta_val}"
+        details = [value for value in (speed_text, eta_text) if value]
+        self.right_status_label.setText(" | ".join(details))
+        self.right_status_label.setVisible(bool(details))
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
 
-            self.right_status_label.setText(right_str)
-            self.right_status_label.show()
-
-            from utils.theme import get_accent_hex
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/download.svg", get_accent_hex()).pixmap(14, 14))
-            self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/download.svg"
-            self.status_label.style().unpolish(self.status_label)
-            self.status_label.style().polish(self.status_label)
+    def update_download_state(self, state):
+        """Render lifecycle state without inspecting the localized status text."""
+        try:
+            state = DownloadState(state)
+        except (TypeError, ValueError):
             return
 
-        # 3. Processing stage
-        if "⚙️" in msg or "Processing" in msg or "معالجة" in msg:
-            self.status_label.setObjectName("StatusLabelActive")
-            self.status_label.setText(f"{self.current_percent}% • " + tr("status_processing", "جاري المعالجة..."))
-            self.right_status_label.setText("")
-            self.right_status_label.hide()
-            from utils.theme import get_accent_hex
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", get_accent_hex()).pixmap(14, 14))
-            self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/hourglass.svg"
-            self.status_label.style().unpolish(self.status_label)
-            self.status_label.style().polish(self.status_label)
-            return
+        self.download_state = state
 
-                # 4. Determine state
-        is_done = (
-            msg.startswith(tr("status_done", "✅ Done!")) or
-            msg.startswith(tr("status_cover_failed", "Downloaded (Warning: Cover failed)")) or
-            "✅" in msg or 
-            "Done" in msg or 
-            "اكتمل" in msg or 
-            "Completed" in msg or 
-            "تم التنزيل" in msg or
-            "تم التحميل (تنبيه" in msg
-        )
-        
-        is_error = (
-            msg.startswith(tr("status_cancelled", "❌ Canceled")) or
-            msg.startswith(tr("status_error_conn", "❌ Connection lost! Check your internet connection.")) or
-            msg.startswith(tr("status_error_prefix", "❌ Error: ")) or
-            msg.startswith(tr("status_ffmpeg_missing", "❌ Error: FFmpeg is missing! Please install FFmpeg to support this format.")) or
-            "❌" in msg or 
-            "Error" in msg or 
-            "خطأ" in msg or 
-            "Canceled" in msg or 
-            "إلغاء" in msg or
-            "تم الإلغاء" in msg
-        )
-        
-        is_paused = (
-            msg.startswith(tr("status_paused", "⏸️ Paused")) or
-            "⏸️" in msg or 
-            "Paused" in msg or 
-            "مؤقتاً" in msg
-        )
-
-        if is_done:
-            self.status_label.setObjectName("StatusLabelDone")
-            self.btn_pause.hide()
-            self.btn_cancel.hide()
-            self.btn_reload.hide()
-            if hasattr(self, 'btn_play'):
-                self.btn_play.show()
-            self.btn_open.show()
-            self.right_status_label.setText("")
-            self.right_status_label.hide()
-            try:
-                main_win = self.window()
-                size_bytes = os.path.getsize(self.save_path) if os.path.exists(self.save_path) else 0
-                mb = size_bytes / (1024 * 1024)
-                size_str = f"{size_bytes / 1024:.1f} KB" if mb < 1 else f"{mb:.1f} MB"
-
-                from utils.helpers import get_data_path
-                thumb_dir = get_data_path(os.path.join('data', 'thumbnails'))
-                os.makedirs(thumb_dir, exist_ok=True)
-                import hashlib
-                url = getattr(self, 'url', 'N/A')
-                url_hash = hashlib.md5(url.encode('utf-8')).hexdigest()
-                
-                thumb_path = os.path.join(thumb_dir, f"{url_hash}.png")
-                if getattr(self, 'has_real_thumbnail', False):
-                    pixmap = self.thumb_label.pixmap()
-                    if pixmap and not pixmap.isNull():
-                        pixmap.save(thumb_path, "PNG")
-                    else:
-                        thumb_path = ""
-                else:
-                    thumb_path = ""
-                done_msg = f"{tr('status_done', 'Download Completed')} ({size_str})"
-                self.status_label.setText(done_msg)
-                self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/check.svg", "#10b981").pixmap(14, 14))
-                self.status_icon_lbl.show()
-                self.current_status_icon_path = "assets/icons/check.svg"
-
-                if hasattr(main_win, 'page_history'):
-                    duration = getattr(self, 'duration', '00:00')
-                    media_type = getattr(self, 'media_type', 'video')
-                    main_win.page_history.add_to_history(
-                        self.title_label._full_text,
-                        duration,
-                        size_str,
-                        url,
-                        media_type,
-                        thumb_path=thumb_path,
-                        save_path=self.save_path
-                    )
-                    if hasattr(main_win, 'show_notification'):
-                        main_win.show_notification(
-                            tr("status_done", "Download Completed"),
-                            self.title_label._full_text,
-                            self.thumb_label.pixmap()
-                        )
-            except Exception as e:
-                logger.warning(f"Error handling card completion: {e}")
-        elif is_error:
-            self.status_label.setObjectName("StatusLabelError")
-            self.btn_pause.hide()
-            self.btn_cancel.hide()
-            self.btn_reload.show()
-            if hasattr(self, 'btn_play'):
-                self.btn_play.hide()
-            self.status_label.setText(clean_msg.replace("❌", "").strip())
-            self.right_status_label.setText("")
-            self.right_status_label.hide()
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/cancel.svg", "#ef4444").pixmap(14, 14))
-            self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/cancel.svg"
-        elif is_paused:
+        if state == DownloadState.COMPLETED:
+            self._show_completed_state()
+        elif state in {DownloadState.FAILED, DownloadState.CANCELLED}:
+            self._show_failed_state()
+            if state == DownloadState.CANCELLED:
+                self.status_label.setText(tr("status_cancelled", "Canceled"))
+        elif state == DownloadState.PAUSED:
             self.status_label.setObjectName("")
-            self.status_label.setText(tr("tooltip_pause", "Paused"))
-            self.right_status_label.setText("")
+            self.status_label.setText(tr("status_paused", "Paused"))
+            self.right_status_label.clear()
             self.right_status_label.hide()
-            self.status_icon_lbl.setPixmap(get_colored_icon("assets/icons/pause.svg", "#f59e0b").pixmap(14, 14))
-            self.status_icon_lbl.show()
-            self.current_status_icon_path = "assets/icons/pause.svg"
-        else:
+            self._set_status_icon("assets/icons/pause.svg", "#f59e0b")
+        elif state in {DownloadState.PROCESSING, DownloadState.INSPECTING}:
+            self.status_label.setObjectName("StatusLabelActive")
+            self.right_status_label.clear()
+            self.right_status_label.hide()
+            self._set_status_icon("assets/icons/hourglass.svg")
+        elif state == DownloadState.DOWNLOADING:
+            self.status_label.setObjectName("StatusLabelActive")
+            self._set_status_icon("assets/icons/rocket.svg")
+        elif state in {DownloadState.STARTING, DownloadState.RETRYING}:
+            self.status_label.setObjectName("StatusLabelActive")
+            self._set_status_icon("assets/icons/download.svg")
+        elif state == DownloadState.QUEUED:
             self.status_label.setObjectName("")
-            self.status_label.setText(clean_msg)
-            self.right_status_label.setText("")
-            self.right_status_label.hide()
             self.status_icon_lbl.hide()
+            self.current_status_icon_path = None
+            self.right_status_label.clear()
+            self.right_status_label.hide()
 
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
-        self.status_label.style().unpolish(self.status_label)
-        self.status_label.style().polish(self.status_label)
+    def _set_status_icon(self, icon_path, color=None):
+        if color is None:
+            from utils.theme import get_accent_hex
+            color = get_accent_hex()
+        self.status_icon_lbl.setPixmap(get_colored_icon(icon_path, color).pixmap(14, 14))
+        self.status_icon_lbl.show()
+        self.current_status_icon_path = icon_path
+
+    def _show_completed_state(self):
+        self.status_label.setObjectName("StatusLabelDone")
+        self.btn_pause.hide()
+        self.btn_cancel.hide()
+        self.btn_reload.hide()
+        self.btn_play.show()
+        self.btn_open.show()
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+
+        try:
+            main_win = self.window()
+            size_bytes = os.path.getsize(self.save_path) if os.path.exists(self.save_path) else 0
+            size_mb = size_bytes / (1024 * 1024)
+            size_str = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
+
+            from utils.helpers import get_data_path
+            import hashlib
+
+            thumbnail_dir = get_data_path(os.path.join("data", "thumbnails"))
+            os.makedirs(thumbnail_dir, exist_ok=True)
+            url = getattr(self, "url", "N/A")
+            url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
+            thumbnail_path = os.path.join(thumbnail_dir, f"{url_hash}.png")
+
+            if getattr(self, "has_real_thumbnail", False):
+                pixmap = self.thumb_label.pixmap()
+                if pixmap and not pixmap.isNull():
+                    pixmap.save(thumbnail_path, "PNG")
+                else:
+                    thumbnail_path = ""
+            else:
+                thumbnail_path = ""
+
+            self.status_label.setText(
+                f"{tr('status_done', 'Download Completed')} ({size_str})"
+            )
+            self._set_status_icon("assets/icons/check.svg", "#10b981")
+
+            if hasattr(main_win, "page_history"):
+                main_win.page_history.add_to_history(
+                    self.title_label._full_text,
+                    getattr(self, "duration", "00:00"),
+                    size_str,
+                    url,
+                    getattr(self, "media_type", "video"),
+                    thumb_path=thumbnail_path,
+                    save_path=self.save_path,
+                )
+                if hasattr(main_win, "show_notification"):
+                    main_win.show_notification(
+                        tr("status_done", "Download Completed"),
+                        self.title_label._full_text,
+                        self.thumb_label.pixmap(),
+                    )
+        except Exception as error:
+            logger.warning(f"Error handling card completion: {error}")
+
+    def _show_failed_state(self):
+        self.status_label.setObjectName("StatusLabelError")
+        self.btn_pause.hide()
+        self.btn_cancel.hide()
+        self.btn_reload.show()
+        self.btn_play.hide()
+        self.btn_open.hide()
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+        self._set_status_icon("assets/icons/cancel.svg", "#ef4444")
 
     def update_icon_colors(self, icon_color):
         self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg" if self._is_paused else "assets/icons/pause.svg", icon_color))
@@ -429,7 +368,12 @@ class DownloadCard(QFrame):
 
     def reset_for_retry(self):
         """Resets the UI card state to waiting/retry state."""
+        self.download_state = DownloadState.QUEUED
         self.status_label.setText(tr("status_waiting_queue", "⏳ Waiting in queue..."))
+        self.status_icon_lbl.hide()
+        self.current_status_icon_path = None
+        self.right_status_label.clear()
+        self.right_status_label.hide()
         self.p_bar.setValue(0)
         self.btn_reload.hide()
         self.btn_open.hide()
@@ -448,6 +392,23 @@ class DownloadCard(QFrame):
 
     def set_worker(self, worker):
         self.worker = worker
+        metrics_signal = getattr(worker, "progress_details_signal", None)
+        if metrics_signal is not None:
+            try:
+                metrics_signal.disconnect(self.update_download_metrics)
+            except (TypeError, RuntimeError):
+                pass
+            metrics_signal.connect(self.update_download_metrics)
+        state_signal = getattr(worker, "download_state_changed", None)
+        if state_signal is not None:
+            try:
+                state_signal.disconnect(self.update_download_state)
+            except (TypeError, RuntimeError):
+                pass
+            state_signal.connect(self.update_download_state)
+        initial_state = getattr(worker, "download_state", None)
+        if initial_state is not None:
+            self.update_download_state(initial_state)
         if not getattr(self, 'has_real_thumbnail', False) and hasattr(worker, 'thumb_loaded_signal'):
             worker.thumb_loaded_signal.connect(self.update_thumbnail_from_bytes)
             worker.needs_thumbnail = True

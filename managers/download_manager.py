@@ -56,7 +56,13 @@ class DownloadManager(QObject):
                     pass
 
             _safe_disconnect(old_worker.progress_signal)
+            progress_details_signal = getattr(old_worker, "progress_details_signal", None)
+            if progress_details_signal is not None:
+                _safe_disconnect(progress_details_signal)
             _safe_disconnect(old_worker.status_signal)
+            state_signal = getattr(old_worker, "download_state_changed", None)
+            if state_signal is not None:
+                _safe_disconnect(state_signal)
             _safe_disconnect(old_worker.finished_signal)
             _safe_disconnect(old_worker.finished)
             try:

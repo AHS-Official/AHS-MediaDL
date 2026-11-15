@@ -8,6 +8,7 @@ import threading
 from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
+from utils.download_state import DownloadState
 from utils.helpers import get_data_path, clean_ansi, parse_speed_to_bps, resolve_best_subtitle, get_full_language_name
 from utils.logger import logger
 from managers.binary_manager import BinaryManager
@@ -16,6 +17,8 @@ from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
 
 class DownloadWorker(QThread):
     status_signal = pyqtSignal(str)
+    download_state_changed = pyqtSignal(str)
+    progress_details_signal = pyqtSignal(str, str, str)
     progress_signal = pyqtSignal(int)
     finished_signal = pyqtSignal(str)
     thumb_loaded_signal = pyqtSignal(bytes)
@@ -39,6 +42,8 @@ class DownloadWorker(QThread):
         self.is_paused = False
         self.pause_reason = None
         self.is_cancelled = False
+        self.download_state = DownloadState.QUEUED
+        self._state_before_pause = None
         self._preserve_partial_files_on_cancel = False
         self.is_connection_error = False
         self.last_update_time = 0
@@ -67,8 +72,11 @@ class DownloadWorker(QThread):
         if self.is_cancelled:
             return
 
+        if not self.is_paused:
+            self._state_before_pause = self.download_state
         self.is_paused = True
         self.pause_reason = reason if reason in {"manual", "network"} else "manual"
+        self.set_download_state(DownloadState.PAUSED)
         self.state_changed.emit()
 
     def resume(self, expected_reason=None):
@@ -80,6 +88,9 @@ class DownloadWorker(QThread):
 
         self.is_paused = False
         self.pause_reason = None
+        previous_state = self._state_before_pause or DownloadState.DOWNLOADING
+        self._state_before_pause = None
+        self.set_download_state(previous_state)
         self.state_changed.emit()
         return True
 
@@ -95,8 +106,23 @@ class DownloadWorker(QThread):
         self.is_cancelled = True
         self.is_paused = False
         self.pause_reason = None
+        self._state_before_pause = None
+        self.set_download_state(DownloadState.CANCELLED)
         self._kill_proc()
         self.state_changed.emit()
+
+    def set_download_state(self, state):
+        """Publish a lifecycle change without coupling it to display text."""
+        try:
+            state = DownloadState(state)
+        except (TypeError, ValueError):
+            raise ValueError(f"Unsupported download state: {state!r}") from None
+
+        if state == self.download_state:
+            return
+
+        self.download_state = state
+        self.download_state_changed.emit(state.value)
 
     def update_rate_limit(self, new_limit):
         self.current_limit = new_limit
@@ -317,6 +343,7 @@ class DownloadWorker(QThread):
             return
 
         self.subtitle_status = "unavailable"
+        self.set_download_state(DownloadState.INSPECTING)
         self.status_signal.emit(tr("status_inspecting_subs", "🔍 Inspecting subtitles..."))
         from managers.settings_manager import SettingsManager
         mgr = SettingsManager()
@@ -473,6 +500,7 @@ class DownloadWorker(QThread):
             if sub_percent > self.last_percent:
                 self.last_percent = sub_percent
                 self.progress_signal.emit(sub_percent)
+            self.set_download_state(DownloadState.DOWNLOADING)
             self.status_signal.emit(tr("status_downloading_subs", "⏳ Downloading subtitles..."))
             return
 
@@ -488,6 +516,7 @@ class DownloadWorker(QThread):
                     return
             self.last_percent = 99
             self.progress_signal.emit(99)
+            self.set_download_state(DownloadState.PROCESSING)
             self.status_signal.emit(tr("status_processing", "جاري المعالجة..."))
             return
 
@@ -523,8 +552,10 @@ class DownloadWorker(QThread):
             self.progress_signal.emit(display_percent)
             self.current_speed_str = speed_clean
             self.current_speed_bps = self._parse_speed_to_bps(speed_clean)
-            status_text = f"DOWNLOADING | {downloaded_clean} / {total_clean} | {speed_clean} | {eta_clean}"
-            self.status_signal.emit(status_text)
+            self.set_download_state(DownloadState.DOWNLOADING)
+            self.progress_details_signal.emit(
+                f"{downloaded_clean} / {total_clean}", speed_clean, eta_clean
+            )
             self.last_update_time = current_time
             self.last_percent = display_percent
             self.last_raw_percent = percent_raw
@@ -674,6 +705,7 @@ class DownloadWorker(QThread):
     def _execute_download(self, cli_args, video_title):
         try:
             self._load_thumbnail_if_needed()
+            self.set_download_state(DownloadState.STARTING)
             self.status_signal.emit(tr("status_starting", "⏳ Starting download..."))
 
             max_retries = 3
@@ -694,6 +726,7 @@ class DownloadWorker(QThread):
                     if is_network:
                         retry_count += 1
                         if retry_count < max_retries:
+                            self.set_download_state(DownloadState.RETRYING)
                             self.status_signal.emit(tr("status_retrying", "⚠️ Network error. Retrying {attempt}/{max}...").format(attempt=retry_count, max=max_retries))
                             for _ in range(30):
                                 if self.is_cancelled:
@@ -714,12 +747,14 @@ class DownloadWorker(QThread):
             raw_err = str(e)
             err_msg = self.clean_ansi(raw_err)
             if raw_err == "DOWNLOAD_CANCELLED" or err_msg == "DOWNLOAD_CANCELLED":
+                self.set_download_state(DownloadState.CANCELLED)
                 self.status_signal.emit(tr("status_cancelled", "❌ Canceled"))
                 self._cleanup_after_cancellation()
             elif self.sub_lang and ("subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()):
                 logger.warning(f"Subtitle download failed: {err_msg}. Retrying without subtitles...")
                 self.subtitle_status = "failed"
                 self.sub_lang = None
+                self.set_download_state(DownloadState.RETRYING)
                 self.status_signal.emit(tr("status_sub_failed_retrying", "⚠️ Subtitle failed, downloading video..."))
                
                 base_path, _ = os.path.splitext(self.save_path)
@@ -754,6 +789,7 @@ class DownloadWorker(QThread):
                         fallback_fmt = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
 
                     self.save_path = base + new_ext
+                    self.set_download_state(DownloadState.RETRYING)
                     self.status_signal.emit(status_lbl)
 
                     try:
@@ -785,6 +821,7 @@ class DownloadWorker(QThread):
         self._execute_download(cli_args, video_title)
 
     def emit_done_status(self):
+        self.set_download_state(DownloadState.COMPLETED)
         self.current_speed_bps = 0.0
         self.last_percent = 100
         self.progress_signal.emit(100)
@@ -808,11 +845,14 @@ class DownloadWorker(QThread):
     def _handle_download_error(self, raw_err, err_msg):
         err_lower = err_msg.lower()
         if os.path.exists(self.save_path):
+            self.set_download_state(DownloadState.COMPLETED)
             self.status_signal.emit(tr("status_cover_failed", "✅ Downloaded (Warning: Cover failed)"))
         elif any(k in err_lower for k in self.NETWORK_ERRORS):
+            self.set_download_state(DownloadState.FAILED)
             self.is_connection_error = True
             self.status_signal.emit(tr("status_error_conn"))
         else:
+            self.set_download_state(DownloadState.FAILED)
             if "ffmpeg" in err_lower or "ffprobe" in err_lower:
                 self.status_signal.emit(tr("status_ffmpeg_missing", "❌ Error: FFmpeg is missing! Please install FFmpeg to support this format."))
             else:

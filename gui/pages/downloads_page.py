@@ -254,9 +254,8 @@ class DownloadsPage(QWidget):
 
     def action_clear_all(self):
         for widget in reversed(self.get_download_cards()):
-            status_text = getattr(widget.status_label, '_full_text', '') or widget.status_label.text()
             is_finished = is_download_card_finished(
-                status_text,
+                getattr(widget, "download_state", None),
                 open_button_visible=(
                     hasattr(widget, 'btn_open') and not widget.btn_open.isHidden()
                 ),
@@ -274,7 +273,11 @@ class DownloadsPage(QWidget):
                     if not sip.isdeleted(worker):
                         try:
                             worker.progress_signal.disconnect()
+                            if hasattr(worker, "progress_details_signal"):
+                                worker.progress_details_signal.disconnect()
                             worker.status_signal.disconnect()
+                            if hasattr(worker, "download_state_changed"):
+                                worker.download_state_changed.disconnect()
                             worker.finished_signal.disconnect()
                         except Exception:
                             pass
