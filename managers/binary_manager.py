@@ -21,6 +21,7 @@ from typing import Optional, Dict, List, Tuple
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from utils.helpers import get_app_root_dir, get_data_dir
+from utils.locales import tr
 from utils.logger import logger
 
 # Official Download Endpoints
@@ -152,7 +153,7 @@ class BinaryManager:
         """Runs the binary with --version and returns the first line/version token."""
         bin_path = cls.get_binary_path(binary_name)
         if not bin_path or not os.path.exists(bin_path):
-            return "Not Installed"
+            return tr("tools_version_not_installed")
         try:
             kwargs = {}
             if sys.platform == "win32":
@@ -168,7 +169,7 @@ class BinaryManager:
                 return first_line.split()[0] if binary_name == "yt-dlp" else first_line[:30]
         except Exception as e:
             logger.debug(f"Error inspecting version for {binary_name}: {e}")
-        return "Unknown"
+        return tr("tools_version_unknown")
 
     @classmethod
     def update_yt_dlp_binary(cls) -> Tuple[bool, str]:
@@ -300,9 +301,9 @@ class BinaryDownloaderWorker(QThread):
             # 1. Download yt-dlp.exe
             if self.download_yt_dlp:
                 if self.is_cancelled:
-                    self.finished_signal.emit(False, "Cancelled")
+                    self.finished_signal.emit(False, tr("setup_cancelled"))
                     return
-                self.progress_signal.emit(5, "Downloading yt-dlp.exe...")
+                self.progress_signal.emit(5, tr("setup_downloading_ytdlp"))
                 dest_file = os.path.join(target_bin, "yt-dlp.exe")
                 temp_file = dest_file + ".download"
                 self._download_file(YT_DLP_DOWNLOAD_URL, temp_file, weight=30, base_pct=5)
@@ -318,14 +319,14 @@ class BinaryDownloaderWorker(QThread):
             # 2. Download FFmpeg Essentials Zip
             if self.download_ffmpeg:
                 if self.is_cancelled:
-                    self.finished_signal.emit(False, "Cancelled")
+                    self.finished_signal.emit(False, tr("setup_cancelled"))
                     return
-                self.progress_signal.emit(35, "Downloading FFmpeg package...")
+                self.progress_signal.emit(35, tr("setup_downloading_ffmpeg"))
                 zip_temp = os.path.join(target_bin, "ffmpeg_temp.zip")
                 self._download_file(FFMPEG_ESSENTIALS_ZIP_URL, zip_temp, weight=55, base_pct=35)
                 
                 # 3. Extract ffmpeg.exe and ffprobe.exe
-                self.progress_signal.emit(92, "Extracting FFmpeg & FFprobe...")
+                self.progress_signal.emit(92, tr("setup_extracting_ffmpeg"))
                 self._extract_ffmpeg_zip(zip_temp, target_bin)
                 
                 # Clean up zip
@@ -336,8 +337,8 @@ class BinaryDownloaderWorker(QThread):
                     pass
                 self.step_finished_signal.emit("ffmpeg")
 
-            self.progress_signal.emit(100, "Setup complete!")
-            self.finished_signal.emit(True, "All tools installed successfully!")
+            self.progress_signal.emit(100, tr("setup_complete"))
+            self.finished_signal.emit(True, tr("setup_complete"))
         except Exception as e:
             logger.error(f"Binary setup error: {e}")
             self.finished_signal.emit(False, str(e))
@@ -367,7 +368,9 @@ class BinaryDownloaderWorker(QThread):
                         speed_mb = (downloaded / (1024 * 1024)) / (elapsed if elapsed > 0 else 1)
                         mb_down = downloaded / (1024 * 1024)
                         mb_total = total_size / (1024 * 1024)
-                        status_str = f"Downloading... {mb_down:.1f}MB / {mb_total:.1f}MB ({speed_mb:.1f} MB/s)"
+                        status_str = tr("setup_download_progress").format(
+                            downloaded=mb_down, total=mb_total, speed=speed_mb
+                        )
                         self.progress_signal.emit(min(95, current_pct), status_str)
 
     def _extract_ffmpeg_zip(self, zip_path: str, target_dir: str):

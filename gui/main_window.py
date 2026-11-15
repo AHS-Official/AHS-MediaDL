@@ -49,8 +49,6 @@ class VideoDownloader(QWidget):
         self.selected_playlist_entries = []
         self.settings_file = self.settings_manager.settings_file
         self.notifications_list = self.notification_manager.notifications_list
-        self.pending_subtitle_reports = []
-        self.pending_fallback_reports = []
         self.last_save_dir = self.settings_manager.get("last_save_dir")
         self.sidebar_expanded = True
         self.bypass_close_event = False
@@ -74,10 +72,10 @@ class VideoDownloader(QWidget):
 
         from PyQt6.QtWidgets import QMenu
         self.tray_menu = QMenu(self)
-        self.action_restore = self.tray_menu.addAction(tr("tray_restore", "Restore Window"))
+        self.action_restore = self.tray_menu.addAction(tr("tray_restore"))
         self.action_restore.triggered.connect(self.restore_window)
         self.tray_menu.addSeparator()
-        self.action_exit = self.tray_menu.addAction(tr("tray_exit", "Exit Application"))
+        self.action_exit = self.tray_menu.addAction(tr("tray_exit"))
         self.action_exit.triggered.connect(self.quit_application)
         self.tray_icon.setContextMenu(self.tray_menu)
         self.tray_icon.activated.connect(self.on_tray_activated)
@@ -110,7 +108,7 @@ class VideoDownloader(QWidget):
         self.lbl_logo.setScaledContents(True)
         self.lbl_logo.setStyleSheet("background: transparent; border: none;")
         self.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
-        self.lbl_logo.setToolTip("AHS-MediaDL — Click to toggle sidebar")
+        self.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
         self.lbl_logo.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_logo.mousePressEvent = lambda e: self.logo_clicked()
         self.header_layout.addWidget(self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -134,7 +132,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addSpacing(10)
         icon_color = get_current_theme_color()
         accent_color = get_accent_hex()
-        self.btn_nav_home = SidebarNavButton(tr("nav_home", "Dashboard"))
+        self.btn_nav_home = SidebarNavButton(tr("nav_home"))
         self.btn_nav_home.setIcon(get_colored_icon("assets/icons/search-lens.svg", accent_color))
         self.btn_nav_home.setIconSize(QSize(20, 20))
         self.btn_nav_home.setFixedHeight(42)
@@ -142,14 +140,14 @@ class VideoDownloader(QWidget):
         self.btn_nav_home.setChecked(True)
         self.btn_nav_home.setToolTip(tr("nav_home"))
         self.btn_nav_home.clicked.connect(lambda: self.ui_manager.change_page(0))
-        self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads", "Downloads"))
+        self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads"))
         self.btn_nav_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_nav_downloads.setIconSize(QSize(20, 20))
         self.btn_nav_downloads.setFixedHeight(42)
         self.btn_nav_downloads.setCheckable(True)
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
         self.btn_nav_downloads.clicked.connect(lambda: self.ui_manager.change_page(1))
-        self.btn_nav_history = SidebarNavButton(tr("nav_history", "History"))
+        self.btn_nav_history = SidebarNavButton(tr("nav_history"))
         self.btn_nav_history.setIcon(get_colored_icon("assets/icons/history.svg", icon_color))
         self.btn_nav_history.setIconSize(QSize(20, 20))
         self.btn_nav_history.setFixedHeight(42)
@@ -160,7 +158,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addWidget(self.btn_nav_downloads)
         sidebar_layout.addWidget(self.btn_nav_history)
         sidebar_layout.addStretch()
-        self.btn_nav_settings = SidebarNavButton(tr("nav_settings", "Settings"))
+        self.btn_nav_settings = SidebarNavButton(tr("nav_settings"))
         self.btn_nav_settings.setIcon(get_colored_icon("assets/icons/settings.svg", icon_color))
         self.btn_nav_settings.setIconSize(QSize(20, 20))
         self.btn_nav_settings.setFixedHeight(42)
@@ -202,13 +200,13 @@ class VideoDownloader(QWidget):
         self.btn_dl_progress = DownloadProgressButton(self)
         self.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", get_current_theme_color()))
         self.btn_dl_progress.setIconSize(QSize(18, 18))
-        self.btn_dl_progress.setToolTip(tr("active_downloads_summary", "Downloads Progress"))
+        self.btn_dl_progress.setToolTip(tr("active_downloads_summary"))
         self.btn_dl_progress.clicked.connect(self.show_downloads_popup)
         top_header_layout.addWidget(self.btn_dl_progress)
         self.btn_bell = NotificationBellButton(self)
         self.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", get_current_theme_color()))
         self.btn_bell.setIconSize(QSize(18, 18))
-        self.btn_bell.setToolTip(tr("notifications_title", "Notifications"))
+        self.btn_bell.setToolTip(tr("notifications_title"))
         self.btn_bell.clicked.connect(self.show_bell_popup)
         top_header_layout.addWidget(self.btn_bell)
         content_layout.addWidget(self.top_header_bar)
@@ -400,34 +398,6 @@ class VideoDownloader(QWidget):
 
     def handle_incoming_url(self, url):
         self.system_manager.handle_incoming_url(url)
-
-    def show_final_downloads_report(self):
-        if not self.pending_subtitle_reports and not self.pending_fallback_reports:
-            return
-        report_text = ""
-        if self.pending_subtitle_reports:
-            report_text += tr("report_subtitles_header")
-            for title, desc_key, lang_name in self.pending_subtitle_reports:
-                if lang_name:
-                    desc = tr(desc_key).format(lang=lang_name)
-                else:
-                    desc = tr(desc_key)
-                report_text += f"• {title}:\n  ← {desc}\n\n"
-        if self.pending_fallback_reports:
-            report_text += tr("report_fallback_header")
-            for title, req, down in self.pending_fallback_reports:
-                desc = tr("report_fallback_desc").format(req=req, down=down)
-                report_text += f"• {title}:\n  ← {desc}\n\n"
-        self.pending_subtitle_reports.clear()
-        self.pending_fallback_reports.clear()
-        from PyQt6.QtWidgets import QMessageBox
-        msg_box = QMessageBox(self)
-        msg_box.setWindowTitle(tr("playlist_detected_title", "تقرير التنزيل النهائي (Download Summary)"))
-        msg_box.setText(report_text.strip())
-        msg_box.setIcon(QMessageBox.Icon.Information)
-        msg_box.setStandardButtons(QMessageBox.StandardButton.Ok)
-        msg_box.button(QMessageBox.StandardButton.Ok).setText(tr("btn_done", "Done"))
-        msg_box.show()
 
     def show_notification(self, title, message, icon=None):
         """ إظهار إشعار سطح المكتب للمستخدم عند اكتمال التنزيل (إذا تم تفعيلها) """
@@ -740,9 +710,9 @@ class VideoDownloader(QWidget):
         self.btn_nav_settings.setToolTip(tr("nav_settings"))
         
         if hasattr(self, 'action_restore') and self.action_restore:
-            self.action_restore.setText(tr("tray_restore", "Restore Window"))
+            self.action_restore.setText(tr("tray_restore"))
         if hasattr(self, 'action_exit') and self.action_exit:
-            self.action_exit.setText(tr("tray_exit", "Exit Application"))
+            self.action_exit.setText(tr("tray_exit"))
 
         pages = [
             getattr(self, 'page_search', None),
@@ -782,20 +752,19 @@ class VideoDownloader(QWidget):
 
         from PyQt6.QtWidgets import QMessageBox
         dialog = QMessageBox(self)
-        dialog.setWindowTitle(tr("confirm_exit_downloads_title", "Downloads in progress"))
+        dialog.setWindowTitle(tr("confirm_exit_downloads_title"))
         dialog.setText(
             tr(
                 "confirm_exit_downloads_message",
-                "There are downloads in progress. Exit and save them to resume next time?",
             )
         )
         dialog.setIcon(QMessageBox.Icon.Warning)
         exit_button = dialog.addButton(
-            tr("btn_exit_save_downloads", "Exit and save downloads"),
+            tr("btn_exit_save_downloads"),
             QMessageBox.ButtonRole.AcceptRole,
         )
         cancel_button = dialog.addButton(
-            tr("btn_cancel", "Cancel"),
+            tr("btn_cancel"),
             QMessageBox.ButtonRole.RejectRole,
         )
         dialog.setDefaultButton(cancel_button)
@@ -887,10 +856,9 @@ class VideoDownloader(QWidget):
             from PyQt6.QtWidgets import QMessageBox
             QMessageBox.critical(
                 self,
-                tr("recovery_save_failed_title", "Could not save download recovery"),
+                tr("recovery_save_failed_title"),
                 tr(
                     "recovery_save_failed_message",
-                    "The recovery information could not be saved. The application will stay open so your downloads are not lost.",
                 ).format(error=e),
             )
             self.is_exiting = False

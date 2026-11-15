@@ -43,12 +43,15 @@ class TestStatusTranslations(unittest.TestCase):
                     with self.subTest(key=key):
                         self.assertIsNone(STATUS_EMOJI_PATTERN.search(value))
 
-    def test_setup_and_report_messages_do_not_contain_presentation_emoji(self):
+    def test_setup_messages_do_not_contain_presentation_emoji(self):
         presentation_keys = (
             "setup_complete",
             "setup_failed",
-            "report_subtitles_header",
-            "report_fallback_header",
+            "setup_downloading_ytdlp",
+            "setup_downloading_ffmpeg",
+            "setup_extracting_ffmpeg",
+            "setup_download_progress",
+            "setup_cancelled",
         )
         for filename in LOCALE_FILES:
             strings = load_locale_strings(filename)
