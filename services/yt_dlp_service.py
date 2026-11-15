@@ -13,22 +13,21 @@ from utils.locales import tr
 from utils.logger import logger
 from utils.helpers import format_bytes, get_video_resolution_label
 from services.binary_manager import BinaryManager
+from utils.settings_protocol import SettingsProvider
 
 
 from typing import Any, Callable
 
-def get_ytdlp_cli_args() -> list[str]:
+def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     """Generates standard CLI flags for cookies, JS runtimes, and extractor arguments."""
     from core.ffmpeg_handler import get_binary_path
-    from managers.settings_manager import SettingsManager
 
     args = ["--no-colors", "--no-warnings"]
-    mgr = SettingsManager()
-    cookies_type = mgr.get("cookies_type", "none")
+    cookies_type = settings.get("cookies_type", "none")
     if cookies_type in ["chrome", "firefox", "edge", "brave", "opera", "safari", "vivaldi"]:
         args += ["--cookies-from-browser", cookies_type]
     elif cookies_type == "custom":
-        custom_path = mgr.get("custom_cookies_path", "")
+        custom_path = settings.get("custom_cookies_path", "")
         if custom_path and os.path.exists(custom_path):
             args += ["--cookies", custom_path]
 
@@ -113,7 +112,12 @@ def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> No
         proc.communicate()
 
 
-def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | None = None) -> dict[str, Any]:
+def run_ytdlp_json(
+    extra_args: list[str],
+    cancel_check: Callable[[], bool] | None = None,
+    *,
+    settings: SettingsProvider,
+) -> dict[str, Any]:
     """
     Executes yt-dlp.exe with --dump-single-json and parses the stdout JSON dict.
     Supports cancellation polling and hides console window on Windows.
@@ -122,7 +126,7 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
     if not ytdlp_path:
         raise Exception(tr("error_ytdlp_missing"))
 
-    cmd = [ytdlp_path] + get_ytdlp_cli_args() + extra_args + ["--dump-single-json"]
+    cmd = [ytdlp_path] + get_ytdlp_cli_args(settings) + extra_args + ["--dump-single-json"]
 
     startupinfo = None
     creationflags = 0
@@ -266,6 +270,8 @@ def run_ytdlp_json_stream(
     extra_args: list[str],
     on_item: Callable[[dict[str, Any]], None],
     cancel_check: Callable[[], bool] | None = None,
+    *,
+    settings: SettingsProvider,
 ) -> int:
     """Stream one yt-dlp JSON object per video without buffering the playlist.
 
@@ -279,7 +285,7 @@ def run_ytdlp_json_stream(
             "error_ytdlp_missing",
         ))
 
-    cmd = [ytdlp_path] + get_ytdlp_cli_args() + extra_args + ["--dump-json"]
+    cmd = [ytdlp_path] + get_ytdlp_cli_args(settings) + extra_args + ["--dump-json"]
 
     startupinfo = None
     creationflags = 0
@@ -444,8 +450,9 @@ class SearchWorker(QThread):
     results_signal = pyqtSignal(list)
     error_signal = pyqtSignal(str)
 
-    def __init__(self, query, video_offset=1, playlist_offset=1):
+    def __init__(self, query, video_offset=1, playlist_offset=1, *, settings: SettingsProvider):
         super().__init__()
+        self.settings = settings
         self.query = query
         self.video_offset = video_offset
         self.playlist_offset = playlist_offset
@@ -462,7 +469,7 @@ class SearchWorker(QThread):
             video_query = f"ytsearch500:{self.query}"
             v_items = f"{self.video_offset}:{self.video_offset + 9}"
             v_args = ["--flat-playlist", "--playlist-items", v_items, video_query]
-            info = run_ytdlp_json(v_args, cancel_check=lambda: self._is_cancelled)
+            info = run_ytdlp_json(v_args, cancel_check=lambda: self._is_cancelled, settings=self.settings)
             if self._is_cancelled:
                 return
             videos = []
@@ -499,7 +506,7 @@ class SearchWorker(QThread):
             playlist_query = f"https://www.youtube.com/results?search_query={encoded_query}&sp=EgIQAw%253D%253D"
             p_items = f"{self.playlist_offset}:{self.playlist_offset + 4}"
             p_args = ["--flat-playlist", "--playlist-items", p_items, playlist_query]
-            info_p = run_ytdlp_json(p_args, cancel_check=lambda: self._is_cancelled)
+            info_p = run_ytdlp_json(p_args, cancel_check=lambda: self._is_cancelled, settings=self.settings)
             if self._is_cancelled:
                 return
             playlists = []
@@ -543,8 +550,9 @@ class SearchWorker(QThread):
                 self.error_signal.emit(str(e))
 
 class SingleInspectRunnable(QRunnable):
-    def __init__(self, index, url, callback, cancel_check: Callable[[], bool] | None = None):
+    def __init__(self, index, url, callback, cancel_check: Callable[[], bool] | None = None, *, settings: SettingsProvider):
         super().__init__()
+        self.settings = settings
         self.index = index
         self.url = url
         self.callback = callback
@@ -564,6 +572,7 @@ class SingleInspectRunnable(QRunnable):
             info = run_ytdlp_json(
                 ["--flat-playlist", clean_url],
                 cancel_check=self.cancel_check,
+                settings=self.settings,
             )
             if self._is_cancelled():
                 return
@@ -586,8 +595,9 @@ class InspectWorker(QThread):
     thumbnail_signal = pyqtSignal(bytes)
     error_signal = pyqtSignal(str)
 
-    def __init__(self, url):
+    def __init__(self, url, *, settings: SettingsProvider):
         super().__init__()
+        self.settings = settings
         self.url = url
         self._is_cancelled = False
 
@@ -614,9 +624,7 @@ class InspectWorker(QThread):
         if self._is_cancelled:
             return
 
-        from managers.settings_manager import SettingsManager
-        mgr = SettingsManager()
-        show_thumbnails = mgr.get("show_thumbnails", True)
+        show_thumbnails = self.settings.get("show_thumbnails", True)
 
         if isinstance(self.url, list):
             title = tr("packages_title")
@@ -651,13 +659,14 @@ class InspectWorker(QThread):
             cancel_check = lambda: self._is_cancelled
             for i, item_url in enumerate(self.url):
                 runnable = SingleInspectRunnable(
-                    i, item_url, on_inspect_complete, cancel_check=cancel_check
+                    i, item_url, on_inspect_complete, cancel_check=cancel_check,
+                    settings=self.settings,
                 )
                 pool.start(runnable)
             pool.waitForDone()
             return
 
-        limit = mgr.get("mix_playlist_limit", 50)
+        limit = self.settings.get("mix_playlist_limit", 50)
         is_auto_playlist = False
         if isinstance(self.url, str):
             url_upper = self.url.upper()
@@ -770,6 +779,7 @@ class InspectWorker(QThread):
                 extra_args,
                 collect_json_item,
                 cancel_check=lambda: self._is_cancelled,
+                settings=self.settings,
             )
             if self._is_cancelled:
                 return
@@ -804,6 +814,7 @@ class InspectWorker(QThread):
                 info = run_ytdlp_json(
                     extra_args,
                     cancel_check=lambda: self._is_cancelled,
+                    settings=self.settings,
                 )
                 if self._is_cancelled:
                     return

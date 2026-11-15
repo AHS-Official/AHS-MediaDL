@@ -76,7 +76,10 @@ class DownloadManager(QObject):
             except RuntimeError:
                 pass
 
-        worker = DownloadWorker(url, format_code, save_path, sub_lang, is_playlist_sub, thumbnail_url=thumbnail_url)
+        worker = DownloadWorker(
+            url, format_code, save_path, sub_lang, is_playlist_sub,
+            thumbnail_url=thumbnail_url, settings=self.settings,
+        )
         self._track_worker(worker)
         self.waiting_workers.insert(0, worker)
         self.worker_added.emit(worker)
@@ -91,11 +94,11 @@ class DownloadManager(QObject):
         if hasattr(card, "reset_for_retry"):
             card.reset_for_retry()
         else:
-            card.status_label.setText(tr("status_waiting_queue", "Waiting in queue..."))
+            card.status_label.setText(tr("status_waiting_queue"))
             card.p_bar.setValue(0)
             card.btn_reload.hide()
             card.btn_open.hide()
-            card.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
+            card.btn_pause.setToolTip(tr("tooltip_pause"))
             card.btn_pause.show()
             card.btn_cancel.show()
 

@@ -12,6 +12,11 @@ except ImportError:
     PYQT6_AVAILABLE = False
 
 
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
 @unittest.skipUnless(
     PYQT6_AVAILABLE and os.name == "posix",
     "PyQt6 and POSIX process groups are required",
@@ -20,7 +25,8 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
     def setUp(self):
         self.app = QApplication.instance() or QApplication([])
         self.worker = DownloadWorker(
-            "https://example.test/video", "best", "/tmp/ahs-process-group-test.mp4"
+            "https://example.test/video", "best", "/tmp/ahs-process-group-test.mp4",
+            settings=_SettingsStub(),
         )
 
     @patch("core.downloader.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")

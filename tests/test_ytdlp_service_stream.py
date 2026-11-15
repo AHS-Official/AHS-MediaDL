@@ -18,6 +18,14 @@ except ImportError:
     PYQT6_AVAILABLE = False
 
 
+class _SettingsStub:
+    def __init__(self, **values):
+        self.values = values
+
+    def get(self, key, default=None):
+        return self.values.get(key, default)
+
+
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for yt-dlp service tests")
 class TestYtDlpJsonStream(unittest.TestCase):
     def _run_python_script(self, script, on_item, cancel_check=None):
@@ -25,7 +33,10 @@ class TestYtDlpJsonStream(unittest.TestCase):
             patch("services.yt_dlp_service.BinaryManager.get_binary_path", return_value=sys.executable),
             patch("services.yt_dlp_service.get_ytdlp_cli_args", return_value=[]),
         ):
-            return run_ytdlp_json_stream(["-c", script], on_item, cancel_check=cancel_check)
+            return run_ytdlp_json_stream(
+                ["-c", script], on_item, cancel_check=cancel_check,
+                settings=_SettingsStub(),
+            )
 
     def test_emits_json_records_in_order_while_process_is_running(self):
         script = (
@@ -120,6 +131,7 @@ class TestYtDlpJsonStream(unittest.TestCase):
                     ["-c", parent_script],
                     on_item,
                     cancel_check=lambda: bool(cancel_requested),
+                    settings=_SettingsStub(),
                 )
 
             time.sleep(1.0)
@@ -133,17 +145,15 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def _run_worker(self, worker, streamed_items, show_thumbnails=False, fallback=None):
-        settings = patch("managers.settings_manager.SettingsManager")
         stream = patch("services.yt_dlp_service.run_ytdlp_json_stream")
         legacy = patch("services.yt_dlp_service.run_ytdlp_json", return_value=fallback)
-        settings_mock = settings.start()
         stream_mock = stream.start()
         legacy_mock = legacy.start()
-        settings_mock.return_value.get.side_effect = (
-            lambda key, default=None: show_thumbnails if key == "show_thumbnails" else 50
+        worker.settings = _SettingsStub(
+            show_thumbnails=show_thumbnails, mix_playlist_limit=50
         )
 
-        def emit_records(_args, callback, cancel_check=None):
+        def emit_records(_args, callback, cancel_check=None, *, settings):
             for item in streamed_items:
                 callback(item)
             return len(streamed_items)
@@ -152,13 +162,12 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         try:
             worker.run()
         finally:
-            settings.stop()
             stream.stop()
             legacy.stop()
         return stream_mock, legacy_mock
 
     def test_playlist_metadata_is_compacted_and_order_preserved(self):
-        worker = InspectWorker("https://example.test/playlist")
+        worker = InspectWorker("https://example.test/playlist", settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50))
         emitted = []
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
         records = [
@@ -214,7 +223,7 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         legacy_mock.assert_not_called()
 
     def test_auto_playlist_limit_is_preserved_with_lazy_extraction(self):
-        worker = InspectWorker("https://www.youtube.com/watch?v=seed&list=RDexample")
+        worker = InspectWorker("https://www.youtube.com/watch?v=seed&list=RDexample", settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50))
         emitted = []
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
         records = [{
@@ -236,7 +245,7 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         legacy_mock.assert_not_called()
 
     def test_single_video_still_uses_full_metadata_record(self):
-        worker = InspectWorker("https://example.test/video")
+        worker = InspectWorker("https://example.test/video", settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50))
         emitted = []
         worker.result_signal.connect(lambda *args: emitted.append(args))
         item = {
@@ -269,7 +278,7 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         legacy_mock.assert_not_called()
 
     def test_empty_playlist_uses_legacy_empty_result_fallback(self):
-        worker = InspectWorker("https://example.test/empty-playlist")
+        worker = InspectWorker("https://example.test/empty-playlist", settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50))
         emitted = []
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
 

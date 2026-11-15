@@ -11,6 +11,7 @@ import queue
 from utils.locales import tr
 from utils.helpers import get_data_path, convert_to_lrc
 from utils.logger import logger
+from utils.settings_protocol import SettingsProvider
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -471,7 +472,7 @@ def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, emb
                 logger.error(f"Video subtitle conversion failed: {e}")
     return save_path
 
-def process_download_post_processing(worker, save_path, sub_lang, format_code, cancel_check=None):
+def process_download_post_processing(worker, save_path, sub_lang, format_code, *, settings: SettingsProvider, cancel_check=None):
     """
     يقوم بمعالجة ودمج ملفات الترجمة وتحويل الصيغ للصوت والفيديو باستخدام FFmpeg بعد اكتمال التنزيل.
     يقوم بتحديث واجهة المستخدم عبر إرسال إشارات الحالة من خلال الـ worker الممرر.
@@ -496,14 +497,12 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, c
             else:
                 worker.subtitle_status = "failed"
 
-    from managers.settings_manager import SettingsManager
-    mgr = SettingsManager()
-    embed_subtitles = mgr.get("embed_subtitles", False)
-    autoplay_subtitles = mgr.get("autoplay_subtitles", False)
-    external_sub_format = mgr.get("external_sub_format", "srt")
-    audio_sub_format = mgr.get("audio_sub_format", "lrc")
-    embed_audio_sub = mgr.get("embed_audio_sub", False)
-    audio_container = mgr.get("audio_container", "mp3")
+    embed_subtitles = settings.get("embed_subtitles", False)
+    autoplay_subtitles = settings.get("autoplay_subtitles", False)
+    external_sub_format = settings.get("external_sub_format", "srt")
+    audio_sub_format = settings.get("audio_sub_format", "lrc")
+    embed_audio_sub = settings.get("embed_audio_sub", False)
+    audio_container = settings.get("audio_container", "mp3")
 
     if format_code.startswith("audio:"):
         save_path = _convert_and_extract_audio(worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check)

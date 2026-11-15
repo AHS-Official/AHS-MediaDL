@@ -9,12 +9,18 @@ except ImportError:
     PYQT6_AVAILABLE = False
 
 
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker")
 class TestDownloadWorkerShutdown(unittest.TestCase):
     def setUp(self):
         self.app = QApplication.instance() or QApplication([])
         self.worker = DownloadWorker(
-            "https://example.test/video", "best", "/tmp/ahs-shutdown-test.mp4"
+            "https://example.test/video", "best", "/tmp/ahs-shutdown-test.mp4",
+            settings=_SettingsStub(),
         )
         self.worker.cleanup_files = Mock()
 

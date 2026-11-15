@@ -73,6 +73,7 @@ class TestDownloadController(unittest.TestCase):
             sub_lang=None,
             is_playlist_sub=False,
             thumbnail_url="https://example.test/thumb.jpg",
+            settings=app.settings_manager,
         )
 
 

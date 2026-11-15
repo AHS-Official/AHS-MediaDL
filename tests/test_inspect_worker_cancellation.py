@@ -9,6 +9,11 @@ except ImportError:
     PYQT6_AVAILABLE = False
 
 
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required")
 class TestSingleInspectRunnableCancellation(unittest.TestCase):
     @classmethod
@@ -19,16 +24,18 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
         callback = Mock()
         cancel_check = Mock(return_value=False)
         info = {"id": "video-1", "title": "Example", "duration": 42}
+        settings = _SettingsStub()
 
         with patch("services.yt_dlp_service.run_ytdlp_json", return_value=info) as run_json:
             runnable = SingleInspectRunnable(
-                3, "dl: https://example.test/video", callback, cancel_check
+                3, "dl: https://example.test/video", callback, cancel_check, settings=settings
             )
             runnable.run()
 
         run_json.assert_called_once_with(
             ["--flat-playlist", "https://example.test/video"],
             cancel_check=cancel_check,
+            settings=settings,
         )
         callback.assert_called_once_with(
             3, "video-1", "Example", "https://example.test/video", 42
@@ -38,7 +45,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
         callback = Mock()
         with patch("services.yt_dlp_service.run_ytdlp_json") as run_json:
             runnable = SingleInspectRunnable(
-                0, "https://example.test/video", callback, lambda: True
+                0, "https://example.test/video", callback, lambda: True, settings=_SettingsStub()
             )
             runnable.run()
 
@@ -62,6 +69,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
                 "https://example.test/video",
                 callback,
                 lambda: state["cancelled"],
+                settings=_SettingsStub(),
             )
             runnable.run()
 
@@ -74,7 +82,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
             side_effect=RuntimeError("network error"),
         ):
             runnable = SingleInspectRunnable(
-                2, "https://example.test/video", callback, lambda: False
+                2, "https://example.test/video", callback, lambda: False, settings=_SettingsStub()
             )
             runnable.run()
 
@@ -97,7 +105,7 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
         worker = InspectWorker([
             "https://example.test/one",
             "https://example.test/two",
-        ])
+        ], settings=_SettingsStub())
         emitted = []
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
         pool_instances = []
@@ -120,10 +128,8 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
 
         with (
             patch("services.yt_dlp_service.QThreadPool", CancellingThreadPool),
-            patch("managers.settings_manager.SettingsManager") as settings,
             patch("services.yt_dlp_service.run_ytdlp_json") as run_json,
         ):
-            settings.return_value.get.return_value = True
             worker.run()
 
         self.assertEqual(len(pool_instances), 1)

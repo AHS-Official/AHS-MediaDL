@@ -743,7 +743,7 @@ class SearchPage(QWidget):
             self.skeleton_card.show()
         self.result_stack.setCurrentIndex(0)
 
-        self.inspect_worker = InspectWorker(url)
+        self.inspect_worker = InspectWorker(url, settings=self.main_app.settings_manager)
         self.inspect_worker.result_signal.connect(self.on_inspect_success)
         self.inspect_worker.playlist_signal.connect(self.on_playlist_success)
         self.inspect_worker.error_signal.connect(self.on_inspect_error)
@@ -861,7 +861,7 @@ class SearchPage(QWidget):
         self.guide_dashboard.hide()
         self.result_stack.setCurrentIndex(0)
 
-        self.inspect_worker = InspectWorker(urls)
+        self.inspect_worker = InspectWorker(urls, settings=self.main_app.settings_manager)
         self.inspect_worker.result_signal.connect(self.on_inspect_success)
         self.inspect_worker.playlist_signal.connect(self.on_playlist_success)
         self.inspect_worker.error_signal.connect(self.on_inspect_error)
@@ -1042,7 +1042,10 @@ class SearchPage(QWidget):
         self.download_btn.hide()
         self.result_stack.setCurrentIndex(2)
 
-        self.search_worker = SearchWorker(self.current_query, self.video_offset, self.playlist_offset)
+        self.search_worker = SearchWorker(
+            self.current_query, self.video_offset, self.playlist_offset,
+            settings=self.main_app.settings_manager,
+        )
         self.search_worker.results_signal.connect(self.on_search_success)
         self.search_worker.error_signal.connect(self.on_search_error)
         self.search_worker.finished.connect(self.on_search_finished)
@@ -1066,7 +1069,10 @@ class SearchPage(QWidget):
         
         self.video_offset += 10
         self.playlist_offset += 5
-        self.search_worker = SearchWorker(self.current_query, self.video_offset, self.playlist_offset)
+        self.search_worker = SearchWorker(
+            self.current_query, self.video_offset, self.playlist_offset,
+            settings=self.main_app.settings_manager,
+        )
         self.search_worker.results_signal.connect(self.on_load_more_success)
         self.search_worker.error_signal.connect(self.on_search_error)
         self.search_worker.finished.connect(self.on_search_finished)

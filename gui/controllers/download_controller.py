@@ -46,6 +46,7 @@ class DownloadController:
             sub_lang=sub_lang,
             is_playlist_sub=is_playlist_sub,
             thumbnail_url=thumbnail_url,
+            settings=main_app.settings_manager,
         )
         card.attach_worker(worker)
 

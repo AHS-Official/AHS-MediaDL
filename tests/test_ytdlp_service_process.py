@@ -11,6 +11,11 @@ except ImportError:
     PYQT6_AVAILABLE = False
 
 
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
 @unittest.skipUnless(
     PYQT6_AVAILABLE and os.name == "posix",
     "PyQt6 and POSIX process groups are required",
@@ -28,7 +33,7 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
             return_value=process,
         ) as popen:
             with self.assertRaisesRegex(Exception, "CANCELLED"):
-                run_ytdlp_json(["https://example.test/video"], cancel_check=cancel_check)
+                run_ytdlp_json(["https://example.test/video"], cancel_check=cancel_check, settings=_SettingsStub())
         return popen
 
     def test_service_process_starts_in_a_new_session(self):
@@ -47,7 +52,7 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
             "services.yt_dlp_service.subprocess.Popen",
             return_value=process,
         ) as popen:
-            result = run_ytdlp_json(["https://example.test/video"])
+            result = run_ytdlp_json(["https://example.test/video"], settings=_SettingsStub())
 
         self.assertEqual(result["id"], "test")
         self.assertTrue(popen.call_args.kwargs["start_new_session"])

@@ -28,6 +28,11 @@ class FakeResponse:
         return self.data
 
 
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker thumbnail tests")
 class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
     @classmethod
@@ -40,6 +45,7 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
             "best",
             "/tmp/video.mp4",
             thumbnail_url=thumbnail_url,
+            settings=_SettingsStub(),
         )
         worker.needs_thumbnail = True
         worker._run_download_process = Mock()
@@ -76,7 +82,9 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         ) as open_url:
             worker._execute_download([], "Video")
 
-        extract.assert_called_once_with(["--flat-playlist", worker.url])
+        extract.assert_called_once_with(
+            ["--flat-playlist", worker.url], settings=worker.settings
+        )
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, "https://img.example.test/fallback.jpg")
         self.assertEqual(received, [b"fallback-bytes"])
@@ -100,6 +108,8 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
 
         card = MagicMock()
         app = MagicMock()
+        settings = _SettingsStub()
+        app.settings_manager = settings
         thumbnail_url = "https://img.example.test/from-metadata.jpg"
 
         with patch("gui.components.cards.DownloadCard", return_value=card), patch(
@@ -115,6 +125,7 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
 
         self.assertEqual(card.thumbnail_url, thumbnail_url)
         self.assertEqual(worker_factory.call_args.kwargs["thumbnail_url"], thumbnail_url)
+        self.assertIs(worker_factory.call_args.kwargs["settings"], settings)
 
 
 if __name__ == "__main__":

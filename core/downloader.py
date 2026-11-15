@@ -20,6 +20,7 @@ from utils.helpers import (
 from utils.logger import logger
 from services.binary_manager import BinaryManager
 from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
+from utils.settings_protocol import SettingsProvider
 
 
 class DownloadWorker(QThread):
@@ -39,8 +40,9 @@ class DownloadWorker(QThread):
         "ssl error", "sslerror"
     ]
 
-    def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
+    def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None, *, settings: SettingsProvider):
         super().__init__()
+        self.settings = settings
         self.url = url
         self.format_code = format_code
         self.save_path = save_path
@@ -352,15 +354,13 @@ class DownloadWorker(QThread):
         self.subtitle_status = "unavailable"
         self.set_download_state(DownloadState.INSPECTING)
         self.status_signal.emit(tr("status_inspecting_subs"))
-        from managers.settings_manager import SettingsManager
-        mgr = SettingsManager()
-        primary_sub_lang = mgr.get("primary_sub_lang", "ar")
-        secondary_sub_lang = mgr.get("secondary_sub_lang", "en")
-        fallback_enabled = mgr.get("download_any_sub_fallback", False)
+        primary_sub_lang = self.settings.get("primary_sub_lang", "ar")
+        secondary_sub_lang = self.settings.get("secondary_sub_lang", "en")
+        fallback_enabled = self.settings.get("download_any_sub_fallback", False)
         subtitles_dict = {}
 
         try:
-            info = run_ytdlp_json(["--flat-playlist", self.url])
+            info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
             if info.get('_type') == 'playlist':
                 entries = info.get('entries')
                 if entries and len(entries) > 0:
@@ -393,7 +393,7 @@ class DownloadWorker(QThread):
             self.sub_lang = None
             
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
-        args = get_ytdlp_cli_args()
+        args = get_ytdlp_cli_args(self.settings)
         args += [
             "-o", f"{base_path}.%(ext)s",
             "--no-colors",
@@ -425,9 +425,7 @@ class DownloadWorker(QThread):
         fmt = format_override or self.format_code
         if fmt.startswith("audio:"):
             parts = fmt.split(":")
-            from managers.settings_manager import SettingsManager
-            mgr = SettingsManager()
-            audio_container = mgr.get("audio_container", "mp3")
+            audio_container = self.settings.get("audio_container", "mp3")
             if len(parts) == 4:
                 _, format_id, orig_ext, bitrate = parts
             elif len(parts) == 3:
@@ -448,9 +446,7 @@ class DownloadWorker(QThread):
                 "--audio-quality", str(bitrate),
             ]
         else:
-            from managers.settings_manager import SettingsManager
-            mgr = SettingsManager()
-            quality_fallback = mgr.get("quality_fallback", True)
+            quality_fallback = self.settings.get("quality_fallback", True)
             if not quality_fallback and "<=" in fmt:
                 strict_format = fmt.replace('<=', '=')
                 if strict_format.endswith('/best'):
@@ -662,6 +658,7 @@ class DownloadWorker(QThread):
             return
         self.save_path = process_download_post_processing(
             self, self.save_path, self.sub_lang, self.format_code,
+            settings=self.settings,
             cancel_check=lambda: getattr(self, 'is_cancelled', False)
         )
         if self.is_cancelled:
@@ -690,7 +687,7 @@ class DownloadWorker(QThread):
             info = None
             if not thumbnail_url:
                 # Older call sites and restored downloads may not have retained metadata.
-                info = run_ytdlp_json(["--flat-playlist", self.url])
+                info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
                 thumbnail_url = (info.get('thumbnail') or "").strip()
 
             if not thumbnail_url:
