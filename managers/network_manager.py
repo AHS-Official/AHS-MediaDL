@@ -2,7 +2,7 @@ import logging
 import socket
 import time
 from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QRunnable, QThreadPool
-from managers.settings_manager import SettingsManager
+from utils.settings_protocol import MutableSettingsProvider
 
 
 logger = logging.getLogger(__name__)
@@ -139,13 +139,19 @@ class NetworkTracker(QObject):
             cls._instance = super(NetworkTracker, cls).__new__(cls)
         return cls._instance
 
-    def __init__(self):
+    def __init__(self, settings: MutableSettingsProvider):
+        if settings is None:
+            raise ValueError("NetworkTracker requires a settings provider")
         if self.__class__._initialized:
+            if self.settings is not settings:
+                raise RuntimeError(
+                    "NetworkTracker is already initialized with another settings provider"
+                )
             return
         super().__init__()
         self.__class__._initialized = True
-        
-        self.settings = SettingsManager()
+
+        self.settings = settings
         self.session_rx = 0
         self.all_time_rx = self.settings.get("all_time_rx", 0)
         self.current_rx_speed = 0

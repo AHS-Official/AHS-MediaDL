@@ -18,7 +18,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QLinearGradient, QPainterPath
 from utils.locales import tr
 from utils.theme import get_accent_hex, hex_to_rgb
 from managers.network_manager import NetworkTracker
-from managers.settings_manager import SettingsManager
+from utils.settings_protocol import MutableSettingsProvider, SettingsProvider
 
 
 class NotificationsPopup(QFrame):
@@ -43,7 +43,7 @@ class NotificationsPopup(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
-        header_lbl = QLabel(tr("notifications_title", "Recent Notifications"))
+        header_lbl = QLabel(tr("notifications_title"))
         font = header_lbl.font()
         font.setBold(True)
         font.setPointSize(font.pointSize() + 1)
@@ -75,7 +75,7 @@ class NotificationsPopup(QFrame):
                 item.widget().deleteLater()
         notifs = getattr(self.main_app, 'notifications_list', [])
         if not notifs:
-            empty_lbl = QLabel(tr("no_new_notifications", "No notifications yet"))
+            empty_lbl = QLabel(tr("no_new_notifications"))
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty_lbl.setStyleSheet("color: #64748b; margin-top: 20px; background: transparent; border: none;")
             self.list_layout.addWidget(empty_lbl)
@@ -140,7 +140,7 @@ class DownloadsPopup(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(12)
-        self.empty_lbl = QLabel(tr("no_downloads", "لا توجد تحميلات"))
+        self.empty_lbl = QLabel(tr("no_downloads"))
         self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_lbl.setStyleSheet("color: #64748b; font-weight: bold; font-size: 14px; background: transparent; border: none; padding: 15px 0px;")
         layout.addWidget(self.empty_lbl)
@@ -173,9 +173,9 @@ class DownloadsPopup(QFrame):
         """)
         layout.addWidget(self.p_bar)
         bottom_layout = QHBoxLayout()
-        self.speed_lbl = QLabel(tr("total_speed", "Total Speed: 0 KB/s"))
+        self.speed_lbl = QLabel(tr("total_speed"))
         self.speed_lbl.setStyleSheet("font-size: 11px; color: gray; background: transparent; border: none;")
-        self.eta_lbl = QLabel(tr("time_left", "Time Left: N/A"))
+        self.eta_lbl = QLabel(tr("time_left"))
         self.eta_lbl.setStyleSheet("font-size: 11px; color: gray; background: transparent; border: none;")
         self.eta_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         bottom_layout.addWidget(self.speed_lbl)
@@ -240,7 +240,7 @@ class DownloadsPopup(QFrame):
             speed_str = f"{total_speed_bytes / 1024:.1f} KB/s"
         else:
             speed_str = f"{total_speed_bytes:.0f} B/s"
-        self.speed_lbl.setText(f"{tr('total_speed', 'Total Speed')}: {speed_str}")
+        self.speed_lbl.setText(f"{tr('total_speed')}: {speed_str}")
         if max_eta_seconds > 0 and active_count > 0:
             h = max_eta_seconds // 3600
             m = (max_eta_seconds % 3600) // 60
@@ -251,16 +251,17 @@ class DownloadsPopup(QFrame):
                 eta_str = f"{m:02d}:{s:02d}"
         else:
             eta_str = "N/A"
-        self.eta_lbl.setText(f"{tr('time_left', 'Time Left')}: {eta_str}")
+        self.eta_lbl.setText(f"{tr('time_left')}: {eta_str}")
 
 
 class InteractiveToast(QWidget):
 
-    def __init__(self, title, message, url, callback, parent_win=None):
+    def __init__(self, title, message, url, callback, parent_win=None, settings_provider: SettingsProvider | None = None):
         super().__init__()
         self.url = url
         self.callback = callback
         self.parent_win = parent_win
+        self.settings_provider = settings_provider or getattr(parent_win, "settings_manager", None)
         self.initUI(title, message)
 
     def initUI(self, title, message):
@@ -273,7 +274,7 @@ class InteractiveToast(QWidget):
         frame = QFrame(self)
         frame.setObjectName("ToastFrame")
 
-        theme = SettingsManager().get("theme", "auto")
+        theme = self.settings_provider.get("theme", "auto") if self.settings_provider else "auto"
         if theme == "auto":
             from utils.helpers import detect_system_theme
             theme = detect_system_theme()
@@ -312,7 +313,7 @@ class InteractiveToast(QWidget):
         frame_layout.addWidget(msg_lbl)
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
-        self.btn_yes = QPushButton(tr("btn_yes", "Yes"))
+        self.btn_yes = QPushButton(tr("btn_yes"))
         self.btn_yes.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_yes.setFixedSize(80, 26)
         self.btn_yes.setStyleSheet(f"""
@@ -325,7 +326,7 @@ class InteractiveToast(QWidget):
             }}
         """)
         self.btn_yes.clicked.connect(self.accept)
-        self.btn_no = QPushButton(tr("btn_no", "No"))
+        self.btn_no = QPushButton(tr("btn_no"))
         self.btn_no.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_no.setFixedSize(80, 26)
         if theme == "dark":
@@ -462,13 +463,16 @@ class NetworkChartWidget(QWidget):
 
 
 class NetworkStatsDialog(QFrame):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, settings_provider: MutableSettingsProvider | None = None):
         super().__init__(parent)
+        self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
+        if self.settings_provider is None:
+            raise ValueError("NetworkStatsDialog requires a settings provider")
         self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(300)
         
-        self.tracker = NetworkTracker()
+        self.tracker = NetworkTracker(self.settings_provider)
         self._setup_ui()
         
         self.update_timer = QTimer(self)
@@ -476,10 +480,9 @@ class NetworkStatsDialog(QFrame):
         
     def _setup_ui(self):
         accent_hex = get_accent_hex()
-        from managers.settings_manager import SettingsManager
         from utils.helpers import detect_system_theme
-        
-        theme = SettingsManager().get("theme", "auto")
+
+        theme = self.settings_provider.get("theme", "auto")
         if theme == "auto":
             theme = detect_system_theme()
         is_dark = (theme == "dark")
@@ -514,7 +517,7 @@ class NetworkStatsDialog(QFrame):
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
         
-        header = QLabel(tr("network_stats_title", "Network Activity"))
+        header = QLabel(tr("network_stats_title"))
         header.setObjectName("Title")
         layout.addWidget(header)
         
@@ -538,7 +541,7 @@ class NetworkStatsDialog(QFrame):
         layout.addWidget(line)
         
         session_layout = QHBoxLayout()
-        lbl_sess = QLabel(tr("network_session", "Session Data:"))
+        lbl_sess = QLabel(tr("network_session"))
         lbl_sess.setObjectName("SubTitle")
         self.lbl_session_data = QLabel("0 MB")
         self.lbl_session_data.setObjectName("Value")
@@ -548,7 +551,7 @@ class NetworkStatsDialog(QFrame):
         layout.addLayout(session_layout)
         
         alltime_layout = QHBoxLayout()
-        lbl_at = QLabel(tr("network_all_time", "All-Time Data:"))
+        lbl_at = QLabel(tr("network_all_time"))
         lbl_at.setObjectName("SubTitle")
         self.lbl_alltime_data = QLabel("0 MB")
         self.lbl_alltime_data.setObjectName("Value")
@@ -583,10 +586,9 @@ class NetworkStatsDialog(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         
-        from managers.settings_manager import SettingsManager
         from utils.helpers import detect_system_theme
-        
-        theme = SettingsManager().get("theme", "auto")
+
+        theme = self.settings_provider.get("theme", "auto")
         if theme == "auto":
             theme = detect_system_theme()
         is_dark = (theme == "dark")

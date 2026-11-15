@@ -99,6 +99,7 @@ class SystemController:
             normalized_text,
             self.handle_incoming_url,
             self.mw,
+            settings_provider=self.mw.settings_manager,
         )
         self.mw._clip_toast.show()
 

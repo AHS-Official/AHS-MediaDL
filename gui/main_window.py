@@ -195,7 +195,7 @@ class VideoDownloader(QWidget):
         """)
         top_header_layout.addWidget(self.page_title_lbl)
         top_header_layout.addStretch()
-        self.btn_network_speed = NetworkSpeedWidget(self)
+        self.btn_network_speed = NetworkSpeedWidget(self, settings_provider=self.settings_manager)
         self.btn_network_speed.clicked.connect(self.show_network_stats_dialog)
         top_header_layout.addWidget(self.btn_network_speed)
         self.btn_dl_progress = DownloadProgressButton(self)
@@ -263,7 +263,7 @@ class VideoDownloader(QWidget):
     def show_network_stats_dialog(self):
         if not hasattr(self, 'network_stats_dialog'):
             from gui.components.dialogs import NetworkStatsDialog
-            self.network_stats_dialog = NetworkStatsDialog(self)
+            self.network_stats_dialog = NetworkStatsDialog(self, settings_provider=self.settings_manager)
         
         from PyQt6.QtCore import QPoint
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))
@@ -675,7 +675,7 @@ class VideoDownloader(QWidget):
             ) if is_connected else 0.0
 
             from managers.network_manager import NetworkTracker
-            tracker = NetworkTracker()
+            tracker = NetworkTracker(self.settings_manager)
             tracker.set_current_speed(total_speed_bps)
             stats = tracker.get_stats()
             self.btn_network_speed.update_speed(is_connected, stats.get("rx_speed", 0))

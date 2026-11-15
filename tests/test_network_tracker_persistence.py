@@ -32,8 +32,7 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
         self.settings.get.return_value = 4096
         self.settings.save.return_value = True
 
-        with patch("managers.network_manager.SettingsManager", return_value=self.settings):
-            self.tracker = NetworkTracker()
+        self.tracker = NetworkTracker(self.settings)
         self.tracker.save_timer.stop()
 
     def tearDown(self):

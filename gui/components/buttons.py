@@ -6,8 +6,8 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QPainter, QBrush, QColor, QPen, QIcon
 
-from managers.settings_manager import SettingsManager
 from utils.helpers import is_dark_theme
+from utils.settings_protocol import SettingsProvider
 from utils.locales import resolve_lang
 from utils.theme import get_accent_hex
 from utils.theme import get_accent_hex
@@ -300,15 +300,16 @@ class NetworkSpeedWidget(QPushButton):
     وقراءة السرعة الحية للمستهلك الإجمالي للتطبيق (0 KB/s, 1.5 MB/s, Offline).
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, settings_provider: SettingsProvider | None = None):
         super().__init__(parent)
+        self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
         self.setObjectName("NetworkSpeedWidget")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(30)
         self.setFlat(True)
         from utils.locales import resolve_lang
-        from managers.settings_manager import SettingsManager
-        _lang = resolve_lang(SettingsManager().get("language", "system"))
+        language = self.settings_provider.get("language", "system") if self.settings_provider else "system"
+        _lang = resolve_lang(language)
         if _lang == "ar":
             self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self.is_connected = True
@@ -369,14 +370,14 @@ class NetworkSpeedWidget(QPushButton):
             self.is_connected = is_connected
         
         if not is_connected:
-            self.setText(f" {tr('network_offline', 'Offline')}")
-            self.setToolTip(tr("network_offline_tooltip", "Internet disconnected - Downloads paused"))
+            self.setText(f" {tr('network_offline')}")
+            self.setToolTip(tr("network_offline_tooltip"))
             return
 
         if speed_bytes_per_sec <= 0:
             self.current_speed_str = ""
             self.setText("")
-            self.setToolTip(tr('network_online_tooltip', 'Internet Connected'))
+            self.setToolTip(tr('network_online_tooltip'))
         else:
             kb = speed_bytes_per_sec / 1024
             mb = kb / 1024
@@ -385,4 +386,4 @@ class NetworkSpeedWidget(QPushButton):
             else:
                 self.current_speed_str = f"{kb:.0f} KB/s"
             self.setText(f"{self.current_speed_str} ")
-            self.setToolTip(f"{tr('network_online_tooltip', 'Internet Connected')}: {self.current_speed_str}")
+            self.setToolTip(f"{tr('network_online_tooltip')}: {self.current_speed_str}")

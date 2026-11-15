@@ -275,8 +275,7 @@ class QualitySelectionDialog(QDialog):
 
     def start_download(self):
         self.btn_dl.setEnabled(False)
-        from managers.settings_manager import SettingsManager
-        mgr = SettingsManager()
+        mgr = self.main_app.settings_manager
         video_container = mgr.get("video_container", "mp4")
         audio_container = mgr.get("audio_container", "mp3")
         download_path_type = mgr.get("download_path_type", "always_ask")
@@ -612,8 +611,7 @@ class PlaylistSelectionDialog(QDialog):
     def start_download(self):
         self.btn_dl.setEnabled(False)
         from utils.helpers import clean_and_shorten_title
-        from managers.settings_manager import SettingsManager
-        mgr = SettingsManager()
+        mgr = self.main_app.settings_manager
         video_container = mgr.get("video_container", "mp4")
         audio_container = mgr.get("audio_container", "mp3")
         download_path_type = mgr.get("download_path_type", "always_ask")
@@ -679,8 +677,7 @@ class PlaylistSelectionDialog(QDialog):
             is_playlist_sub = self.sub_cb.isChecked()
             _sub_lang = None
             if is_playlist_sub:
-                from managers.settings_manager import SettingsManager
-                _sub_lang = SettingsManager().get("primary_sub_lang", "ar")
+                _sub_lang = self.main_app.settings_manager.get("primary_sub_lang", "ar")
                 
             self.main_app.download_controller.create_download_card(
                 url=vid_url,

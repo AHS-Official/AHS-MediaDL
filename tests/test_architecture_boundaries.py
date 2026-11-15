@@ -87,6 +87,36 @@ class TestArchitectureBoundaries(unittest.TestCase):
                     f"{path.relative_to(ROOT)} uses the old binary manager path",
                 )
 
+    def test_network_tracker_uses_an_injected_settings_provider(self):
+        path = ROOT / "managers/network_manager.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        modules = imported_modules(path)
+        self.assertNotIn("managers.settings_manager", modules)
+        self.assertIn("utils.settings_protocol", modules)
+
+        tracker = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "NetworkTracker"
+        )
+        initializer = next(
+            node for node in tracker.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+        )
+        self.assertEqual(initializer.args.args[1].arg, "settings")
+
+    def test_ui_consumers_receive_settings_instead_of_importing_the_manager(self):
+        paths = (
+            ROOT / "gui/components/buttons.py",
+            ROOT / "gui/components/dialogs/popups.py",
+            ROOT / "gui/components/dialogs/download_dialogs.py",
+        )
+        for path in paths:
+            self.assertNotIn(
+                "managers.settings_manager",
+                imported_modules(path),
+                f"{path.relative_to(ROOT)} creates settings dependencies directly",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
