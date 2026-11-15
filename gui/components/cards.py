@@ -57,11 +57,11 @@ class DownloadCard(QFrame):
         self.title_label.setFont(card_font)
         top_row_layout.addWidget(self.title_label)
         top_row_layout.setStretch(0, 1)
-        self.btn_pause = self.create_icon_button("assets/icons/pause.svg", tr("tooltip_pause", "Pause"))
-        self.btn_cancel = self.create_icon_button("assets/icons/cancel.svg", tr("tooltip_cancel", "Cancel"))
-        self.btn_reload = self.create_icon_button("assets/icons/restart.svg", tr("tooltip_reload", "Reload"))
-        self.btn_play = self.create_icon_button("assets/icons/play.svg", tr("tooltip_play_file", "Play File Now"))
-        self.btn_open = self.create_icon_button("assets/icons/folder-open.svg", tr("tooltip_open_folder", "Open Folder"))
+        self.btn_pause = self.create_icon_button("assets/icons/pause.svg", tr("tooltip_pause"))
+        self.btn_cancel = self.create_icon_button("assets/icons/cancel.svg", tr("tooltip_cancel"))
+        self.btn_reload = self.create_icon_button("assets/icons/restart.svg", tr("tooltip_reload"))
+        self.btn_play = self.create_icon_button("assets/icons/play.svg", tr("tooltip_play_file"))
+        self.btn_open = self.create_icon_button("assets/icons/folder-open.svg", tr("tooltip_open_folder"))
         self.btn_reload.hide()
         self.btn_play.hide()
         self.btn_open.hide()
@@ -83,7 +83,7 @@ class DownloadCard(QFrame):
         self.status_icon_lbl = QLabel()
         self.status_icon_lbl.setFixedSize(16, 16)
         self.status_icon_lbl.hide()
-        self.status_label = ElidedLabel(tr("status_waiting_queue", "Waiting in queue..."))
+        self.status_label = ElidedLabel(tr("status_waiting_queue"))
         status_font = self.status_label.font()
         status_font.setPointSize(status_font.pointSize() - 1)
         self.status_label.setFont(status_font)
@@ -164,11 +164,11 @@ class DownloadCard(QFrame):
             self.eta_seconds = 0
             self._show_failed_state()
             if state == DownloadState.CANCELLED:
-                self.status_label.setText(tr("status_cancelled", "Canceled"))
+                self.status_label.setText(tr("status_cancelled"))
         elif state == DownloadState.PAUSED:
             self.eta_seconds = 0
             self.status_label.setObjectName("")
-            self.status_label.setText(tr("status_paused", "Paused"))
+            self.status_label.setText(tr("status_paused"))
             self.right_status_label.clear()
             self.right_status_label.hide()
             self._set_status_icon("assets/icons/pause.svg", "#f59e0b")
@@ -238,7 +238,7 @@ class DownloadCard(QFrame):
                 thumbnail_path = ""
 
             self.status_label.setText(
-                f"{tr('status_done', 'Download Completed')} ({size_str})"
+                f"{tr('status_done')} ({size_str})"
             )
             self._set_status_icon("assets/icons/check.svg", "#10b981")
 
@@ -254,7 +254,7 @@ class DownloadCard(QFrame):
                 )
                 if hasattr(main_win, "show_notification"):
                     main_win.show_notification(
-                        tr("status_done", "Download Completed"),
+                        tr("status_done"),
                         self.title_label._full_text,
                         self.thumb_label.pixmap(),
                     )
@@ -283,7 +283,7 @@ class DownloadCard(QFrame):
             self.status_icon_lbl.setPixmap(get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14))
 
     def action_cancel(self):
-        self.status_label.setText(tr("status_cancelled", "Canceled"))
+        self.status_label.setText(tr("status_cancelled"))
         self.btn_pause.hide()
         self.btn_cancel.hide()
         self.btn_reload.show()
@@ -296,15 +296,15 @@ class DownloadCard(QFrame):
         if not self._is_paused:
             self._is_paused = True
             self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
-            self.btn_pause.setToolTip(tr("tooltip_resume", "Resume"))
-            self.status_label.setText(tr("status_paused", "Paused"))
+            self.btn_pause.setToolTip(tr("tooltip_resume"))
+            self.status_label.setText(tr("status_paused"))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.pause()
         else:
             self._is_paused = False
             self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
-            self.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
-            self.status_label.setText(tr("status_resuming", "Resuming..."))
+            self.btn_pause.setToolTip(tr("tooltip_pause"))
+            self.status_label.setText(tr("status_resuming"))
             if hasattr(self, 'worker') and self.worker:
                 self.worker.resume()
 
@@ -368,13 +368,13 @@ class DownloadCard(QFrame):
         elif os.path.exists(folder_path):
             open_file_or_folder(folder_path)
         else:
-            self.status_label.setText(tr("file_deleted_or_moved", "File deleted or moved"))
+            self.status_label.setText(tr("file_deleted_or_moved"))
 
     def reset_for_retry(self):
         """Resets the UI card state to waiting/retry state."""
         self.download_state = DownloadState.QUEUED
         self.eta_seconds = 0
-        self.status_label.setText(tr("status_waiting_queue", "Waiting in queue..."))
+        self.status_label.setText(tr("status_waiting_queue"))
         self.status_icon_lbl.hide()
         self.current_status_icon_path = None
         self.right_status_label.clear()
@@ -384,7 +384,7 @@ class DownloadCard(QFrame):
         self.btn_open.hide()
         if hasattr(self, 'btn_play'):
             self.btn_play.hide()
-        self.btn_pause.setToolTip(tr("tooltip_pause", "Pause"))
+        self.btn_pause.setToolTip(tr("tooltip_pause"))
         self.btn_pause.show()
         self.btn_cancel.show()
 
@@ -483,7 +483,7 @@ class HistoryCard(QFrame):
 
         self.btn_swipe_redownload = QPushButton()
         self.btn_swipe_redownload.setFixedSize(36, 36)
-        self.btn_swipe_redownload.setToolTip(tr("ctx_redownload", "Redownload"))
+        self.btn_swipe_redownload.setToolTip(tr("ctx_redownload"))
         self.btn_swipe_redownload.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
         self.btn_swipe_redownload.setIconSize(QSize(18, 18))
         self.btn_swipe_redownload.setStyleSheet("""
@@ -496,7 +496,7 @@ class HistoryCard(QFrame):
 
         self.btn_swipe_delete = QPushButton()
         self.btn_swipe_delete.setFixedSize(36, 36)
-        self.btn_swipe_delete.setToolTip(tr("ctx_delete", "Delete"))
+        self.btn_swipe_delete.setToolTip(tr("ctx_delete"))
         self.btn_swipe_delete.setIcon(get_colored_icon("assets/icons/trash.svg", "#ffffff"))
         self.btn_swipe_delete.setIconSize(QSize(18, 18))
         self.btn_swipe_delete.setStyleSheet("""
@@ -572,7 +572,7 @@ class HistoryCard(QFrame):
 
         sub_layout = QHBoxLayout()
         sub_layout.setSpacing(8)
-        info_text = f"{tr('download_date_lbl', 'Download Date')}: {date_str}" if date_str else ""
+        info_text = f"{tr('download_date_lbl')}: {date_str}" if date_str else ""
         info_lbl = QLabel(info_text)
         info_lbl.setStyleSheet("color: gray; font-size: 11px;")
         sub_layout.addWidget(info_lbl)
@@ -586,7 +586,7 @@ class HistoryCard(QFrame):
         from utils.theme import get_accent_hex
         url_lbl = QLabel()
         safe_url = html.escape(url, quote=True)
-        url_lbl.setText(f'<a href="{safe_url}" style="color: {get_accent_hex()}; text-decoration: none;">{tr("source_link", "Source Link")}</a>')
+        url_lbl.setText(f'<a href="{safe_url}" style="color: {get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>')
         url_lbl.setOpenExternalLinks(True)
         url_lbl.setStyleSheet("font-size: 11px;")
         sub_layout.addWidget(url_lbl)
@@ -598,7 +598,7 @@ class HistoryCard(QFrame):
 
         # Single primary Play button
         self.btn_play = QPushButton()
-        self.btn_play.setToolTip(tr("ctx_play_file", "Play File"))
+        self.btn_play.setToolTip(tr("ctx_play_file"))
         self.btn_play.setFixedSize(36, 36)
         self.btn_play.setFlat(True)
         self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", get_current_theme_color()))
@@ -607,7 +607,7 @@ class HistoryCard(QFrame):
 
         if not self.save_path or not os.path.exists(self.save_path):
             self.btn_play.setEnabled(False)
-            self.btn_play.setToolTip(tr("file_deleted_or_moved", "File deleted or moved"))
+            self.btn_play.setToolTip(tr("file_deleted_or_moved"))
 
         layout.addWidget(self.btn_play)
         self.update_card_style()
@@ -850,31 +850,31 @@ class HistoryCard(QFrame):
         menu = QMenu(self)
 
         # 1. Play file
-        play_action = QAction(get_colored_icon("assets/icons/play.svg", get_current_theme_color()), tr("ctx_play_file", "Play File"), self)
+        play_action = QAction(get_colored_icon("assets/icons/play.svg", get_current_theme_color()), tr("ctx_play_file"), self)
         file_exists = bool(self.save_path and os.path.exists(self.save_path))
         play_action.setEnabled(file_exists)
         play_action.triggered.connect(self.action_open_file)
         menu.addAction(play_action)
 
         # 2. Redownload
-        redownload_action = QAction(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()), tr("ctx_redownload", "Redownload"), self)
+        redownload_action = QAction(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()), tr("ctx_redownload"), self)
         redownload_action.triggered.connect(self.action_redownload)
         menu.addAction(redownload_action)
 
         # 3. Details
-        details_action = QAction(get_colored_icon("assets/icons/info.svg", get_current_theme_color()), tr("ctx_details", "Details"), self)
+        details_action = QAction(get_colored_icon("assets/icons/info.svg", get_current_theme_color()), tr("ctx_details"), self)
         details_action.triggered.connect(lambda checked=False, obj=self: obj.request_details.emit(obj))
         menu.addAction(details_action)
 
         menu.addSeparator()
 
         # 4. Select
-        select_action = QAction(get_colored_icon("assets/icons/check.svg", get_current_theme_color()), tr("ctx_select", "Select"), self)
+        select_action = QAction(get_colored_icon("assets/icons/check.svg", get_current_theme_color()), tr("ctx_select"), self)
         select_action.triggered.connect(lambda checked=False, obj=self: obj.request_selection_mode.emit(obj))
         menu.addAction(select_action)
 
         # 5. Delete
-        delete_action = QAction(get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete", "Delete"), self)
+        delete_action = QAction(get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete"), self)
         delete_action.triggered.connect(lambda checked=False, obj=self: obj.request_delete.emit(obj))
         menu.addAction(delete_action)
 
@@ -887,7 +887,7 @@ class HistoryCard(QFrame):
 
     def action_redownload(self):
         if self.main_app and self.url:
-            self.main_app.system_manager.handle_incoming_url(self.url)
+            self.main_app.system_controller.handle_incoming_url(self.url)
 
 class SearchResultCard(QFrame):
     def __init__(self, title, url, uploader, duration_sec, view_count, thumbnail_url, download_callback, is_playlist=False, parent=None, inspect_callback=None, main_app=None):
@@ -938,7 +938,7 @@ class SearchResultCard(QFrame):
         # Playlist or Video Badge
         self.badge = QLabel()
         if is_playlist:
-            self.badge.setText(tr("badge_playlist", "Playlist"))
+            self.badge.setText(tr("badge_playlist"))
             from utils.theme import get_accent_hex, hex_to_rgb
             acc = get_accent_hex()
             rgb = hex_to_rgb(acc)
@@ -952,7 +952,7 @@ class SearchResultCard(QFrame):
                 font-weight: bold;
             """)
         else:
-            self.badge.setText(tr("badge_video", "Video"))
+            self.badge.setText(tr("badge_video"))
             from utils.theme import get_accent_hex, hex_to_rgb
             _acc = get_accent_hex()
             _rgb = hex_to_rgb(_acc)
@@ -989,7 +989,7 @@ class SearchResultCard(QFrame):
         # Views/Count label
         if is_playlist:
             if view_count:
-                v_text = tr("videos_plural", "Videos")
+                v_text = tr("videos_plural")
                 self.thumb_lbl.set_duration_text(f"▶ {view_count} {v_text}")
             views_str = ""
         else:
@@ -1023,7 +1023,7 @@ class SearchResultCard(QFrame):
 
         # Inspect button (gear/settings icon)
         self.btn_inspect = QPushButton()
-        self.btn_inspect.setToolTip(tr("search_inspect_tooltip", "Inspect and choose quality/format"))
+        self.btn_inspect.setToolTip(tr("search_inspect_tooltip"))
         self.btn_inspect.setFixedSize(34, 34)
         self.btn_inspect.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_inspect.setStyleSheet("""
@@ -1044,7 +1044,7 @@ class SearchResultCard(QFrame):
 
         # Download button
         self.btn_download = QPushButton()
-        self.btn_download.setToolTip(tr("search_quick_download_tooltip", "Quick download with best quality"))
+        self.btn_download.setToolTip(tr("search_quick_download_tooltip"))
         self.btn_download.setFixedSize(34, 34)
         self.btn_download.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_download.setStyleSheet("""
@@ -1217,7 +1217,7 @@ class SearchResultCard(QFrame):
             self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", accent))
 
         if hasattr(self, 'badge'):
-            badge_text = tr("badge_playlist", "Playlist") if self.is_playlist else tr("badge_video", "Video")
+            badge_text = tr("badge_playlist") if self.is_playlist else tr("badge_video")
             self.badge.setText(badge_text)
             self.badge.setStyleSheet(f"""
                 background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12);

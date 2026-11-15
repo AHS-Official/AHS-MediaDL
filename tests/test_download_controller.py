@@ -1,0 +1,80 @@
+"""Unit tests for the GUI download orchestration controller."""
+
+from types import ModuleType
+import unittest
+from unittest.mock import MagicMock, patch
+
+from gui.controllers.download_controller import DownloadController
+
+
+class FakeSignal:
+    def __init__(self):
+        self.callback = None
+
+    def connect(self, callback):
+        self.callback = callback
+
+
+class FakeButton:
+    def __init__(self):
+        self.clicked = FakeSignal()
+
+
+class FakeDownloadCard:
+    def __init__(self, title, thumbnail_pixmap, save_path):
+        self.title = title
+        self.thumbnail_pixmap = thumbnail_pixmap
+        self.save_path = save_path
+        self.btn_reload = FakeButton()
+
+    def attach_worker(self, worker):
+        self.worker = worker
+
+    def update_status(self, status):
+        self.status = status
+
+
+class TestDownloadController(unittest.TestCase):
+    def test_create_download_card_connects_and_enqueues_worker(self):
+        card_module = ModuleType("gui.components.cards")
+        card_module.DownloadCard = FakeDownloadCard
+
+        downloader_module = ModuleType("core.downloader")
+        downloader_module.DownloadWorker = MagicMock(name="DownloadWorker")
+        app = MagicMock()
+        controller = DownloadController(app)
+
+        with patch.dict(
+            "sys.modules",
+            {
+                "gui.components.cards": card_module,
+                "core.downloader": downloader_module,
+            },
+        ):
+            card, worker = controller.create_download_card(
+                url="https://example.test/video",
+                title="Example video",
+                format_code="best",
+                save_path="/tmp/example.mp4",
+                thumbnail_url="https://example.test/thumb.jpg",
+            )
+
+        self.assertIsInstance(card, FakeDownloadCard)
+        self.assertIs(card.worker, worker)
+        self.assertEqual(card.thumbnail_url, "https://example.test/thumb.jpg")
+        self.assertEqual(card.status, "Waiting in queue...")
+        app.cards_layout.insertWidget.assert_called_once_with(0, card)
+        app.download_manager.add_worker.assert_called_once_with(worker)
+        self.assertIsNotNone(card.btn_reload.clicked.callback)
+        downloader_module.DownloadWorker.assert_called_once_with(
+            "https://example.test/video",
+            "best",
+            "/tmp/example.mp4",
+            sub_lang=None,
+            is_playlist_sub=False,
+            thumbnail_url="https://example.test/thumb.jpg",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

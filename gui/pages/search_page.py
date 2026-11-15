@@ -15,10 +15,9 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize, QObject, QThreadPool, QTimer, pyqtSlot
 from PyQt6.QtGui import QIcon, QPixmap
 
-from core.downloader import DownloadWorker
 from services.yt_dlp_service import InspectWorker, SearchWorker, ThumbnailRunnable
 from gui.components.common import EmptyStateWidget, LoadingSpinner
-from gui.components.cards import DownloadCard, SearchResultCard
+from gui.components.cards import SearchResultCard
 from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, PlaylistSelectionDialog
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from gui.components.quality_tiles import SkeletonVideoCard
@@ -26,8 +25,8 @@ from utils.helpers import (
     clean_and_shorten_title, get_colored_icon, get_current_theme_color, hex_to_rgba
 )
 from utils.theme import get_accent_hex
-from utils.download_factory import create_download_card
 from utils.locales import tr
+from utils.file_filters import build_media_save_filters
 
 
 class SearchThumbnailCallback(QObject):
@@ -100,14 +99,14 @@ class SearchPage(QWidget):
         self.smart_paste_btn.setIconSize(QSize(18, 18))
         self.smart_paste_btn.setFixedSize(38, 38)
         self.smart_paste_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.smart_paste_btn.setToolTip(tr("tooltip_paste_link", "Paste from Clipboard"))
+        self.smart_paste_btn.setToolTip(tr("tooltip_paste_link"))
         self.smart_paste_btn.clicked.connect(self.paste_text)
         self.paste_btn = self.smart_paste_btn
         capsule_layout.addWidget(self.smart_paste_btn)
 
         self.url_input = QLineEdit(self.search_capsule)
         self.url_input.setObjectName("CapsuleUrlInput")
-        self.url_input.setPlaceholderText(tr("url_or_search_placeholder", "Enter media URL or search YouTube..."))
+        self.url_input.setPlaceholderText(tr("url_or_search_placeholder"))
         self.url_input.setClearButtonEnabled(True)
         self.url_input.setFixedHeight(38)
         self.url_input.textChanged.connect(self.on_text_changed)
@@ -120,7 +119,7 @@ class SearchPage(QWidget):
         self.inspect_btn.setIconSize(QSize(18, 18))
         self.inspect_btn.setFixedSize(40, 38)
         self.inspect_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.inspect_btn.setToolTip(tr("tooltip_search_inspect", "Inspect URL or Search YouTube"))
+        self.inspect_btn.setToolTip(tr("tooltip_search_inspect"))
         self.inspect_btn.clicked.connect(self.on_input_submit)
         capsule_layout.addWidget(self.inspect_btn)
 
@@ -174,8 +173,8 @@ class SearchPage(QWidget):
 
         self.empty_state_widget = EmptyStateWidget(
             "assets/icons/search-lens.svg",
-            tr("empty_home_title", "Ready to Download"),
-            tr("empty_home_sub", "Enter a URL to download or keywords to search YouTube."),
+            tr("empty_home_title"),
+            tr("empty_home_sub"),
             self,
             image_path="assets/images/home_empty.png"
         )
@@ -194,11 +193,11 @@ class SearchPage(QWidget):
         header_box.setSpacing(4)
         header_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.guide_welcome_title = QLabel(tr("guide_welcome_title", "Welcome to AHS-MediaDL"), self.guide_dashboard)
+        self.guide_welcome_title = QLabel(tr("guide_welcome_title"), self.guide_dashboard)
         self.guide_welcome_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_box.addWidget(self.guide_welcome_title)
 
-        self.guide_welcome_sub = QLabel(tr("guide_welcome_sub", "The fast and premium media downloader of your choice"), self.guide_dashboard)
+        self.guide_welcome_sub = QLabel(tr("guide_welcome_sub"), self.guide_dashboard)
         self.guide_welcome_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         header_box.addWidget(self.guide_welcome_sub)
         guide_layout.addLayout(header_box)
@@ -224,7 +223,7 @@ class SearchPage(QWidget):
         clip_text_layout.setContentsMargins(0, 0, 0, 0)
         clip_text_layout.setSpacing(2)
 
-        self.clip_badge_lbl = QLabel(tr("clipboard_detected_badge", "Link Detected in Clipboard"), self.clipboard_card)
+        self.clip_badge_lbl = QLabel(tr("clipboard_detected_badge"), self.clipboard_card)
         self.clip_badge_lbl.setStyleSheet("font-weight: bold; font-size: 12px; background: transparent; border: none;")
         clip_text_layout.addWidget(self.clip_badge_lbl)
 
@@ -233,7 +232,7 @@ class SearchPage(QWidget):
         clip_text_layout.addWidget(self.clipboard_url_lbl)
         clip_layout.addLayout(clip_text_layout, stretch=1)
 
-        self.btn_clip_action = QPushButton(tr("clipboard_detected_action", "Inspect & Download Now"), self.clipboard_card)
+        self.btn_clip_action = QPushButton(tr("clipboard_detected_action"), self.clipboard_card)
         self.btn_clip_action.setObjectName("btn_clip_action")
         self.btn_clip_action.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_clip_action.setFixedHeight(32)
@@ -250,21 +249,21 @@ class SearchPage(QWidget):
         qactions_layout.setContentsMargins(8, 4, 8, 4)
         qactions_layout.setSpacing(10)
 
-        self.btn_quick_paste = QPushButton(tr("quick_action_paste", "Paste & Download"), self.guide_dashboard)
+        self.btn_quick_paste = QPushButton(tr("quick_action_paste"), self.guide_dashboard)
         self.btn_quick_paste.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_quick_paste.setIconSize(QSize(15, 15))
         self.btn_quick_paste.setFixedHeight(32)
         self.btn_quick_paste.clicked.connect(self.quick_paste_action)
         qactions_layout.addWidget(self.btn_quick_paste)
 
-        self.btn_quick_search = QPushButton(tr("quick_action_search", "Search YouTube"), self.guide_dashboard)
+        self.btn_quick_search = QPushButton(tr("quick_action_search"), self.guide_dashboard)
         self.btn_quick_search.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_quick_search.setIconSize(QSize(15, 15))
         self.btn_quick_search.setFixedHeight(32)
         self.btn_quick_search.clicked.connect(self.quick_search_action)
         qactions_layout.addWidget(self.btn_quick_search)
 
-        self.btn_quick_settings = QPushButton(tr("quick_action_settings", "Open Settings"), self.guide_dashboard)
+        self.btn_quick_settings = QPushButton(tr("quick_action_settings"), self.guide_dashboard)
         self.btn_quick_settings.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_quick_settings.setIconSize(QSize(15, 15))
         self.btn_quick_settings.setFixedHeight(32)
@@ -282,11 +281,11 @@ class SearchPage(QWidget):
         platforms_header_layout.setSpacing(2)
         platforms_header_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.lbl_platforms_title = QLabel(tr("supported_platforms_title", "Supported Platforms"), self.guide_dashboard)
+        self.lbl_platforms_title = QLabel(tr("supported_platforms_title"), self.guide_dashboard)
         self.lbl_platforms_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         platforms_header_layout.addWidget(self.lbl_platforms_title)
 
-        self.lbl_platforms_sub = QLabel(tr("supported_platforms_sub", "Click any platform to focus and search"), self.guide_dashboard)
+        self.lbl_platforms_sub = QLabel(tr("supported_platforms_sub"), self.guide_dashboard)
         self.lbl_platforms_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         platforms_header_layout.addWidget(self.lbl_platforms_sub)
         platforms_section.addLayout(platforms_header_layout)
@@ -433,7 +432,7 @@ class SearchPage(QWidget):
 
         # ── Action Buttons (Download Now & Cancel) ────────────────────────────
         self.home_controls_layout = QHBoxLayout()
-        self.cancel_btn = QPushButton(tr("btn_cancel", "Cancel"), self)
+        self.cancel_btn = QPushButton(tr("btn_cancel"), self)
         self.cancel_btn.setObjectName("btn_cancel_inline")
         self.cancel_btn.setFixedHeight(40)
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -443,7 +442,7 @@ class SearchPage(QWidget):
 
         self.home_controls_layout.addStretch()
 
-        self.download_btn = QPushButton(tr("start_download", "Download Now"), self)
+        self.download_btn = QPushButton(tr("start_download"), self)
         self.download_btn.setObjectName("btn_download_inline")
         self.download_btn.setFixedHeight(40)
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -456,8 +455,8 @@ class SearchPage(QWidget):
     def _init_search_ui(self, page_search_layout):
         self.search_empty_state = EmptyStateWidget(
             "assets/icons/search-lens.svg",
-            tr("search_empty_title", "Search YouTube"),
-            tr("search_empty_sub", "Enter keywords or phrases to search and download videos directly."),
+            tr("search_empty_title"),
+            tr("search_empty_sub"),
             self,
             image_path="assets/images/home_empty.png"
         )
@@ -477,7 +476,7 @@ class SearchPage(QWidget):
         self.search_scroll_area.hide()
         page_search_layout.addWidget(self.search_scroll_area)
 
-        self.load_more_btn = QPushButton(tr("search_load_more", "Load More"), self)
+        self.load_more_btn = QPushButton(tr("search_load_more"), self)
         self.load_more_btn.clicked.connect(self.load_more_results)
         self.load_more_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.load_more_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -508,7 +507,7 @@ class SearchPage(QWidget):
 
     def on_platform_clicked(self, name):
         self.url_input.setFocus()
-        hint = tr("platform_hint_prefix", "Paste link from or search")
+        hint = tr("platform_hint_prefix")
         self.url_input.setPlaceholderText(f"{hint} {name}...")
 
     def check_clipboard_link(self):
@@ -786,8 +785,8 @@ class SearchPage(QWidget):
         if len(entries) >= 200:
             reply = QMessageBox.warning(
                 self, 
-                tr("warning", "Warning"), 
-                f"This playlist contains {len(entries)} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
+                tr("warning"),
+                tr("playlist_large_warning").format(count=len(entries)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -901,28 +900,18 @@ class SearchPage(QWidget):
         else:
             format_code = self.preview_widget.format_combo.currentData()
 
-        if format_code.startswith("audio:"):
-            codec = audio_container
-            filter_str = f"Audio Files (*.{codec})"
-        else:
-            all_filters = {
-                "mp4": "MP4 Video (*.mp4)",
-                "mkv": "MKV Video (*.mkv)",
-                "mov": "MOV Video (*.mov)",
-                "webm": "WebM Video (*.webm)"
-            }
-            pref_filter = all_filters.get(video_container, "MP4 Video (*.mp4)")
-            other_filters = [f for k, f in all_filters.items() if k != video_container]
-            filter_str = f"{pref_filter};;{';;'.join(other_filters)}"
+        is_audio = format_code.startswith("audio:")
+        codec = audio_container if is_audio else None
+        filter_str = build_media_save_filters(video_container, audio_container, is_audio)
 
         if self.is_playlist_mode:
             selected = self.playlist_widget.get_selected_entries()
             if not selected:
-                QMessageBox.warning(self, tr("warning", "Warning"), tr("select_at_least_one", "Please select at least one video to download."))
+                QMessageBox.warning(self, tr("warning"), tr("select_at_least_one"))
                 return
             self.selected_playlist_entries = selected
             if download_path_type == "always_ask":
-                save_dir = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist", "Select Folder for Playlist"), target_dir)
+                save_dir = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist"), target_dir)
                 if not save_dir:
                     return
             else:
@@ -957,8 +946,7 @@ class SearchPage(QWidget):
                 is_playlist_sub = self.playlist_widget.sub_cb.isVisible() and self.playlist_widget.sub_cb.isChecked()
                 _sub_lang = mgr.get("primary_sub_lang", "ar") if is_playlist_sub else None
                 
-                create_download_card(
-                    main_app=self.main_app,
+                self.main_app.download_controller.create_download_card(
                     url=vid_url,
                     title=final_title,
                     format_code=format_code,
@@ -976,7 +964,7 @@ class SearchPage(QWidget):
         else:
             if download_path_type == "always_ask":
                 save_path, selected_filter = QFileDialog.getSaveFileName(
-                    self, tr("dialog_save_media_as", "Save Media As"),
+                    self, tr("dialog_save_media_as"),
                     os.path.join(target_dir, self.clean_title), filter_str
                 )
                 if not save_path:
@@ -1004,8 +992,7 @@ class SearchPage(QWidget):
             duration_val = getattr(self.preview_widget, 'duration_str', '00:00') or '00:00'
             thumb_pix = self.thumb_label._pixmap if hasattr(self.thumb_label, '_pixmap') else None
             
-            create_download_card(
-                main_app=self.main_app,
+            self.main_app.download_controller.create_download_card(
                 url=url,
                 title=self.title_label.toolTip(),
                 format_code=format_code,
@@ -1050,7 +1037,7 @@ class SearchPage(QWidget):
         self._clear_search_results()
         self.search_scroll_area.hide()
 
-        self.search_empty_state.show_loading(tr("search_searching", "Searching YouTube..."))
+        self.search_empty_state.show_loading(tr("search_searching"))
         self.search_empty_state.show()
         self.download_btn.hide()
         self.result_stack.setCurrentIndex(2)
@@ -1089,7 +1076,7 @@ class SearchPage(QWidget):
         self._clear_search_results()
         self.search_empty_state.hide_loading()
         if not results:
-            self.search_empty_state.title_label.setText(tr("search_no_results", "No results found."))
+            self.search_empty_state.title_label.setText(tr("search_no_results"))
             if hasattr(self.search_empty_state, 'subtitle_label'):
                 self.search_empty_state.subtitle_label.setText("")
             self.search_empty_state.show()
@@ -1195,7 +1182,7 @@ class SearchPage(QWidget):
         if not self.search_card_widgets:
             self.search_empty_state.hide_loading()
             self.search_empty_state.title_label.setText(
-                tr("status_error_prefix", "Error: ") + tr("status_error_conn", "Check connection.")
+                tr("status_error_prefix") + tr("status_error_conn")
             )
             if hasattr(self.search_empty_state, 'subtitle_label'):
                 self.search_empty_state.subtitle_label.setText(err_msg)
@@ -1503,39 +1490,39 @@ class SearchPage(QWidget):
 
     def retranslate_ui(self):
         if hasattr(self, 'url_input'):
-            self.url_input.setPlaceholderText(tr("url_or_search_placeholder", "Enter media URL or search YouTube..."))
+            self.url_input.setPlaceholderText(tr("url_or_search_placeholder"))
         if hasattr(self, 'guide_welcome_title'):
-            self.guide_welcome_title.setText(tr("guide_welcome_title", "Welcome to AHS-MediaDL"))
+            self.guide_welcome_title.setText(tr("guide_welcome_title"))
         if hasattr(self, 'guide_welcome_sub'):
-            self.guide_welcome_sub.setText(tr("guide_welcome_sub", "The fast and premium media downloader of your choice"))
+            self.guide_welcome_sub.setText(tr("guide_welcome_sub"))
         if hasattr(self, 'clip_badge_lbl'):
-            self.clip_badge_lbl.setText(tr("clipboard_detected_badge", "Link Detected in Clipboard"))
+            self.clip_badge_lbl.setText(tr("clipboard_detected_badge"))
         if hasattr(self, 'btn_clip_action'):
-            self.btn_clip_action.setText(tr("clipboard_detected_action", "Inspect & Download Now"))
+            self.btn_clip_action.setText(tr("clipboard_detected_action"))
         if hasattr(self, 'lbl_platforms_title'):
-            self.lbl_platforms_title.setText(tr("supported_platforms_title", "Supported Platforms"))
+            self.lbl_platforms_title.setText(tr("supported_platforms_title"))
         if hasattr(self, 'lbl_platforms_sub'):
-            self.lbl_platforms_sub.setText(tr("supported_platforms_sub", "Click any platform to focus and search"))
+            self.lbl_platforms_sub.setText(tr("supported_platforms_sub"))
         if hasattr(self, 'btn_quick_paste'):
-            self.btn_quick_paste.setText(tr("quick_action_paste", "Paste & Download"))
+            self.btn_quick_paste.setText(tr("quick_action_paste"))
         if hasattr(self, 'btn_quick_search'):
-            self.btn_quick_search.setText(tr("quick_action_search", "Search YouTube"))
+            self.btn_quick_search.setText(tr("quick_action_search"))
         if hasattr(self, 'btn_quick_settings'):
-            self.btn_quick_settings.setText(tr("quick_action_settings", "Open Settings"))
+            self.btn_quick_settings.setText(tr("quick_action_settings"))
 
         if hasattr(self, 'download_btn'):
-            self.download_btn.setText(tr("start_download", "Download Now"))
+            self.download_btn.setText(tr("start_download"))
         
         if hasattr(self, 'cancel_btn'):
-            self.cancel_btn.setText(tr("btn_cancel", "Cancel"))
+            self.cancel_btn.setText(tr("btn_cancel"))
         
         if hasattr(self, 'load_more_btn'):
-            self.load_more_btn.setText(tr("search_load_more", "Load More"))
+            self.load_more_btn.setText(tr("search_load_more"))
         
         if hasattr(self, 'search_empty_state'):
-            self.search_empty_state.title_label.setText(tr("search_empty_title", "Search YouTube"))
+            self.search_empty_state.title_label.setText(tr("search_empty_title"))
             if hasattr(self.search_empty_state, 'subtitle_label'):
-                self.search_empty_state.subtitle_label.setText(tr("search_empty_sub", "Enter keywords or phrases to search and download videos directly."))
+                self.search_empty_state.subtitle_label.setText(tr("search_empty_sub"))
                 
     def show_package_dialog(self):
         dialog = PackagesDialog(self)

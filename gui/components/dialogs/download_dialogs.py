@@ -13,9 +13,9 @@ from PyQt6.QtCore import Qt, QSize, QThreadPool
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from utils.helpers import get_colored_icon, get_current_theme_color, is_dark_theme
-from utils.download_factory import create_download_card
 from utils.theme import get_accent_hex
 from utils.locales import tr
+from utils.file_filters import build_media_save_filters
 
 
 class QualitySelectionDialog(QDialog):
@@ -34,7 +34,7 @@ class QualitySelectionDialog(QDialog):
         self.settings_file = main_app.settings_file
 
         self.setObjectName("QualitySelectionDialog")
-        self.setWindowTitle(tr("search_download_opts", "Video Download Options"))
+        self.setWindowTitle(tr("search_download_opts"))
         self.setMinimumSize(740, 520)
         self.resize(760, 580)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
@@ -82,7 +82,7 @@ class QualitySelectionDialog(QDialog):
         loading_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         loading_layout.setContentsMargins(20, 60, 20, 60)
         loading_layout.setSpacing(12)
-        self.loading_lbl = QLabel(tr("search_loading_formats", "Fetching formats..."))
+        self.loading_lbl = QLabel(tr("search_loading_formats"))
         self.loading_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.loading_lbl.setStyleSheet(f"color: {text_color}; font-size: 13px; font-weight: bold;")
         self.progress_bar = QProgressBar()
@@ -116,7 +116,7 @@ class QualitySelectionDialog(QDialog):
         self.error_lbl.setWordWrap(True)
         self.error_lbl.setStyleSheet("color: #ef4444; font-size: 12px;")
         error_layout.addWidget(self.error_lbl)
-        self.btn_err_close = QPushButton(tr("btn_cancel", "Close"))
+        self.btn_err_close = QPushButton(tr("btn_cancel"))
         self.btn_err_close.clicked.connect(self.reject)
         error_layout.addWidget(self.btn_err_close)
         self.main_layout.addWidget(self.error_widget)
@@ -208,7 +208,7 @@ class QualitySelectionDialog(QDialog):
                 self.url = first_url
                 self.start_inspection()
                 return
-        self.on_inspect_error(tr("playlist_detected_in_single", "This link is a playlist. Please use the playlist downloader."))
+        self.on_inspect_error(tr("playlist_detected_in_single"))
 
     def on_inspect_success(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
         merged_extra = dict(self.extra_info)
@@ -275,8 +275,6 @@ class QualitySelectionDialog(QDialog):
 
     def start_download(self):
         self.btn_dl.setEnabled(False)
-        from gui.components.cards import DownloadCard
-        from core.downloader import DownloadWorker
         from managers.settings_manager import SettingsManager
         mgr = SettingsManager()
         video_container = mgr.get("video_container", "mp4")
@@ -290,7 +288,7 @@ class QualitySelectionDialog(QDialog):
                 os.makedirs(custom_path, exist_ok=True)
                 target_dir = custom_path
             except OSError as e:
-                QMessageBox.warning(self, tr("warning", "Warning"), f"Could not create custom folder:\n{e}\n\nFalling back to manual selection.")
+                QMessageBox.warning(self, tr("warning"), tr("custom_folder_create_failed").format(error=e))
                 target_dir = self.main_app.last_save_dir
                 download_path_type = "always_ask"
         else:
@@ -299,21 +297,11 @@ class QualitySelectionDialog(QDialog):
         if not format_code:
             self.btn_dl.setEnabled(True)
             return
-        if format_code.startswith("audio:"):
-            codec = audio_container
-            filter_str = f"Audio Files (*.{codec})"
-        else:
-            all_filters = {
-                "mp4": "MP4 Video (*.mp4)",
-                "mkv": "MKV Video (*.mkv)",
-                "mov": "MOV Video (*.mov)",
-                "webm": "WebM Video (*.webm)"
-            }
-            pref_filter = all_filters.get(video_container, "MP4 Video (*.mp4)")
-            other_filters = [f for k, f in all_filters.items() if k != video_container]
-            filter_str = f"{pref_filter};;{';;'.join(other_filters)}"
+        is_audio = format_code.startswith("audio:")
+        codec = audio_container if is_audio else None
+        filter_str = build_media_save_filters(video_container, audio_container, is_audio)
         if download_path_type == "always_ask":
-            save_path, selected_filter = QFileDialog.getSaveFileName(self, tr("dialog_save_media_as", "Save Media As"), os.path.join(target_dir, self.clean_title), filter_str)
+            save_path, selected_filter = QFileDialog.getSaveFileName(self, tr("dialog_save_media_as"), os.path.join(target_dir, self.clean_title), filter_str)
             if not save_path:
                 self.btn_dl.setEnabled(True)
                 return
@@ -341,8 +329,7 @@ class QualitySelectionDialog(QDialog):
             sub_lang = self.sub_combo.currentData()
         thumb_pix = self.loaded_pixmap if self.loaded_pixmap else None
         
-        create_download_card(
-            main_app=self.main_app,
+        self.main_app.download_controller.create_download_card(
             url=self.url,
             title=self.title_label.toolTip(),
             format_code=format_code,
@@ -371,7 +358,7 @@ class PlaylistSelectionDialog(QDialog):
         self.loaded_pixmap = None
 
         self.setObjectName("PlaylistSelectionDialog")
-        self.setWindowTitle(tr("search_playlist_opts", "Playlist Download Options"))
+        self.setWindowTitle(tr("search_playlist_opts"))
         self.setMinimumSize(740, 520)
         self.resize(760, 680)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
@@ -419,7 +406,7 @@ class PlaylistSelectionDialog(QDialog):
         loading_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
         loading_layout.setContentsMargins(20, 60, 20, 60)
         loading_layout.setSpacing(12)
-        self.loading_lbl = QLabel(tr("search_loading_playlist", "Fetching playlist items... please wait."))
+        self.loading_lbl = QLabel(tr("search_loading_playlist"))
         self.loading_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.loading_lbl.setStyleSheet(f"color: {self.text_color}; font-size: 13px; font-weight: bold;")
         self.progress_bar = QProgressBar()
@@ -452,7 +439,7 @@ class PlaylistSelectionDialog(QDialog):
         self.error_lbl.setWordWrap(True)
         self.error_lbl.setStyleSheet("color: #ef4444; font-size: 12px;")
         error_layout.addWidget(self.error_lbl)
-        self.btn_err_close = QPushButton(tr("btn_cancel", "Close"))
+        self.btn_err_close = QPushButton(tr("btn_cancel"))
         self.btn_err_close.clicked.connect(self.reject)
         error_layout.addWidget(self.btn_err_close)
         self.main_layout.addWidget(self.error_widget)
@@ -546,8 +533,8 @@ class PlaylistSelectionDialog(QDialog):
         if len(entries) >= 200:
             reply = QMessageBox.warning(
                 self, 
-                tr("warning", "Warning"), 
-                f"This playlist contains {len(entries)} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
+                tr("warning"),
+                tr("playlist_large_warning").format(count=len(entries)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -624,8 +611,6 @@ class PlaylistSelectionDialog(QDialog):
 
     def start_download(self):
         self.btn_dl.setEnabled(False)
-        from gui.components.cards import DownloadCard
-        from core.downloader import DownloadWorker
         from utils.helpers import clean_and_shorten_title
         from managers.settings_manager import SettingsManager
         mgr = SettingsManager()
@@ -640,7 +625,7 @@ class PlaylistSelectionDialog(QDialog):
                 os.makedirs(custom_path, exist_ok=True)
                 target_dir = custom_path
             except OSError as e:
-                QMessageBox.warning(self, tr("warning", "Warning"), f"Could not create custom folder:\n{e}\n\nFalling back to manual selection.")
+                QMessageBox.warning(self, tr("warning"), tr("custom_folder_create_failed").format(error=e))
                 target_dir = self.main_app.last_save_dir
                 download_path_type = "always_ask"
         else:
@@ -648,11 +633,11 @@ class PlaylistSelectionDialog(QDialog):
         format_code = self.format_combo.currentData()
         selected = self.playlist_widget.get_selected_entries()
         if not selected:
-            QMessageBox.warning(self, tr("warning", "Warning"), tr("select_at_least_one", "Please select at least one video to download."))
+            QMessageBox.warning(self, tr("warning"), tr("select_at_least_one"))
             self.btn_dl.setEnabled(True)
             return
         if download_path_type == "always_ask":
-            save_dir = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist", "Select Folder for Playlist"), target_dir)
+            save_dir = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist"), target_dir)
             if not save_dir:
                 self.btn_dl.setEnabled(True)
                 return
@@ -666,7 +651,7 @@ class PlaylistSelectionDialog(QDialog):
             try:
                 os.makedirs(playlist_target_dir)
             except OSError as e:
-                QMessageBox.critical(self, tr("error", "Error"), f"Failed to create playlist folder:\n{playlist_target_dir}\nError: {e}")
+                QMessageBox.critical(self, tr("error"), tr("playlist_folder_create_failed").format(folder=playlist_target_dir, error=e))
                 self.btn_dl.setEnabled(True)
                 return
         for entry in selected:
@@ -697,8 +682,7 @@ class PlaylistSelectionDialog(QDialog):
                 from managers.settings_manager import SettingsManager
                 _sub_lang = SettingsManager().get("primary_sub_lang", "ar")
                 
-            create_download_card(
-                main_app=self.main_app,
+            self.main_app.download_controller.create_download_card(
                 url=vid_url,
                 title=final_title,
                 format_code=format_code,

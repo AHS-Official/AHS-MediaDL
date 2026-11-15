@@ -44,7 +44,7 @@ class DownloadsPage(QWidget):
         toolbar_layout.setSpacing(10)
 
         # Left: Queue Title / Count Badge & Total Speed Badge
-        self.lbl_queue_title = QLabel(tr("all_downloads_title", "Downloads Queue"), self.top_toolbar)
+        self.lbl_queue_title = QLabel(tr("all_downloads_title"), self.top_toolbar)
         toolbar_layout.addWidget(self.lbl_queue_title)
 
         self.lbl_total_speed = QLabel("", self.top_toolbar)
@@ -54,24 +54,24 @@ class DownloadsPage(QWidget):
         toolbar_layout.addStretch()
 
         # Right: Batch Action Buttons
-        self.btn_pause_all = QPushButton(tr("btn_pause_all", "Pause All"), self.top_toolbar)
+        self.btn_pause_all = QPushButton(tr("btn_pause_all"), self.top_toolbar)
         self.btn_pause_all.setObjectName("btn_pause_all")
         self.btn_pause_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_pause_all.setToolTip(tr("tooltip_pause_resume_all", "Pause or Resume all active downloads"))
+        self.btn_pause_all.setToolTip(tr("tooltip_pause_resume_all"))
         self.btn_pause_all.clicked.connect(self.action_pause_resume_all)
         toolbar_layout.addWidget(self.btn_pause_all)
 
-        self.btn_cancel_all = QPushButton(tr("btn_cancel_all", "Cancel All"), self.top_toolbar)
+        self.btn_cancel_all = QPushButton(tr("btn_cancel_all"), self.top_toolbar)
         self.btn_cancel_all.setObjectName("btn_cancel_all")
         self.btn_cancel_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_cancel_all.setToolTip(tr("tooltip_cancel_all", "Cancel all active downloads"))
+        self.btn_cancel_all.setToolTip(tr("tooltip_cancel_all"))
         self.btn_cancel_all.clicked.connect(self.action_cancel_all)
         toolbar_layout.addWidget(self.btn_cancel_all)
 
-        self.btn_clear_all = QPushButton(tr("btn_clear_finished", "Clear Finished"), self.top_toolbar)
+        self.btn_clear_all = QPushButton(tr("btn_clear_finished"), self.top_toolbar)
         self.btn_clear_all.setObjectName("btn_clear_all")
         self.btn_clear_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_clear_all.setToolTip(tr("tooltip_clear_all", "Remove finished or canceled items from the list"))
+        self.btn_clear_all.setToolTip(tr("tooltip_clear_all"))
         self.btn_clear_all.clicked.connect(self.action_clear_all)
         toolbar_layout.addWidget(self.btn_clear_all)
 
@@ -102,15 +102,15 @@ class DownloadsPage(QWidget):
 
         self.empty_state_widget = EmptyStateWidget(
             "assets/icons/download.svg",
-            tr("empty_downloads_title", "No Active Downloads"),
-            tr("empty_downloads_sub", "Your active downloads will appear here."),
+            tr("empty_downloads_title"),
+            tr("empty_downloads_sub"),
             self.empty_container,
             image_path="assets/images/download_empty.png"
         )
         self.empty_state_widget.set_action(
-            tr("btn_start_download", "Start a New Download"),
+            tr("btn_start_new_download"),
             self._go_to_search,
-            tr("empty_downloads_hint", "Paste a URL or search YouTube to begin")
+            tr("empty_downloads_hint")
         )
         empty_container_layout.addWidget(self.empty_state_widget)
 
@@ -149,7 +149,7 @@ class DownloadsPage(QWidget):
                 self._cached_clipboard_url = text
                 if hasattr(self, 'btn_clipboard_download'):
                     short_url = text if len(text) < 42 else text[:39] + "..."
-                    self.btn_clipboard_download.setText(f"{tr('clipboard_quick_download', 'Download Copied Link')} ({short_url})")
+                    self.btn_clipboard_download.setText(f"{tr('clipboard_quick_download')} ({short_url})")
                     self.btn_clipboard_download.show()
                 return
         except Exception:
@@ -160,8 +160,8 @@ class DownloadsPage(QWidget):
 
     def on_clipboard_download_clicked(self):
         if getattr(self, '_cached_clipboard_url', ''):
-            if hasattr(self.main_app, 'system_manager'):
-                self.main_app.system_manager.handle_incoming_url(self._cached_clipboard_url)
+            if hasattr(self.main_app, 'system_controller'):
+                self.main_app.system_controller.handle_incoming_url(self._cached_clipboard_url)
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -219,10 +219,10 @@ class DownloadsPage(QWidget):
                 self.lbl_total_speed.show()
             else:
                 self.lbl_total_speed.hide()
-            self.lbl_queue_title.setText(f"{tr('active_downloads_title', 'Active Downloads')} ({active_count})")
+            self.lbl_queue_title.setText(f"{tr('active_downloads_title')} ({active_count})")
         else:
             self.lbl_total_speed.hide()
-            self.lbl_queue_title.setText(f"{tr('all_downloads_title', 'Downloads Queue')} ({len(cards)})")
+            self.lbl_queue_title.setText(f"{tr('all_downloads_title')} ({len(cards)})")
 
     def get_download_cards(self):
         cards = []
@@ -237,8 +237,8 @@ class DownloadsPage(QWidget):
     def action_pause_resume_all(self):
         self._is_pausing_all = not self._is_pausing_all
         self.btn_pause_all.setText(
-            tr("btn_resume_all", "Resume All") if self._is_pausing_all
-            else tr("btn_pause_all", "Pause All")
+            tr("btn_resume_all") if self._is_pausing_all
+            else tr("btn_pause_all")
         )
         for widget in self.get_download_cards():
             if not widget.btn_pause.isHidden():
@@ -378,7 +378,7 @@ class DownloadsPage(QWidget):
     def update_icon_colors(self, icon_color):
         self.empty_state_widget.update_icon_color("assets/icons/download.svg", icon_color)
         if hasattr(self, 'btn_pause_all'):
-            is_pausing = self.btn_pause_all.text() == tr("btn_pause_all", "Pause All")
+            is_pausing = self.btn_pause_all.text() == tr("btn_pause_all")
             icon_name = "assets/icons/pause.svg" if is_pausing else "assets/icons/play.svg"
             self.btn_pause_all.setIcon(get_colored_icon(icon_name, icon_color))
         if hasattr(self, 'btn_cancel_all'):
@@ -401,17 +401,17 @@ class DownloadsPage(QWidget):
 
     def retranslate_ui(self):
         if hasattr(self, 'btn_pause_all'):
-            self.btn_pause_all.setText(tr("btn_pause_all", "Pause All") if getattr(self, '_is_pausing_all', True) else tr("btn_resume_all", "Resume All"))
+            self.btn_pause_all.setText(tr("btn_pause_all") if getattr(self, '_is_pausing_all', True) else tr("btn_resume_all"))
         if hasattr(self, 'btn_cancel_all'):
-            self.btn_cancel_all.setText(tr("btn_cancel_all", "Cancel All"))
+            self.btn_cancel_all.setText(tr("btn_cancel_all"))
         if hasattr(self, 'btn_clear_all'):
-            self.btn_clear_all.setText(tr("btn_clear_finished", "Clear Finished"))
+            self.btn_clear_all.setText(tr("btn_clear_finished"))
     
         if hasattr(self, 'empty_state_widget'):
-            self.empty_state_widget.title_label.setText(tr("empty_downloads_title", "No Active Downloads"))
+            self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
             if hasattr(self.empty_state_widget, 'subtitle_label'):
-                self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub", "Your active downloads will appear here."))
+                self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
             if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
-                self.empty_state_widget._action_btn.setText(tr("btn_start_download", "Start a New Download"))
+                self.empty_state_widget._action_btn.setText(tr("btn_start_new_download"))
     
         self.check_empty_state()

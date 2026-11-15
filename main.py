@@ -60,7 +60,7 @@ def main() -> int:
     log.info("=" * 60)
 
     try:
-        from utils.single_instance import run_main_app_mode
+        from app.bootstrap import run_main_app_mode
         run_main_app_mode()
         return 0
     except SystemExit:

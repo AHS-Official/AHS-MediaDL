@@ -5,7 +5,7 @@ import json
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QComboBox, QCheckBox, QSpinBox, QFontDialog, QMessageBox, QDoubleSpinBox, QFrame, QSplitter, QScrollArea, QFileDialog, QSlider
 from PyQt6.QtCore import QTimer, Qt, QSize, QThread, pyqtSignal
 from PyQt6.QtGui import QFontDatabase
-from utils.locales import tr                          
+from utils.locales import tr, UI_LANGUAGE_OPTIONS
 from utils.helpers import resource_path, get_colored_icon, get_current_theme_color
 from gui.components.buttons import ToggleSwitch
 
@@ -58,7 +58,7 @@ class SettingsPage(QWidget):
         self.toast_label.setStyleSheet(f"color: {get_accent_hex()}; font-weight: bold; margin-left: 15px;")
         top_bar.addWidget(self.toast_label)
         top_bar.addStretch()
-        self.btn_restart = QPushButton(tr("btn_restart", "Restart Now"))
+        self.btn_restart = QPushButton(tr("btn_restart"))
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", get_current_theme_color()))
         self.btn_restart.setIconSize(QSize(16, 16))
         self.btn_restart.setMinimumWidth(140)
@@ -114,12 +114,11 @@ class SettingsPage(QWidget):
         general_layout.setContentsMargins(0, 0, 0, 0)
         box_gen, box_gen_layout = self.create_group_box(tr("set_general"))
         lang_layout = QHBoxLayout()
-        self.lang_label = QLabel(tr("lang_label", "Language:"))
+        self.lang_label = QLabel(tr("lang_label"))
         self.lang_combo = QComboBox()
         self.lang_combo.setFixedWidth(180)
-        self.lang_combo.addItem(tr("lang_system", "System (Default)"), "system")
-        self.lang_combo.addItem(tr("lang_en", "English"), "en")
-        self.lang_combo.addItem(tr("lang_ar", "العربية"), "ar")
+        for language_code, translation_key in UI_LANGUAGE_OPTIONS:
+            self.lang_combo.addItem(tr(translation_key), language_code)
         lang_layout.addWidget(self.lang_label)
         lang_layout.addWidget(self.lang_combo)
         lang_layout.addStretch()
@@ -130,7 +129,7 @@ class SettingsPage(QWidget):
         noti_layout.setSpacing(8)
         self.noti_cb = ToggleSwitch()
         self.noti_cb.setChecked(True)
-        self.noti_lbl = QLabel(tr("enable_notifications", "Enable Notifications"))
+        self.noti_lbl = QLabel(tr("enable_notifications"))
         self.noti_lbl.setStyleSheet("background: transparent;")
         noti_layout.addWidget(self.noti_cb)
         noti_layout.addWidget(self.noti_lbl)
@@ -143,7 +142,7 @@ class SettingsPage(QWidget):
         show_thumbnails_layout.setSpacing(8)
         self.show_thumbnails_cb = ToggleSwitch()
         self.show_thumbnails_cb.setChecked(True)
-        self.show_thumbnails_lbl = QLabel(tr("show_thumbnails_inspect", "Show video thumbnails while searching/inspecting"))
+        self.show_thumbnails_lbl = QLabel(tr("show_thumbnails_inspect"))
         self.show_thumbnails_lbl.setStyleSheet("background: transparent;")
         show_thumbnails_layout.addWidget(self.show_thumbnails_cb)
         show_thumbnails_layout.addWidget(self.show_thumbnails_lbl)
@@ -151,7 +150,7 @@ class SettingsPage(QWidget):
         box_gen_layout.addLayout(show_thumbnails_layout)
         general_layout.addWidget(box_gen)
 
-        box_bg, box_bg_layout = self.create_group_box(tr("set_background", "Background Settings"))
+        box_bg, box_bg_layout = self.create_group_box(tr("set_background"))
 
         # 1. Clipboard Monitor Row (on top)
         clipboard_monitor_layout = QHBoxLayout()
@@ -159,11 +158,11 @@ class SettingsPage(QWidget):
         clipboard_monitor_layout.setSpacing(8)
 
         self.clipboard_monitor_cb = ToggleSwitch()
-        tooltip_txt = tr("clipboard_monitor_tooltip", "To monitor the clipboard when the application is closed, \"Run in background\" must be enabled.")
+        tooltip_txt = tr("clipboard_monitor_tooltip")
         self.clipboard_monitor_cb.setToolTip(tooltip_txt)
         self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
 
-        self.clipboard_monitor_lbl = QLabel(tr("clipboard_monitor_label", "Monitor clipboard"))
+        self.clipboard_monitor_lbl = QLabel(tr("clipboard_monitor_label"))
         self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
 
         self.info_lbl = QLabel()
@@ -185,7 +184,7 @@ class SettingsPage(QWidget):
         self.auto_collect_cb.setToolTip(tr("auto_collect_links_tooltip"))
         self.auto_collect_cb.toggled.connect(self.save_general_settings)
 
-        self.auto_collect_lbl = QLabel(tr("auto_collect_links_label", "Auto-collect copied links"))
+        self.auto_collect_lbl = QLabel(tr("auto_collect_links_label"))
         self.auto_collect_lbl.setStyleSheet("background: transparent;")
 
         auto_collect_layout.addWidget(self.auto_collect_cb)
@@ -199,7 +198,7 @@ class SettingsPage(QWidget):
         run_bg_layout.setSpacing(8)
 
         self.run_bg_cb = ToggleSwitch()
-        self.run_bg_lbl = QLabel(tr("run_in_background_label", "Run in background"))
+        self.run_bg_lbl = QLabel(tr("run_in_background_label"))
         self.run_bg_lbl.setStyleSheet("background: transparent;")
 
         run_bg_layout.addWidget(self.run_bg_cb)
@@ -210,18 +209,18 @@ class SettingsPage(QWidget):
         general_layout.addWidget(box_bg)
 
         # 3. Download Engines & Tools Management Group Box
-        box_engine, box_engine_layout = self.create_group_box(tr("set_engine_title", "Download Engines & Tools"))
+        box_engine, box_engine_layout = self.create_group_box(tr("set_engine_title"))
         
         # --- yt-dlp Section ---
-        ytdlp_title = QLabel(tr("tools_ytdlp_title", "yt-dlp Engine"), self)
+        ytdlp_title = QLabel(tr("tools_ytdlp_title"), self)
         ytdlp_title.setStyleSheet("font-weight: bold; font-size: 13px;")
         box_engine_layout.addWidget(ytdlp_title)
 
         from managers.binary_manager import BinaryManager
         ytdlp_ver = BinaryManager.get_local_version("yt-dlp")
         if ytdlp_ver == "Not Installed":
-            ytdlp_ver = tr("tools_status_missing", "Missing")
-        ytdlp_loc = BinaryManager.get_binary_path("yt-dlp") or tr("tools_status_missing", "Missing")
+            ytdlp_ver = tr("tools_status_missing")
+        ytdlp_loc = BinaryManager.get_binary_path("yt-dlp") or tr("tools_status_missing")
 
         ytdlp_info_layout = QHBoxLayout()
         self.lbl_ytdlp_ver = QLabel(tr("tools_current_version").format(ytdlp_ver), self)
@@ -234,7 +233,7 @@ class SettingsPage(QWidget):
         box_engine_layout.addLayout(ytdlp_info_layout)
 
         ytdlp_action_layout = QHBoxLayout()
-        self.btn_update_ytdlp = QPushButton(tr("tools_btn_check_update", "Check & Update"), self)
+        self.btn_update_ytdlp = QPushButton(tr("tools_btn_check_update"), self)
         self.btn_update_ytdlp.setFixedWidth(140)
         self.btn_update_ytdlp.clicked.connect(self.check_and_update_ytdlp)
         self.lbl_ytdlp_status = QLabel("", self)
@@ -251,12 +250,12 @@ class SettingsPage(QWidget):
         box_engine_layout.addWidget(sep)
 
         # --- FFmpeg Section ---
-        ffmpeg_title = QLabel(tr("tools_ffmpeg_title", "FFmpeg & Processing Tools"), self)
+        ffmpeg_title = QLabel(tr("tools_ffmpeg_title"), self)
         ffmpeg_title.setStyleSheet("font-weight: bold; font-size: 13px;")
         box_engine_layout.addWidget(ffmpeg_title)
 
         ffmpeg_ver = BinaryManager.get_local_version("ffmpeg")
-        ffmpeg_loc = BinaryManager.get_binary_path("ffmpeg") or tr("tools_status_missing", "Missing")
+        ffmpeg_loc = BinaryManager.get_binary_path("ffmpeg") or tr("tools_status_missing")
 
         ffmpeg_info_layout = QHBoxLayout()
         self.lbl_ffmpeg_ver = QLabel(tr("tools_current_version").format(ffmpeg_ver), self)
@@ -269,7 +268,7 @@ class SettingsPage(QWidget):
         box_engine_layout.addLayout(ffmpeg_info_layout)
 
         ffmpeg_action_layout = QHBoxLayout()
-        self.btn_update_ffmpeg = QPushButton(tr("tools_btn_check_update", "Check & Update"), self)
+        self.btn_update_ffmpeg = QPushButton(tr("tools_btn_check_update"), self)
         self.btn_update_ffmpeg.setFixedWidth(140)
         self.btn_update_ffmpeg.clicked.connect(self.check_and_update_ffmpeg)
         self.lbl_ffmpeg_status = QLabel("", self)
@@ -281,8 +280,8 @@ class SettingsPage(QWidget):
 
         general_layout.addWidget(box_engine)
 
-        box_reset, box_reset_layout = self.create_group_box(tr("danger_zone", "Danger Zone"))
-        self.btn_reset_defaults = QPushButton(tr("btn_reset_defaults", "Reset to Defaults"))
+        box_reset, box_reset_layout = self.create_group_box(tr("danger_zone"))
+        self.btn_reset_defaults = QPushButton(tr("btn_reset_defaults"))
         self.btn_reset_defaults.setStyleSheet("""
             QPushButton {
                 background-color: #ef4444;
@@ -304,37 +303,37 @@ class SettingsPage(QWidget):
         appearance_layout.setContentsMargins(0, 0, 0, 0)
         box_theme, box_theme_layout = self.create_group_box(tr("set_appearance"))
         theme_layout = QHBoxLayout()
-        self.theme_label = QLabel(tr("theme_label", "Theme Mode:"))
+        self.theme_label = QLabel(tr("theme_label"))
         self.theme_combo = QComboBox()
         self.theme_combo.setFixedWidth(180)
-        self.theme_combo.addItem(tr("theme_system", "System"), "auto")
-        self.theme_combo.addItem(tr("theme_light", "Light"), "light")
-        self.theme_combo.addItem(tr("theme_dark", "Dark"), "dark")
+        self.theme_combo.addItem(tr("theme_system"), "auto")
+        self.theme_combo.addItem(tr("theme_light"), "light")
+        self.theme_combo.addItem(tr("theme_dark"), "dark")
         theme_layout.addWidget(self.theme_label)
         theme_layout.addWidget(self.theme_combo)
         theme_layout.addStretch()
         box_theme_layout.addLayout(theme_layout)
         
         accent_layout = QHBoxLayout()
-        self.accent_label = QLabel(tr("accent_label", "Accent Color:"))
+        self.accent_label = QLabel(tr("accent_label"))
         self.accent_combo = QComboBox()
         self.accent_combo.setFixedWidth(180)
-        self.accent_combo.addItem(tr("accent_orange", "Orange (Default)"), "orange")
-        self.accent_combo.addItem(tr("accent_blue", "Blue"), "blue")
-        self.accent_combo.addItem(tr("accent_purple", "Purple"), "purple")
-        self.accent_combo.addItem(tr("accent_green", "Green"), "green")
+        self.accent_combo.addItem(tr("accent_orange"), "orange")
+        self.accent_combo.addItem(tr("accent_blue"), "blue")
+        self.accent_combo.addItem(tr("accent_purple"), "purple")
+        self.accent_combo.addItem(tr("accent_green"), "green")
         accent_layout.addWidget(self.accent_label)
         accent_layout.addWidget(self.accent_combo)
         accent_layout.addStretch()
         box_theme_layout.addLayout(accent_layout)
         font_layout = QHBoxLayout()
-        self.font_label = QLabel(tr("font_label", "App Font:"))
+        self.font_label = QLabel(tr("font_label"))
         self.font_combo = QComboBox()
         self.font_combo.setFixedWidth(180)
         self.font_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.font_combo.setMinimumContentsLength(10)
         self.font_combo.view().setMinimumWidth(300)
-        self.font_combo.addItem("System Default", "System Default")
+        self.font_combo.addItem(tr("font_system_default"), "System Default")
         system_fonts = sorted(QFontDatabase.families())
         for f_name in system_fonts:
             if not f_name.startswith("@"):
@@ -344,12 +343,12 @@ class SettingsPage(QWidget):
         font_layout.addStretch()
         box_theme_layout.addLayout(font_layout)
         appearance_layout.addWidget(box_theme)
-        box_scale, box_scale_layout = self.create_group_box(tr("scale_and_size", "Layout & Scaling"))
+        box_scale, box_scale_layout = self.create_group_box(tr("scale_and_size"))
         scale_layout = QHBoxLayout()
-        self.scale_label = QLabel(tr("scale_label", "Scaling:"))
+        self.scale_label = QLabel(tr("scale_label"))
         self.scale_combo = QComboBox()
         self.scale_combo.setFixedWidth(180)
-        self.scale_combo.addItem(tr("scale_auto", "Auto"), "auto")
+        self.scale_combo.addItem(tr("scale_auto"), "auto")
         self.scale_combo.addItem("100%", "1.0")
         self.scale_combo.addItem("125%", "1.25")
         self.scale_combo.addItem("150%", "1.5")
@@ -360,7 +359,7 @@ class SettingsPage(QWidget):
         scale_layout.addStretch()
         box_scale_layout.addLayout(scale_layout)
         size_layout = QHBoxLayout()
-        self.size_label = QLabel(tr("size_label", "Font Size:"))
+        self.size_label = QLabel(tr("size_label"))
         self.size_slider = QSlider(Qt.Orientation.Horizontal)
         self.size_slider.setRange(8, 30)
         self.size_slider.setFixedWidth(130)
@@ -379,12 +378,12 @@ class SettingsPage(QWidget):
         downloads_layout.setContentsMargins(0, 0, 0, 0)
         box_dl_path, box_dl_path_layout = self.create_group_box(tr("set_downloads"))
         path_layout = QHBoxLayout()
-        self.path_label = QLabel(tr("path_label", "Save Path:"))
+        self.path_label = QLabel(tr("path_label"))
         self.path_combo = QComboBox()
-        self.path_combo.addItem(tr("path_downloads", "Save in Downloads"), "downloads")
-        self.path_combo.addItem(tr("path_always_ask", "Always Ask"), "always_ask")
-        self.path_combo.addItem(tr("path_custom", "Custom"), "custom")
-        self.btn_browse_path = QPushButton(tr("btn_browse", "Browse"))
+        self.path_combo.addItem(tr("path_downloads"), "downloads")
+        self.path_combo.addItem(tr("path_always_ask"), "always_ask")
+        self.path_combo.addItem(tr("path_custom"), "custom")
+        self.btn_browse_path = QPushButton(tr("btn_browse"))
         self.btn_browse_path.setIconSize(QSize(16, 16))
         self.btn_browse_path.setFixedWidth(150)
         self.btn_browse_path.hide()
@@ -395,12 +394,12 @@ class SettingsPage(QWidget):
         path_layout.addStretch()
         box_dl_path_layout.addLayout(path_layout)
         concurrent_layout = QHBoxLayout()
-        self.concurrent_label = QLabel(tr("concurrent_label", "Concurrent Downloads:"))
+        self.concurrent_label = QLabel(tr("concurrent_label"))
         self.concurrent_combo = QComboBox()
         self.concurrent_combo.addItem("1", "1")
         self.concurrent_combo.addItem("3", "3")
         self.concurrent_combo.addItem("5", "5")
-        self.concurrent_combo.addItem(tr("concurrent_custom", "Custom"), "custom")
+        self.concurrent_combo.addItem(tr("concurrent_custom"), "custom")
         self.concurrent_spin = QSpinBox()
         self.concurrent_spin.setRange(1, 20)
         self.concurrent_spin.setValue(3)
@@ -412,15 +411,15 @@ class SettingsPage(QWidget):
         concurrent_layout.addStretch()
         box_dl_path_layout.addLayout(concurrent_layout)
         downloads_layout.addWidget(box_dl_path)
-        box_speed, box_speed_layout = self.create_group_box(tr("bandwidth_and_quality", "Bandwidth & Quality"))
+        box_speed, box_speed_layout = self.create_group_box(tr("bandwidth_and_quality"))
         speed_layout = QHBoxLayout()
-        self.speed_label = QLabel(tr("speed_label", "Download Speed:"))
+        self.speed_label = QLabel(tr("speed_label"))
         self.speed_combo = QComboBox()
-        self.speed_combo.addItem(tr("speed_unlimited", "Unlimited"), "unlimited")
+        self.speed_combo.addItem(tr("speed_unlimited"), "unlimited")
         self.speed_combo.addItem("2 MB/s", "2M")
         self.speed_combo.addItem("1 MB/s", "1M")
         self.speed_combo.addItem("500 KB/s", "500K")
-        self.speed_combo.addItem(tr("speed_custom", "Custom"), "custom")
+        self.speed_combo.addItem(tr("speed_custom"), "custom")
         self.speed_spin = QDoubleSpinBox()
         self.speed_spin.setRange(1, 99999)
         self.speed_spin.setValue(100)
@@ -439,11 +438,11 @@ class SettingsPage(QWidget):
         box_speed_layout.addLayout(speed_layout)
         fallback_quality_layout = QHBoxLayout()
         self.quality_fallback_cb = ToggleSwitch()
-        self.quality_fallback_lbl = QLabel(tr("quality_fallback_label", "Allow lower quality fallback"))
+        self.quality_fallback_lbl = QLabel(tr("quality_fallback_label"))
         self.quality_fallback_lbl.setStyleSheet("background: transparent;")
         self.quality_fallback_info_icon = QLabel()
         self.quality_fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
-        self.quality_fallback_info_icon.setToolTip(tr("quality_fallback_tooltip", "If requested quality is unavailable, download next best available resolution instead of failing."))
+        self.quality_fallback_info_icon.setToolTip(tr("quality_fallback_tooltip"))
         fallback_quality_layout.addWidget(self.quality_fallback_cb)
         fallback_quality_layout.addWidget(self.quality_fallback_lbl)
         fallback_quality_layout.addWidget(self.quality_fallback_info_icon)
@@ -451,14 +450,14 @@ class SettingsPage(QWidget):
         box_speed_layout.addLayout(fallback_quality_layout)
         
         mix_limit_layout = QHBoxLayout()
-        self.mix_label = QLabel(tr("mix_limit_lbl", "Maximum videos to fetch from Mix/Auto Playlists:"))
+        self.mix_label = QLabel(tr("mix_limit_lbl"))
         self.mix_combo = QComboBox()
         self.mix_combo.addItem("25", 25)
         self.mix_combo.addItem("50", 50)
         self.mix_combo.addItem("100", 100)
         self.mix_combo.addItem("200", 200)
         self.mix_combo.addItem("400", 400)
-        self.mix_combo.addItem(tr("mix_custom", "Custom"), -1)
+        self.mix_combo.addItem(tr("mix_custom"), -1)
         self.mix_combo.setFixedWidth(110)
         self.mix_custom_spin = QSpinBox()
         self.mix_custom_spin.setRange(1, 500)
@@ -482,11 +481,11 @@ class SettingsPage(QWidget):
         box_speed_layout.addLayout(mix_limit_layout)
         downloads_layout.addWidget(box_speed)
         
-        box_cookies, box_cookies_layout = self.create_group_box(tr("set_cookies", "Cookies"))
+        box_cookies, box_cookies_layout = self.create_group_box(tr("set_cookies"))
         cookies_src_layout = QHBoxLayout()
-        self.cookies_src_label = QLabel(tr("cookies_source_label", "Cookies Source:"))
+        self.cookies_src_label = QLabel(tr("cookies_source_label"))
         self.cookies_src_combo = QComboBox()
-        self.cookies_src_combo.addItem(tr("cookies_none", "None"), "none")
+        self.cookies_src_combo.addItem(tr("cookies_none"), "none")
         self.cookies_src_combo.addItem("Chrome", "chrome")
         self.cookies_src_combo.addItem("Firefox", "firefox")
         self.cookies_src_combo.addItem("Edge", "edge")
@@ -494,7 +493,7 @@ class SettingsPage(QWidget):
         self.cookies_src_combo.addItem("Opera", "opera")
         self.cookies_src_combo.addItem("Safari", "safari")
         self.cookies_src_combo.addItem("Vivaldi", "vivaldi")
-        self.cookies_src_combo.addItem(tr("cookies_custom", "Custom Cookies File (.txt)"), "custom")
+        self.cookies_src_combo.addItem(tr("cookies_custom"), "custom")
         self.cookies_src_combo.setFixedWidth(180)
         self.cookies_src_combo.currentIndexChanged.connect(self.save_downloads_settings)
         self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
@@ -505,8 +504,8 @@ class SettingsPage(QWidget):
         box_cookies_layout.addLayout(cookies_src_layout)
         
         self.cookies_path_layout = QHBoxLayout()
-        self.cookies_path_label = QLabel(tr("cookies_file_label", "Cookies File:"))
-        self.btn_browse_cookies = QPushButton(tr("btn_browse_cookies", "Browse"))
+        self.cookies_path_label = QLabel(tr("cookies_file_label"))
+        self.btn_browse_cookies = QPushButton(tr("btn_browse_cookies"))
         self.btn_browse_cookies.setIconSize(QSize(16, 16))
         self.btn_browse_cookies.setFixedWidth(150)
         self.btn_browse_cookies.clicked.connect(self.choose_cookies_file_dialog_action)
@@ -522,9 +521,9 @@ class SettingsPage(QWidget):
         subtitles_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         subtitles_layout.setSpacing(18)
         subtitles_layout.setContentsMargins(0, 0, 0, 0)
-        box_pref, box_pref_layout = self.create_group_box(tr("subtitle_preferences", "Subtitle Language Preferences"))
+        box_pref, box_pref_layout = self.create_group_box(tr("subtitle_preferences"))
         sub_primary_layout = QHBoxLayout()
-        self.sub_primary_label = QLabel(tr("sub_primary_label", "Primary Subtitle Language:"))
+        self.sub_primary_label = QLabel(tr("sub_primary_label"))
         self.sub_primary_combo = QComboBox()
         self.sub_primary_combo.setFixedWidth(180)
         sub_primary_layout.addWidget(self.sub_primary_label)
@@ -532,7 +531,7 @@ class SettingsPage(QWidget):
         sub_primary_layout.addStretch()
         box_pref_layout.addLayout(sub_primary_layout)
         sub_secondary_layout = QHBoxLayout()
-        self.sub_secondary_label = QLabel(tr("sub_secondary_label", "Secondary Subtitle Language:"))
+        self.sub_secondary_label = QLabel(tr("sub_secondary_label"))
         self.sub_secondary_combo = QComboBox()
         self.sub_secondary_combo.setFixedWidth(180)
         sub_secondary_layout.addWidget(self.sub_secondary_label)
@@ -540,14 +539,14 @@ class SettingsPage(QWidget):
         sub_secondary_layout.addStretch()
         box_pref_layout.addLayout(sub_secondary_layout)
         subtitles_layout.addWidget(box_pref)
-        box_sub_fallback, box_sub_fallback_layout = self.create_group_box(tr("subtitle_fallback_policy", "Subtitle Fallback Policy"))
+        box_sub_fallback, box_sub_fallback_layout = self.create_group_box(tr("subtitle_fallback_policy"))
         fallback_layout = QHBoxLayout()
         self.fallback_cb = ToggleSwitch()
-        self.fallback_lbl = QLabel(tr("sub_fallback_label", "Download any original auto subtitle as fallback"))
+        self.fallback_lbl = QLabel(tr("sub_fallback_label"))
         self.fallback_lbl.setStyleSheet("background: transparent;")
         self.fallback_info_icon = QLabel()
         self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
-        self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip", "In playlist mode, allows downloading any language as long as it is original (org) if preferred languages are not available"))
+        self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip"))
         fallback_layout.addWidget(self.fallback_cb)
         fallback_layout.addWidget(self.fallback_lbl)
         fallback_layout.addWidget(self.fallback_info_icon)
@@ -558,9 +557,9 @@ class SettingsPage(QWidget):
         output_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         output_layout.setSpacing(15)
         output_layout.setContentsMargins(0, 0, 0, 0)
-        box_vid_out, box_vid_out_layout = self.create_group_box(tr("video_subtitle_integration", "Video & Subtitles Integration"))
+        box_vid_out, box_vid_out_layout = self.create_group_box(tr("video_subtitle_integration"))
         video_container_layout = QHBoxLayout()
-        self.video_container_lbl = QLabel(tr("video_container_label", "Video Container Format:"))
+        self.video_container_lbl = QLabel(tr("video_container_label"))
         self.video_container_combo = QComboBox()
         self.video_container_combo.setFixedWidth(180)
         self.video_container_combo.addItem("MP4", "mp4")
@@ -573,18 +572,18 @@ class SettingsPage(QWidget):
         box_vid_out_layout.addLayout(video_container_layout)
         embed_layout = QHBoxLayout()
         self.embed_subtitles_cb = ToggleSwitch()
-        self.embed_subtitles_lbl = QLabel(tr("embed_subtitles_label", "Embed"))
+        self.embed_subtitles_lbl = QLabel(tr("embed_subtitles_label"))
         self.embed_subtitles_lbl.setStyleSheet("background: transparent;")
         self.embed_subtitles_info_icon = QLabel()
         self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
-        self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip", "Embed subtitle track directly into the video container file."))
+        self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip"))
         
         self.autoplay_subtitles_cb = ToggleSwitch()
-        self.autoplay_subtitles_lbl = QLabel(tr("autoplay_subtitles_label", "Auto-play"))
+        self.autoplay_subtitles_lbl = QLabel(tr("autoplay_subtitles_label"))
         self.autoplay_subtitles_lbl.setStyleSheet("background: transparent;")
         self.autoplay_info_icon = QLabel()
         self.autoplay_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", get_current_theme_color()).pixmap(16, 16))
-        self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip", "Configure subtitle track to play automatically when opening the video."))
+        self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip"))
         
         embed_layout.addWidget(self.embed_subtitles_cb)
         embed_layout.addWidget(self.embed_subtitles_lbl)
@@ -596,7 +595,7 @@ class SettingsPage(QWidget):
         embed_layout.addStretch()
         box_vid_out_layout.addLayout(embed_layout)
         external_sub_layout = QHBoxLayout()
-        self.external_sub_lbl = QLabel(tr("external_sub_format_label", "External Subtitle Format:"))
+        self.external_sub_lbl = QLabel(tr("external_sub_format_label"))
         self.external_sub_combo = QComboBox()
         self.external_sub_combo.setFixedWidth(180)
         self.external_sub_combo.addItem("SRT", "srt")
@@ -607,9 +606,9 @@ class SettingsPage(QWidget):
         external_sub_layout.addStretch()
         box_vid_out_layout.addLayout(external_sub_layout)
         output_layout.addWidget(box_vid_out)
-        box_aud_out, box_aud_out_layout = self.create_group_box(tr("audio_subtitle_integration", "Audio & Subtitles Integration"))
+        box_aud_out, box_aud_out_layout = self.create_group_box(tr("audio_subtitle_integration"))
         audio_container_layout = QHBoxLayout()
-        self.audio_container_lbl = QLabel(tr("audio_container_label", "Audio Container Format:"))
+        self.audio_container_lbl = QLabel(tr("audio_container_label"))
         self.audio_container_combo = QComboBox()
         self.audio_container_combo.setFixedWidth(180)
         self.audio_container_combo.addItem("MP3", "mp3")
@@ -621,10 +620,10 @@ class SettingsPage(QWidget):
         audio_container_layout.addStretch()
         box_aud_out_layout.addLayout(audio_container_layout)
         audio_sub_layout = QHBoxLayout()
-        self.audio_sub_lbl = QLabel(tr("audio_sub_format_label", "Audio Subtitle/Lyrics Format:"))
+        self.audio_sub_lbl = QLabel(tr("audio_sub_format_label"))
         self.audio_sub_combo = QComboBox()
         self.audio_sub_combo.setFixedWidth(180)
-        self.audio_sub_combo.addItem("LRC (Lyrics)", "lrc")
+        self.audio_sub_combo.addItem(tr("lrc_format_label"), "lrc")
         self.audio_sub_combo.addItem("SRT", "srt")
         self.audio_sub_combo.addItem("VTT", "vtt")
         self.audio_sub_combo.addItem("ASS", "ass")
@@ -743,7 +742,7 @@ class SettingsPage(QWidget):
         mgr.set_many(updates)
         self.check_restart_required()
         if old_run_bg != run_bg:
-            self.main_app.system_manager.update_startup_shortcut(run_bg)
+            self.main_app.system_controller.update_startup_shortcut(run_bg)
 
     def choose_font_dialog(self):
         """ فتح صندوق اختيار الخطوط الخاص بالويندوز """
@@ -825,7 +824,7 @@ class SettingsPage(QWidget):
     def choose_folder_dialog_action(self):
         """ دالة فتح الفايل دايلاوج وتحديث اسم الزرار (مبدئية للجزء الأول) """
         from PyQt6.QtWidgets import QFileDialog
-        folder = QFileDialog.getExistingDirectory(self, tr("path_custom", "Select Folder"), self.main_app.last_save_dir)
+        folder = QFileDialog.getExistingDirectory(self, tr("path_custom"), self.main_app.last_save_dir)
         if folder:
             self.custom_selected_path = folder
             self._update_browse_button_labels()
@@ -912,12 +911,12 @@ class SettingsPage(QWidget):
 
         self.btn_browse_path.setText(
             (os.path.basename(os.path.normpath(folder_path)) or folder_path)
-            if folder_path else tr("btn_browse", "Browse")
+            if folder_path else tr("btn_browse")
         )
         self.btn_browse_path.setToolTip(folder_path)
         self.btn_browse_cookies.setText(
             (os.path.basename(os.path.normpath(cookies_path)) or cookies_path)
-            if cookies_path else tr("btn_browse_cookies", "Browse")
+            if cookies_path else tr("btn_browse_cookies")
         )
         self.btn_browse_cookies.setToolTip(cookies_path)
 
@@ -950,7 +949,8 @@ class SettingsPage(QWidget):
         self.btn_browse_cookies.setVisible(is_custom)
 
     def choose_cookies_file_dialog_action(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, tr("select_cookies_file", "Select Cookies File"), "", "Text Files (*.txt);;All Files (*)")
+        file_filter = f"{tr('text_files_filter')} (*.txt);;{tr('all_files_filter')} (*)"
+        file_path, _ = QFileDialog.getOpenFileName(self, tr("select_cookies_file"), "", file_filter)
         if file_path:
             self.custom_cookies_selected_path = file_path
             self._update_browse_button_labels()
@@ -968,7 +968,7 @@ class SettingsPage(QWidget):
         if lang_changed or scale_changed:
             if self.btn_restart.isHidden():
                 self.btn_restart.show()
-                self.show_toast(tr("toast_restart_required", "⚠️ Restart required to apply changes!"))
+                self.show_toast(tr("toast_restart_required"))
         else:
             self.btn_restart.hide()
             self.toast_label.setText("")
@@ -980,108 +980,112 @@ class SettingsPage(QWidget):
         QTimer.singleShot(4000, lambda: self.toast_label.setText("") if not self.btn_restart.isHidden() else None)
 
     def restart_application(self):
-        """ Delegate to SystemManager """
-        self.main_app.system_manager.restart_application()
+        """ Delegate to SystemController """
+        self.main_app.system_controller.restart_application()
 
     def retranslate_ui(self):
         """ Dynamically retranslate all labels, buttons, and titles in SettingsPage """
         if hasattr(self, 'title_lbl'):
-            self.title_lbl.setText(tr("settings_title", "Settings"))
+            self.title_lbl.setText(tr("settings_title"))
         if hasattr(self, 'btn_restart'):
-            self.btn_restart.setText(tr("btn_restart", "Restart Now"))
+            self.btn_restart.setText(tr("btn_restart"))
             
         if hasattr(self, 'item_general'):
-            self.item_general.setText(tr("set_general", "General"))
+            self.item_general.setText(tr("set_general"))
         if hasattr(self, 'item_appearance'):
-            self.item_appearance.setText(tr("set_appearance", "Appearance"))
+            self.item_appearance.setText(tr("set_appearance"))
         if hasattr(self, 'item_downloads'):
-            self.item_downloads.setText(tr("set_downloads", "Downloads"))
+            self.item_downloads.setText(tr("set_downloads"))
         if hasattr(self, 'item_subtitles'):
-            self.item_subtitles.setText(tr("set_subtitles", "Subtitles"))
+            self.item_subtitles.setText(tr("set_subtitles"))
         if hasattr(self, 'item_output'):
-            self.item_output.setText(tr("set_output_format", "Output Format"))
+            self.item_output.setText(tr("set_output_format"))
 
         if hasattr(self, 'lang_label'):
-            self.lang_label.setText(tr("lang_label", "Language:"))
+            self.lang_label.setText(tr("lang_label"))
         if hasattr(self, 'noti_lbl'):
-            self.noti_lbl.setText(tr("enable_notifications", "Enable Notifications"))
+            self.noti_lbl.setText(tr("enable_notifications"))
         if hasattr(self, 'show_thumbnails_lbl'):
-            self.show_thumbnails_lbl.setText(tr("show_thumbnails_inspect", "Show video thumbnails while searching/inspecting"))
+            self.show_thumbnails_lbl.setText(tr("show_thumbnails_inspect"))
         if hasattr(self, 'clipboard_monitor_lbl'):
-            self.clipboard_monitor_lbl.setText(tr("clipboard_monitor_label", "Monitor clipboard"))
+            self.clipboard_monitor_lbl.setText(tr("clipboard_monitor_label"))
         if hasattr(self, 'run_bg_lbl'):
-            self.run_bg_lbl.setText(tr("run_in_background_label", "Run in background"))
+            self.run_bg_lbl.setText(tr("run_in_background_label"))
         if hasattr(self, 'auto_collect_lbl'):
-            self.auto_collect_lbl.setText(tr("auto_collect_links_label", "Auto-collect copied links"))
+            self.auto_collect_lbl.setText(tr("auto_collect_links_label"))
 
         if hasattr(self, 'theme_label'):
-            self.theme_label.setText(tr("theme_label", "Theme Mode:"))
+            self.theme_label.setText(tr("theme_label"))
         if hasattr(self, 'accent_label'):
-            self.accent_label.setText(tr("accent_label", "Accent Color:"))
+            self.accent_label.setText(tr("accent_label"))
         if hasattr(self, 'font_label'):
-            self.font_label.setText(tr("font_label", "App Font:"))
+            self.font_label.setText(tr("font_label"))
         if hasattr(self, 'size_label'):
-            self.size_label.setText(tr("size_label", "Font Size:"))
+            self.size_label.setText(tr("size_label"))
         if hasattr(self, 'scale_label'):
-            self.scale_label.setText(tr("scale_label", "Scaling:"))
+            self.scale_label.setText(tr("scale_label"))
 
         if hasattr(self, 'path_label'):
-            self.path_label.setText(tr("path_label", "Save Path:"))
+            self.path_label.setText(tr("path_label"))
         if hasattr(self, 'btn_browse_path'):
             self._update_browse_button_labels()
         if hasattr(self, 'speed_label'):
-            self.speed_label.setText(tr("speed_label", "Download Speed:"))
+            self.speed_label.setText(tr("speed_label"))
         if hasattr(self, 'concurrent_label'):
-            self.concurrent_label.setText(tr("concurrent_label", "Concurrent Downloads:"))
+            self.concurrent_label.setText(tr("concurrent_label"))
         if hasattr(self, 'quality_fallback_lbl'):
-            self.quality_fallback_lbl.setText(tr("quality_fallback_label", "Allow lower quality fallback"))
+            self.quality_fallback_lbl.setText(tr("quality_fallback_label"))
 
         if hasattr(self, 'sub_primary_label'):
-            self.sub_primary_label.setText(tr("sub_primary_label", "Primary Subtitle Language:"))
+            self.sub_primary_label.setText(tr("sub_primary_label"))
         if hasattr(self, 'sub_secondary_label'):
-            self.sub_secondary_label.setText(tr("sub_secondary_label", "Secondary Subtitle Language:"))
+            self.sub_secondary_label.setText(tr("sub_secondary_label"))
         if hasattr(self, 'external_sub_lbl'):
-            self.external_sub_lbl.setText(tr("external_sub_format_label", "External Subtitle Format:"))
+            self.external_sub_lbl.setText(tr("external_sub_format_label"))
 
         if hasattr(self, 'video_container_lbl'):
-            self.video_container_lbl.setText(tr("video_container_label", "Video Container Format:"))
+            self.video_container_lbl.setText(tr("video_container_label"))
         if hasattr(self, 'audio_container_lbl'):
-            self.audio_container_lbl.setText(tr("audio_container_label", "Audio Container Format:"))
+            self.audio_container_lbl.setText(tr("audio_container_label"))
 
         if hasattr(self, 'lang_combo'):
-            self.lang_combo.setItemText(0, tr("lang_system", "System (Default)"))
-            self.lang_combo.setItemText(1, tr("lang_en", "English"))
-            self.lang_combo.setItemText(2, tr("lang_ar", "العربية"))
+            for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
+                self.lang_combo.setItemText(index, tr(translation_key))
+
+        if hasattr(self, 'font_combo'):
+            self.font_combo.setItemText(0, tr("font_system_default"))
+        if hasattr(self, 'audio_sub_combo'):
+            self.audio_sub_combo.setItemText(0, tr("lrc_format_label"))
         
         if hasattr(self, 'theme_combo'):
-            self.theme_combo.setItemText(0, tr("theme_system", "System"))
-            self.theme_combo.setItemText(1, tr("theme_light", "Light"))
-            self.theme_combo.setItemText(2, tr("theme_dark", "Dark"))
+            self.theme_combo.setItemText(0, tr("theme_system"))
+            self.theme_combo.setItemText(1, tr("theme_light"))
+            self.theme_combo.setItemText(2, tr("theme_dark"))
         
         if hasattr(self, 'accent_combo'):
-            self.accent_combo.setItemText(0, tr("accent_orange", "Orange (Default)"))
-            self.accent_combo.setItemText(1, tr("accent_blue", "Blue"))
-            self.accent_combo.setItemText(2, tr("accent_purple", "Purple"))
-            self.accent_combo.setItemText(3, tr("accent_green", "Green"))
+            self.accent_combo.setItemText(0, tr("accent_orange"))
+            self.accent_combo.setItemText(1, tr("accent_blue"))
+            self.accent_combo.setItemText(2, tr("accent_purple"))
+            self.accent_combo.setItemText(3, tr("accent_green"))
         
         if hasattr(self, 'scale_combo'):
-            self.scale_combo.setItemText(0, tr("scale_auto", "Auto"))
+            self.scale_combo.setItemText(0, tr("scale_auto"))
         
         if hasattr(self, 'path_combo'):
-            self.path_combo.setItemText(0, tr("path_downloads", "Save in Downloads"))
-            self.path_combo.setItemText(1, tr("path_always_ask", "Always Ask"))
-            self.path_combo.setItemText(2, tr("path_custom", "Custom"))
+            self.path_combo.setItemText(0, tr("path_downloads"))
+            self.path_combo.setItemText(1, tr("path_always_ask"))
+            self.path_combo.setItemText(2, tr("path_custom"))
         
         if hasattr(self, 'speed_combo'):
-            self.speed_combo.setItemText(0, tr("speed_unlimited", "Unlimited"))
-            self.speed_combo.setItemText(4, tr("speed_custom", "Custom"))
+            self.speed_combo.setItemText(0, tr("speed_unlimited"))
+            self.speed_combo.setItemText(4, tr("speed_custom"))
         
         if hasattr(self, 'mix_combo'):
-            self.mix_combo.setItemText(5, tr("mix_custom", "Custom"))
+            self.mix_combo.setItemText(5, tr("mix_custom"))
         
         if hasattr(self, 'cookies_src_combo'):
-            self.cookies_src_combo.setItemText(0, tr("cookies_none", "None"))
-            self.cookies_src_combo.setItemText(8, tr("cookies_custom", "Custom Cookies File (.txt)"))
+            self.cookies_src_combo.setItemText(0, tr("cookies_none"))
+            self.cookies_src_combo.setItemText(8, tr("cookies_custom"))
 
     def update_icon_colors(self, icon_color):
         self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", icon_color))
@@ -1128,13 +1132,13 @@ class SettingsPage(QWidget):
         self.sub_primary_combo.clear()
         self.sub_secondary_combo.clear()
         languages = [
-            (tr("lang_ar_name", "Arabic"), "ar"),
-            (tr("lang_en_name", "English"), "en"),
-            (tr("lang_fr_name", "French"), "fr"),
-            (tr("lang_es_name", "Spanish"), "es"),
-            (tr("lang_de_name", "German"), "de"),
-            (tr("lang_ru_name", "Russian"), "ru"),
-            (tr("lang_zh_name", "Chinese"), "zh")
+            (tr("lang_ar_name"), "ar"),
+            (tr("lang_en_name"), "en"),
+            (tr("lang_fr_name"), "fr"),
+            (tr("lang_es_name"), "es"),
+            (tr("lang_de_name"), "de"),
+            (tr("lang_ru_name"), "ru"),
+            (tr("lang_zh_name"), "zh")
         ]
         for name, code in languages:
             self.sub_primary_combo.addItem(name, code)
@@ -1172,13 +1176,13 @@ class SettingsPage(QWidget):
         primary_current = self.sub_primary_combo.currentData()
         secondary_current = self.sub_secondary_combo.currentData()
         languages = [
-            (tr("lang_ar_name", "Arabic"), "ar"),
-            (tr("lang_en_name", "English"), "en"),
-            (tr("lang_fr_name", "French"), "fr"),
-            (tr("lang_es_name", "Spanish"), "es"),
-            (tr("lang_de_name", "German"), "de"),
-            (tr("lang_ru_name", "Russian"), "ru"),
-            (tr("lang_zh_name", "Chinese"), "zh")
+            (tr("lang_ar_name"), "ar"),
+            (tr("lang_en_name"), "en"),
+            (tr("lang_fr_name"), "fr"),
+            (tr("lang_es_name"), "es"),
+            (tr("lang_de_name"), "de"),
+            (tr("lang_ru_name"), "ru"),
+            (tr("lang_zh_name"), "zh")
         ]
         self.sub_primary_combo.clear()
         for name, code in languages:
@@ -1258,8 +1262,8 @@ class SettingsPage(QWidget):
     def reset_settings_to_defaults(self):
         confirm = QMessageBox.question(
             self,
-            tr("confirm_reset_defaults_title", "Reset Settings"),
-            tr("confirm_reset_defaults_msg", "Are you sure you want to reset all settings to their default values?"),
+            tr("confirm_reset_defaults_title"),
+            tr("confirm_reset_defaults_msg"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if confirm == QMessageBox.StandardButton.Yes:
@@ -1274,7 +1278,7 @@ class SettingsPage(QWidget):
             
             self.main_app.apply_appearance(default_data["theme"], default_data["font_family"], default_data["font_size"])
             self.main_app.update_app_download_rules(default_data)
-            QMessageBox.information(self, tr("settings_title"), tr("toast_restart_required", "⚠️ Restart required to apply some changes!"))
+            QMessageBox.information(self, tr("settings_title"), tr("toast_restart_required"))
             self.check_restart_required()
 
     def _guard_active_downloads(self) -> bool:
@@ -1288,7 +1292,7 @@ class SettingsPage(QWidget):
                 QMessageBox.warning(
                     self,
                     tr("settings_title"),
-                    tr("tools_active_downloads_warn", "Active downloads running! Please pause or wait.")
+                    tr("tools_active_downloads_warn")
                 )
                 return False
         return True
@@ -1300,7 +1304,7 @@ class SettingsPage(QWidget):
         if not self._guard_active_downloads():
             return
         self.btn_update_ytdlp.setEnabled(False)
-        self.lbl_ytdlp_status.setText(tr("engine_checking", "Checking..."))
+        self.lbl_ytdlp_status.setText(tr("engine_checking"))
         self.lbl_ytdlp_status.setStyleSheet("color: gray;")
         
         from managers.binary_manager import BinaryDownloaderWorker
@@ -1317,17 +1321,17 @@ class SettingsPage(QWidget):
             self.lbl_ytdlp_ver.setText(tr("tools_current_version").format(ver))
             loc = BinaryManager.get_binary_path("yt-dlp") or "bin"
             self.lbl_ytdlp_loc.setText(f"({loc})")
-            self.lbl_ytdlp_status.setText(tr("engine_update_success", "Successfully updated to version {}!").format(ver))
+            self.lbl_ytdlp_status.setText(tr("engine_update_success").format(ver))
             self.lbl_ytdlp_status.setStyleSheet("color: #10b981; font-weight: bold;")
         else:
-            self.lbl_ytdlp_status.setText(tr("engine_update_fail", "Update failed: {}").format(result[:50]))
+            self.lbl_ytdlp_status.setText(tr("engine_update_fail").format(result[:50]))
             self.lbl_ytdlp_status.setStyleSheet("color: #ef4444;")
 
     def check_and_update_ffmpeg(self):
         if not self._guard_active_downloads():
             return
         self.btn_update_ffmpeg.setEnabled(False)
-        self.lbl_ffmpeg_status.setText(tr("engine_checking", "Checking..."))
+        self.lbl_ffmpeg_status.setText(tr("engine_checking"))
         self.lbl_ffmpeg_status.setStyleSheet("color: gray;")
 
         from managers.binary_manager import BinaryDownloaderWorker
@@ -1344,8 +1348,8 @@ class SettingsPage(QWidget):
             self.lbl_ffmpeg_ver.setText(tr("tools_current_version").format(ver))
             loc = BinaryManager.get_binary_path("ffmpeg") or "bin"
             self.lbl_ffmpeg_loc.setText(f"({loc})")
-            self.lbl_ffmpeg_status.setText(tr("engine_update_success", "Successfully updated to version {}!").format(ver))
+            self.lbl_ffmpeg_status.setText(tr("engine_update_success").format(ver))
             self.lbl_ffmpeg_status.setStyleSheet("color: #10b981; font-weight: bold;")
         else:
-            self.lbl_ffmpeg_status.setText(tr("engine_update_fail", "Update failed: {}").format(result[:50]))
+            self.lbl_ffmpeg_status.setText(tr("engine_update_fail").format(result[:50]))
             self.lbl_ffmpeg_status.setStyleSheet("color: #ef4444;")

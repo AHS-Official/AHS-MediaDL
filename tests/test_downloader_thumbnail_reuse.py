@@ -95,7 +95,7 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         self.assertEqual(request.full_url, "https://img.example.test/video.jpg")
 
     def test_worker_receives_known_thumbnail_url_from_factory(self):
-        from utils.download_factory import create_download_card
+        from gui.controllers.download_controller import DownloadController
         from unittest.mock import MagicMock
 
         card = MagicMock()
@@ -105,8 +105,7 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         with patch("gui.components.cards.DownloadCard", return_value=card), patch(
             "core.downloader.DownloadWorker"
         ) as worker_factory:
-            create_download_card(
-                main_app=app,
+            DownloadController(app).create_download_card(
                 url="https://example.test/video",
                 title="Video",
                 format_code="best",

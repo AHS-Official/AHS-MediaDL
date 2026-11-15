@@ -9,7 +9,6 @@ from gui.pages.search_page import SearchPage
 from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
 from gui.pages.settings_page import SettingsPage
-from core.downloader import DownloadWorker
 from gui.components.buttons import (
     DownloadProgressButton, NotificationBellButton, NetworkSpeedWidget,
     SidebarNavButton,
@@ -41,9 +40,11 @@ class VideoDownloader(QWidget):
         self.download_manager.worker_added.connect(self._on_global_worker_added)
         
         from managers.ui_manager import UIManager
-        from managers.system_manager import SystemManager
+        from gui.controllers.download_controller import DownloadController
+        from gui.controllers.system_controller import SystemController
         self.ui_manager = UIManager(self)
-        self.system_manager = SystemManager(self)
+        self.download_controller = DownloadController(self)
+        self.system_controller = SystemController(self)
 
         self.is_playlist_mode = False
         self.selected_playlist_entries = []
@@ -254,7 +255,7 @@ class VideoDownloader(QWidget):
         # Clipboard monitoring for foreground app
         self.last_monitored_url = ""
         clipboard = QApplication.clipboard()
-        clipboard.dataChanged.connect(self.system_manager.on_clipboard_changed)
+        clipboard.dataChanged.connect(self.system_controller.on_clipboard_changed)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -310,7 +311,6 @@ class VideoDownloader(QWidget):
                 os.remove(inc_file)
                 return
 
-            from utils.download_factory import create_download_card
             from utils.download_recovery import should_restore_manual_pause
 
             self.ui_manager.change_page(1)
@@ -325,8 +325,7 @@ class VideoDownloader(QWidget):
                 media_type = item.get('media_type', 'video')
                 duration = item.get('duration', '00:00')
                 
-                card, _worker = create_download_card(
-                    main_app=self,
+                card, _worker = self.download_controller.create_download_card(
                     url=url,
                     title=title,
                     format_code=format_code,
@@ -397,7 +396,7 @@ class VideoDownloader(QWidget):
 
 
     def handle_incoming_url(self, url):
-        self.system_manager.handle_incoming_url(url)
+        self.system_controller.handle_incoming_url(url)
 
     def show_notification(self, title, message, icon=None):
         """ إظهار إشعار سطح المكتب للمستخدم عند اكتمال التنزيل (إذا تم تفعيلها) """

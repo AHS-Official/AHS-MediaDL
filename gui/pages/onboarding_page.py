@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QIcon, QPixmap
 from utils.helpers import get_colored_icon, get_current_theme_color, resource_path
-from utils.locales import tr, set_current_language, resolve_lang
+from utils.locales import tr, set_current_language, resolve_lang, UI_LANGUAGE_OPTIONS
 from gui.components.buttons import ToggleSwitch
 
 class OnboardingPage(QWidget):
@@ -25,7 +25,7 @@ class OnboardingPage(QWidget):
 
         # Header Bar
         header_layout = QHBoxLayout()
-        self.header_title = QLabel(tr("onboarding_title", "Setup Wizard"), self)
+        self.header_title = QLabel(tr("onboarding_title"), self)
         self.header_title.setStyleSheet("font-weight: bold; font-size: 16px; opacity: 0.8;")
         header_layout.addWidget(self.header_title)
         header_layout.addStretch()
@@ -46,7 +46,7 @@ class OnboardingPage(QWidget):
         bottom_layout = QHBoxLayout()
         bottom_layout.setContentsMargins(0, 10, 0, 10)
         
-        self.btn_back = QPushButton(tr("btn_back", "Back"), self)
+        self.btn_back = QPushButton(tr("btn_back"), self)
         self.btn_back.setFixedSize(100, 38)
         self.btn_back.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_back.clicked.connect(self.prev_slide)
@@ -69,7 +69,7 @@ class OnboardingPage(QWidget):
 
         bottom_layout.addStretch()
 
-        self.btn_next = QPushButton(tr("btn_next", "Next"), self)
+        self.btn_next = QPushButton(tr("btn_next"), self)
         self.btn_next.setFixedSize(130, 38)
         self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_next.clicked.connect(self.next_slide)
@@ -173,12 +173,12 @@ class OnboardingPage(QWidget):
         layout.addWidget(self.lbl_logo)
 
         # Welcome titles
-        self.slide1_title = QLabel(tr("onboarding_welcome_title", "Welcome to AHS-MediaDL"), self)
+        self.slide1_title = QLabel(tr("onboarding_welcome_title"), self)
         self.slide1_title.setStyleSheet("font-size: 24px; font-weight: bold; text-align: center;")
         self.slide1_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.slide1_title)
 
-        self.slide1_sub = QLabel(tr("onboarding_welcome_sub", "Let's configure a few quick preferences to get you started."), self)
+        self.slide1_sub = QLabel(tr("onboarding_welcome_sub"), self)
         self.slide1_sub.setObjectName("SubText")
         self.slide1_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.slide1_sub.setWordWrap(True)
@@ -191,16 +191,15 @@ class OnboardingPage(QWidget):
         lang_card_layout = QHBoxLayout(lang_card)
         lang_card_layout.setContentsMargins(20, 15, 20, 15)
 
-        self.lang_label = QLabel(tr("lang_label", "App Language:"), self)
+        self.lang_label = QLabel(tr("lang_label"), self)
         self.lang_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         lang_card_layout.addWidget(self.lang_label)
         lang_card_layout.addStretch()
 
         self.lang_combo = QComboBox(self)
         self.lang_combo.setFixedWidth(180)
-        self.lang_combo.addItem(tr("lang_system", "System Default"), "system")
-        self.lang_combo.addItem("العربية", "ar")
-        self.lang_combo.addItem("English", "en")
+        for language_code, translation_key in UI_LANGUAGE_OPTIONS:
+            self.lang_combo.addItem(tr(translation_key), language_code)
         
         current_lang = self.main_app.settings_manager.get("language", "system")
         idx = self.lang_combo.findData(current_lang)
@@ -220,7 +219,7 @@ class OnboardingPage(QWidget):
         layout.setSpacing(22)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.slide2_title = QLabel(tr("onboarding_theme_title", "Choose Appearance"), self)
+        self.slide2_title = QLabel(tr("onboarding_theme_title"), self)
         self.slide2_title.setStyleSheet("font-size: 22px; font-weight: bold;")
         self.slide2_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.slide2_title)
@@ -235,16 +234,16 @@ class OnboardingPage(QWidget):
 
         # Theme Selector Row
         theme_row = QHBoxLayout()
-        self.theme_label = QLabel(tr("theme_label", "Theme Mode:"), self)
+        self.theme_label = QLabel(tr("theme_label"), self)
         self.theme_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         theme_row.addWidget(self.theme_label)
         theme_row.addStretch()
 
         self.theme_combo = QComboBox(self)
         self.theme_combo.setFixedWidth(180)
-        self.theme_combo.addItem(tr("theme_system", "System Theme"), "auto")
-        self.theme_combo.addItem(tr("theme_light", "Light Mode"), "light")
-        self.theme_combo.addItem(tr("theme_dark", "Dark Mode"), "dark")
+        self.theme_combo.addItem(tr("theme_system"), "auto")
+        self.theme_combo.addItem(tr("theme_light"), "light")
+        self.theme_combo.addItem(tr("theme_dark"), "dark")
         
         current_theme = self.main_app.settings_manager.get("theme", "auto")
         idx = self.theme_combo.findData(current_theme)
@@ -263,7 +262,7 @@ class OnboardingPage(QWidget):
 
         # Accent Selection Row
         accent_row = QHBoxLayout()
-        self.accent_title = QLabel(tr("accent_label", "Accent Color:"), self)
+        self.accent_title = QLabel(tr("accent_label"), self)
         self.accent_title.setStyleSheet("font-size: 14px; font-weight: bold;")
         accent_row.addWidget(self.accent_title)
         accent_row.addStretch()
@@ -300,12 +299,12 @@ class OnboardingPage(QWidget):
         layout.setSpacing(22)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.slide3_title = QLabel(tr("onboarding_path_title", "Where to Save Downloads?"), self)
+        self.slide3_title = QLabel(tr("onboarding_path_title"), self)
         self.slide3_title.setStyleSheet("font-size: 22px; font-weight: bold;")
         self.slide3_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.slide3_title)
 
-        self.slide3_sub = QLabel(tr("onboarding_path_sub", "All videos and playlists downloaded will be saved here. You can change this anytime."), self)
+        self.slide3_sub = QLabel(tr("onboarding_path_sub"), self)
         self.slide3_sub.setObjectName("SubText")
         self.slide3_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.slide3_sub.setWordWrap(True)
@@ -320,16 +319,16 @@ class OnboardingPage(QWidget):
         path_card_layout.setSpacing(15)
 
         path_row = QHBoxLayout()
-        self.path_label = QLabel(tr("path_label", "Save Path:"), self)
+        self.path_label = QLabel(tr("path_label"), self)
         self.path_label.setStyleSheet("font-size: 14px; font-weight: bold;")
         path_row.addWidget(self.path_label)
         path_row.addStretch()
 
         self.path_combo = QComboBox(self)
         self.path_combo.setFixedWidth(240)
-        self.path_combo.addItem(tr("path_downloads", "Save in Downloads"), "downloads")
-        self.path_combo.addItem(tr("path_always_ask", "Always Ask"), "always_ask")
-        self.path_combo.addItem(tr("path_custom", "Custom"), "custom")
+        self.path_combo.addItem(tr("path_downloads"), "downloads")
+        self.path_combo.addItem(tr("path_always_ask"), "always_ask")
+        self.path_combo.addItem(tr("path_custom"), "custom")
         path_row.addWidget(self.path_combo)
         path_card_layout.addLayout(path_row)
 
@@ -339,7 +338,7 @@ class OnboardingPage(QWidget):
         self.lbl_path.setStyleSheet("font-size: 13px; color: #888888;")
         custom_row.addWidget(self.lbl_path, 1)
 
-        self.btn_browse = QPushButton(tr("btn_browse", "Browse..."), self)
+        self.btn_browse = QPushButton(tr("btn_browse"), self)
         self.btn_browse.setFixedHeight(35)
         self.btn_browse.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_browse.clicked.connect(self.browse_path)
@@ -370,7 +369,7 @@ class OnboardingPage(QWidget):
         layout.setSpacing(22)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.slide4_title = QLabel(tr("onboarding_features_title", "Configure Features"), self)
+        self.slide4_title = QLabel(tr("onboarding_features_title"), self)
         self.slide4_title.setStyleSheet("font-size: 22px; font-weight: bold;")
         self.slide4_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.slide4_title)
@@ -385,7 +384,7 @@ class OnboardingPage(QWidget):
 
         # Background listener
         bg_layout = QHBoxLayout()
-        self.bg_label = QLabel(tr("run_bg_label", "Run in background on close"), self)
+        self.bg_label = QLabel(tr("run_bg_label"), self)
         self.bg_label.setStyleSheet("font-size: 14px; font-weight: 500;")
         bg_layout.addWidget(self.bg_label)
         bg_layout.addStretch()
@@ -402,7 +401,7 @@ class OnboardingPage(QWidget):
 
         # Clipboard monitor
         clip_layout = QHBoxLayout()
-        self.clip_label = QLabel(tr("clipboard_monitor_label", "Monitor Clipboard for Links"), self)
+        self.clip_label = QLabel(tr("clipboard_monitor_label"), self)
         self.clip_label.setStyleSheet("font-size: 14px; font-weight: 500;")
         clip_layout.addWidget(self.clip_label)
         clip_layout.addStretch()
@@ -425,8 +424,8 @@ class OnboardingPage(QWidget):
         self.retranslate_ui()
 
     def restart_application(self):
-        """ Delegate to SystemManager """
-        self.main_app.system_manager.restart_application()
+        """ Delegate to SystemController """
+        self.main_app.system_controller.restart_application()
 
     def retranslate_ui(self):
         lang = self.main_app.settings_manager.get("language", "system")
@@ -436,48 +435,51 @@ class OnboardingPage(QWidget):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight)
         
         if hasattr(self, 'header_title'):
-            self.header_title.setText(tr("onboarding_title", "Setup Wizard"))
+            self.header_title.setText(tr("onboarding_title"))
         if hasattr(self, 'btn_back'):
-            self.btn_back.setText(tr("btn_back", "Back"))
+            self.btn_back.setText(tr("btn_back"))
         if hasattr(self, 'slide1_title'):
-            self.slide1_title.setText(tr("onboarding_welcome_title", "Welcome to AHS-MediaDL"))
+            self.slide1_title.setText(tr("onboarding_welcome_title"))
         if hasattr(self, 'slide1_sub'):
-            self.slide1_sub.setText(tr("onboarding_welcome_sub", "Let's configure a few quick preferences to get you started."))
+            self.slide1_sub.setText(tr("onboarding_welcome_sub"))
         if hasattr(self, 'lang_label'):
-            self.lang_label.setText(tr("lang_label", "App Language:"))
+            self.lang_label.setText(tr("lang_label"))
+        if hasattr(self, 'lang_combo'):
+            for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
+                self.lang_combo.setItemText(index, tr(translation_key))
         if hasattr(self, 'slide2_title'):
-            self.slide2_title.setText(tr("onboarding_theme_title", "Choose Appearance"))
+            self.slide2_title.setText(tr("onboarding_theme_title"))
         if hasattr(self, 'theme_label'):
-            self.theme_label.setText(tr("theme_label", "Theme Mode:"))
+            self.theme_label.setText(tr("theme_label"))
         if hasattr(self, 'accent_title'):
-            self.accent_title.setText(tr("accent_label", "Accent Color:"))
+            self.accent_title.setText(tr("accent_label"))
         if hasattr(self, 'slide3_title'):
-            self.slide3_title.setText(tr("onboarding_path_title", "Where to Save Downloads?"))
+            self.slide3_title.setText(tr("onboarding_path_title"))
         if hasattr(self, 'slide3_sub'):
-            self.slide3_sub.setText(tr("onboarding_path_sub", "All videos and playlists downloaded will be saved here. You can change this anytime."))
+            self.slide3_sub.setText(tr("onboarding_path_sub"))
         if hasattr(self, 'path_label'):
-            self.path_label.setText(tr("path_label", "Save Path:"))
+            self.path_label.setText(tr("path_label"))
         if hasattr(self, 'path_combo'):
-            self.path_combo.setItemText(0, tr("path_downloads", "Save in Downloads"))
-            self.path_combo.setItemText(1, tr("path_always_ask", "Always Ask"))
-            self.path_combo.setItemText(2, tr("path_custom", "Custom"))
+            self.path_combo.setItemText(0, tr("path_downloads"))
+            self.path_combo.setItemText(1, tr("path_always_ask"))
+            self.path_combo.setItemText(2, tr("path_custom"))
         if hasattr(self, 'theme_combo'):
-            self.theme_combo.setItemText(0, tr("theme_system", "System"))
-            self.theme_combo.setItemText(1, tr("theme_light", "Light Mode"))
-            self.theme_combo.setItemText(2, tr("theme_dark", "Dark Mode"))
+            self.theme_combo.setItemText(0, tr("theme_system"))
+            self.theme_combo.setItemText(1, tr("theme_light"))
+            self.theme_combo.setItemText(2, tr("theme_dark"))
         if hasattr(self, 'btn_browse'):
-            self.btn_browse.setText(tr("btn_browse", "Browse..."))
+            self.btn_browse.setText(tr("btn_browse"))
         if hasattr(self, 'slide4_title'):
-            self.slide4_title.setText(tr("onboarding_features_title", "Configure Features"))
+            self.slide4_title.setText(tr("onboarding_features_title"))
         if hasattr(self, 'bg_label'):
-            self.bg_label.setText(tr("run_bg_label", "Run in background on close"))
+            self.bg_label.setText(tr("run_bg_label"))
         if hasattr(self, 'clip_label'):
-            self.clip_label.setText(tr("clipboard_monitor_label", "Monitor Clipboard for Links"))
+            self.clip_label.setText(tr("clipboard_monitor_label"))
             
         if self.current_step == 3:
-            self.btn_next.setText(tr("btn_start", "Get Started"))
+            self.btn_next.setText(tr("btn_start"))
         else:
-            self.btn_next.setText(tr("btn_next", "Next"))
+            self.btn_next.setText(tr("btn_next"))
 
     def on_theme_changed(self, index):
         theme = self.theme_combo.currentData()
@@ -500,7 +502,7 @@ class OnboardingPage(QWidget):
 
     def browse_path(self):
         current = self.lbl_path.text()
-        folder = QFileDialog.getExistingDirectory(self, tr("select_folder", "Select Download Folder"), current)
+        folder = QFileDialog.getExistingDirectory(self, tr("select_folder"), current)
         if folder:
             self.lbl_path.setText(folder)
             self.main_app.settings_manager.set_many({
@@ -542,6 +544,6 @@ class OnboardingPage(QWidget):
         self.btn_back.setVisible(self.current_step > 0)
         
         if self.current_step == 3:
-            self.btn_next.setText(tr("btn_start", "Get Started"))
+            self.btn_next.setText(tr("btn_start"))
         else:
-            self.btn_next.setText(tr("btn_next", "Next"))
+            self.btn_next.setText(tr("btn_next"))

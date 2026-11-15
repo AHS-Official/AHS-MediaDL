@@ -1,10 +1,10 @@
-import os
-import sys
+"""Operating-system integration for desktop entries, protocol handlers and startup."""
+
 import ctypes
+import os
 import subprocess
-from PyQt6.QtWidgets import QApplication
+import sys
 from utils.logger import logger
-from utils.locales import tr
 
 
 def create_linux_desktop_entry():
@@ -15,11 +15,11 @@ def create_linux_desktop_entry():
         desktop_dir = os.path.join(home, ".local", "share", "applications")
         os.makedirs(desktop_dir, exist_ok=True)
         desktop_file = os.path.join(desktop_dir, "AHS-MediaDL.desktop")
-        
+
         app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
         script_path = os.path.abspath(sys.argv[0])
-        
+
         content = f"""[Desktop Entry]
 Type=Application
 Name=AHS-MediaDL
@@ -33,7 +33,7 @@ MimeType=x-scheme-handler/ahs-mediadl;
 """
         with open(desktop_file, "w", encoding="utf-8") as f:
             f.write(content)
-        
+
         os.chmod(desktop_file, 0o755)
     except Exception as e:
         logger.error(f"Failed to create desktop entry: {e}")
@@ -83,7 +83,7 @@ def register_start_menu_shortcut():
             arguments = f'"{main_py}"'
         else:
             arguments = ""
-        
+
         ps_cmd = (
             f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{shortcut_path}'); "
             f"$s.TargetPath = '{target}'; "
@@ -132,129 +132,45 @@ def set_app_user_model_id(app_id):
             logger.error(f"Failed to set AppUserModelID: {e}")
 
 
-class SystemManager:
-    def __init__(self, main_window):
-        self.mw = main_window
-
-    def restart_application(self):
-        """Safely restart the application."""
-        executable = sys.executable
-        args = sys.argv
-        base_exec = os.path.basename(executable).lower()
-        is_python = "python" in base_exec or base_exec in ["py.exe", "py"]
-        if is_python:
-            cmd = [executable] + args
-        else:
-            cmd = [executable] + args[1:]
+def update_startup_shortcut(enabled):
+    if sys.platform == 'win32':
         try:
-            subprocess.Popen(cmd)
-        except Exception:
-            pass
-        QApplication.quit()
-
-    def handle_incoming_url(self, url):
-        self.mw.restore_window()
-        if hasattr(self.mw, 'ui_manager'):
-            self.mw.ui_manager.change_page(0)
-        else:
-            self.mw.change_page(0)
-        self.mw.page_search.url_input.setText(url)
-        self.mw.page_search.inspect_url()
-
-    def on_clipboard_changed(self):
-        clipboard_monitor = self.mw.settings_manager.get("clipboard_monitor", True)
-        auto_collect_links = self.mw.settings_manager.get("auto_collect_links", True)
-        if not clipboard_monitor and not auto_collect_links:
-            return
-        try:
-            raw_text = QApplication.clipboard().text()
-            text = raw_text.strip() if raw_text else ""
-        except Exception:
-            return
-        if not text or getattr(self.mw, 'last_monitored_url', None) == text:
-            return
-            
-        normalized_text = text
-        is_dl_prefix = False
-        if text.startswith("dl"):
-            is_dl_prefix = True
-            normalized_text = text[2:].strip()
-            if normalized_text.startswith(":"):
-                normalized_text = normalized_text[1:].strip()
-            if not normalized_text.startswith("http"):
-                if "youtube.com" in normalized_text or "youtu.be" in normalized_text:
-                    normalized_text = "https://" + normalized_text
-                    
-        is_supported = ("youtu.be/" in normalized_text or 
-                        "youtube.com/" in normalized_text or 
-                        "facebook.com/" in normalized_text or
-                        "fb.watch/" in normalized_text or
-                        "tiktok.com/" in normalized_text or
-                        "instagram.com/" in normalized_text or
-                        "twitter.com/" in normalized_text or
-                        "x.com/" in normalized_text)
-                        
-        if is_supported:
-            self.mw.last_monitored_url = text
-            if auto_collect_links:
-                links = list(self.mw.settings_manager.get("collected_links", []))
-                if normalized_text not in links:
-                    links.append(normalized_text)
-                    self.mw.settings_manager.set("collected_links", links)
-                
-            if clipboard_monitor:
-                if is_dl_prefix:
-                    self.handle_incoming_url(normalized_text)
+            app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            icon_path = os.path.join(app_dir, 'assets', 'icon.ico')
+            startup_dir = os.path.join(os.environ['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
+            shortcut_path = os.path.join(startup_dir, 'AHS-MediaDL.lnk')
+            if enabled:
+                target = sys.executable
+                base_exec = os.path.basename(target).lower()
+                is_python = "python" in base_exec or base_exec in ["py.exe", "py"]
+                if is_python:
+                    pythonw = target.lower().replace("python.exe", "pythonw.exe")
+                    if os.path.exists(pythonw):
+                        target = pythonw
+                    arguments = f'"{os.path.join(app_dir, "main.py")}" --startup'
                 else:
-                    from gui.components.dialogs import InteractiveToast
-                    self.mw._clip_toast = InteractiveToast(
-                        tr("clipboard_toast_title", "Download Detected"),
-                        tr("toast_ask_download", "Do you want to download this video?"),
-                        normalized_text,
-                        self.handle_incoming_url,
-                        self.mw
-                    )
-                    self.mw._clip_toast.show()
-
-    def update_startup_shortcut(self, enabled):
-        if sys.platform == 'win32':
-            try:
+                    arguments = '--startup'
+                cmd = f'powershell -WindowStyle Hidden -Command "$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut(\'{shortcut_path}\');$s.TargetPath=\'{target}\';$s.Arguments=\'{arguments}\';$s.WorkingDirectory=\'{app_dir}\';$s.IconLocation=\'{icon_path}\';$s.WindowStyle=7;$s.Save()"'
+                startupinfo = subprocess.STARTUPINFO()
+                startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                subprocess.Popen(cmd, shell=True, creationflags=0x08000000, startupinfo=startupinfo)
+            else:
+                if os.path.exists(shortcut_path):
+                    os.remove(shortcut_path)
+        except Exception as e:
+            logger.warning(f"Error updating startup shortcut: {e}")
+    elif sys.platform.startswith('linux'):
+        try:
+            home = os.path.expanduser("~")
+            autostart_dir = os.path.join(home, ".config", "autostart")
+            os.makedirs(autostart_dir, exist_ok=True)
+            autostart_file = os.path.join(autostart_dir, "AHS-MediaDL.desktop")
+            if enabled:
                 app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                icon_path = os.path.join(app_dir, 'assets', 'icon.ico')
-                startup_dir = os.path.join(os.environ['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
-                shortcut_path = os.path.join(startup_dir, 'AHS-MediaDL.lnk')
-                if enabled:
-                    target = sys.executable
-                    base_exec = os.path.basename(target).lower()
-                    is_python = "python" in base_exec or base_exec in ["py.exe", "py"]
-                    if is_python:
-                        pythonw = target.lower().replace("python.exe", "pythonw.exe")
-                        if os.path.exists(pythonw):
-                            target = pythonw
-                        arguments = f'"{os.path.join(app_dir, "main.py")}" --startup'
-                    else:
-                        arguments = '--startup'
-                    cmd = f'powershell -WindowStyle Hidden -Command "$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut(\'{shortcut_path}\');$s.TargetPath=\'{target}\';$s.Arguments=\'{arguments}\';$s.WorkingDirectory=\'{app_dir}\';$s.IconLocation=\'{icon_path}\';$s.WindowStyle=7;$s.Save()"'
-                    startupinfo = subprocess.STARTUPINFO()
-                    startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                    subprocess.Popen(cmd, shell=True, creationflags=0x08000000, startupinfo=startupinfo)
-                else:
-                    if os.path.exists(shortcut_path):
-                        os.remove(shortcut_path)
-            except Exception as e:
-                logger.warning(f"Error updating startup shortcut: {e}")
-        elif sys.platform.startswith('linux'):
-            try:
-                home = os.path.expanduser("~")
-                autostart_dir = os.path.join(home, ".config", "autostart")
-                os.makedirs(autostart_dir, exist_ok=True)
-                autostart_file = os.path.join(autostart_dir, "AHS-MediaDL.desktop")
-                if enabled:
-                    app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                    icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
-                    script_path = os.path.abspath(os.path.join(app_dir, "main.py"))
-                    
-                    content = f"""[Desktop Entry]
+                icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
+                script_path = os.path.abspath(os.path.join(app_dir, "main.py"))
+
+                content = f"""[Desktop Entry]
 Type=Application
 Name=AHS-MediaDL
 Comment=AHS Media Downloader
@@ -264,11 +180,11 @@ Terminal=false
 Categories=Utility;
 StartupWMClass=AHS-MediaDL
 """
-                    with open(autostart_file, "w", encoding="utf-8") as f:
-                        f.write(content)
-                    os.chmod(autostart_file, 0o755)
-                else:
-                    if os.path.exists(autostart_file):
-                        os.remove(autostart_file)
-            except Exception as e:
-                logger.warning(f"Error updating Linux autostart: {e}")
+                with open(autostart_file, "w", encoding="utf-8") as f:
+                    f.write(content)
+                os.chmod(autostart_file, 0o755)
+            else:
+                if os.path.exists(autostart_file):
+                    os.remove(autostart_file)
+        except Exception as e:
+            logger.warning(f"Error updating Linux autostart: {e}")

@@ -1,23 +1,20 @@
-"""
-Single Instance & IPC Management for AHS-MediaDL.
+"""Application bootstrap, Qt initialization and single-instance IPC.
 
-Provides single-instance application locking via QLocalServer / QLocalSocket
-and background listener process management.
+Owns process startup, Qt application setup, and the local IPC listener used
+to forward links or window-activation requests to an existing instance.
 """
 
-import sys
 import os
-import subprocess
+import sys
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtNetwork import QLocalSocket, QLocalServer
 from PyQt6.QtCore import QTimer
 
-from utils.logger import logger
-from managers.system_manager import (
+from services.platform_integration import (
     create_linux_desktop_entry,
     register_protocol_handler,
     set_app_user_model_id,
-    register_start_menu_shortcut
+    register_start_menu_shortcut,
 )
 
 SERVER_NAME = "AHS_MediaDL_SingleInstance_Server"
