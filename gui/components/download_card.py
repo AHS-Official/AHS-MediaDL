@@ -1,0 +1,436 @@
+"""Download card widget and its interaction logic."""
+
+import os
+
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
+)
+
+from gui.components.common import ElidedLabel
+from utils.download_state import DownloadState
+from utils.helpers import get_colored_icon
+from utils.locales import tr
+from utils.logger import logger
+
+
+class DownloadCard(QFrame):
+
+    def __init__(self, title, thumbnail_pixmap, save_path="", theme_manager=None):
+        super().__init__()
+        if theme_manager is None:
+            raise ValueError("DownloadCard requires a theme manager")
+        self.theme_manager = theme_manager
+        self.save_path = save_path
+        self.current_percent = 0
+        self._is_paused = False
+        self.download_state = DownloadState.QUEUED
+        self.eta_seconds = 0
+        self.setFrameShape(QFrame.Shape.StyledPanel)
+        self.setFrameShadow(QFrame.Shadow.Raised)
+        self.setMinimumHeight(110)
+        layout = QHBoxLayout(self)
+        self.thumb_label = QLabel()
+        self.thumb_lbl = self.thumb_label  # Alias for compatibility
+        self.thumb_label.setFixedSize(120, 70)
+        self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        if thumbnail_pixmap and not thumbnail_pixmap.isNull():
+            self.has_real_thumbnail = True
+            scaled_thumb = thumbnail_pixmap.scaled(120, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
+            self.thumb_label.setPixmap(scaled_thumb)
+        else:
+            self.has_real_thumbnail = False
+            is_audio = False
+            if save_path:
+                ext = os.path.splitext(save_path)[1].lower()
+                is_audio = ext in {".mp3", ".m4a", ".opus", ".wav", ".flac"}
+            _dark = self.theme_manager.is_dark()
+            placeholder_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
+            _icon_color = "#f1f5f9" if _dark else "#0f172a"
+            _bg_color = "#111827" if _dark else "#f1f5f9"
+            placeholder_icon = get_colored_icon(placeholder_file, _icon_color)
+            self.thumb_label.setPixmap(placeholder_icon.pixmap(QSize(36, 36)))
+            self.thumb_label.setStyleSheet(f"background-color: {_bg_color}; border-radius: 8px;")
+        layout.addWidget(self.thumb_label)
+        details_layout = QVBoxLayout()
+        top_row_layout = QHBoxLayout()
+        self.title_label = ElidedLabel(title)
+        self.title_label.setToolTip(title)
+        card_font = self.title_label.font()
+        card_font.setBold(True)
+        card_font.setPointSize(card_font.pointSize() + 1)
+        self.title_label.setFont(card_font)
+        top_row_layout.addWidget(self.title_label)
+        top_row_layout.setStretch(0, 1)
+        self.btn_pause = self.create_icon_button("assets/icons/pause.svg", tr("tooltip_pause"))
+        self.btn_cancel = self.create_icon_button("assets/icons/cancel.svg", tr("tooltip_cancel"))
+        self.btn_reload = self.create_icon_button("assets/icons/restart.svg", tr("tooltip_reload"))
+        self.btn_play = self.create_icon_button("assets/icons/play.svg", tr("tooltip_play_file"))
+        self.btn_open = self.create_icon_button("assets/icons/folder-open.svg", tr("tooltip_open_folder"))
+        self.btn_reload.hide()
+        self.btn_play.hide()
+        self.btn_open.hide()
+        top_row_layout.addWidget(self.btn_pause)
+        top_row_layout.addWidget(self.btn_cancel)
+        top_row_layout.addWidget(self.btn_reload)
+        top_row_layout.addWidget(self.btn_play)
+        top_row_layout.addWidget(self.btn_open)
+        details_layout.addLayout(top_row_layout)
+        self.p_bar = QProgressBar()
+        self.p_bar.setMinimumHeight(8)
+        self.p_bar.setMaximumHeight(8)
+        self.p_bar.setTextVisible(False)
+        self.p_bar.setValue(0)
+        details_layout.addWidget(self.p_bar)
+        status_layout = QHBoxLayout()
+        status_layout.setContentsMargins(0, 0, 0, 0)
+        status_layout.setSpacing(6)
+        self.status_icon_lbl = QLabel()
+        self.status_icon_lbl.setFixedSize(16, 16)
+        self.status_icon_lbl.hide()
+        self.status_label = ElidedLabel(tr("status_waiting_queue"))
+        status_font = self.status_label.font()
+        status_font.setPointSize(status_font.pointSize() - 1)
+        self.status_label.setFont(status_font)
+
+        self.right_status_label = QLabel("")
+        self.right_status_label.setFont(status_font)
+        self.right_status_label.setStyleSheet("color: #9ca3af;")
+        self.right_status_label.hide()
+
+        status_layout.addWidget(self.status_icon_lbl)
+        status_layout.addWidget(self.status_label)
+        status_layout.addStretch()
+        status_layout.addWidget(self.right_status_label)
+        details_layout.addLayout(status_layout)
+        layout.addLayout(details_layout)
+        layout.setStretch(1, 1)
+        self.btn_cancel.clicked.connect(self.action_cancel)
+        self.btn_pause.clicked.connect(self.action_pause_resume)
+        self.btn_play.clicked.connect(self.action_play_file)
+        self.btn_open.clicked.connect(self.action_open_folder)
+
+    def create_icon_button(self, icon_path, tooltip):
+        btn = QPushButton()
+        icon = get_colored_icon(icon_path, self.theme_manager.get_theme_color())
+        btn.setIcon(icon)
+        btn.setIconSize(QSize(18, 18))
+        btn.setToolTip(tooltip)
+        btn.setFixedSize(32, 32)
+        btn.setFlat(True)
+        btn.setStyleSheet("""
+            QPushButton { border-radius: 6px; border: none; background: transparent; }
+            QPushButton:hover { background-color: rgba(128, 128, 128, 0.2); }
+        """)
+        return btn
+
+    def update_progress(self, val):
+        self.current_percent = val
+        self.p_bar.setValue(val)
+
+    def update_status(self, msg):
+        """Display a localized message without inferring the worker's state."""
+        if self.download_state == DownloadState.COMPLETED:
+            return
+
+        self.eta_seconds = 0
+        self.status_label.setText(msg)
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+
+    def update_download_metrics(self, size_text, speed_text, eta_text, eta_seconds=0):
+        """Display transfer metrics while retaining ETA as structured data."""
+        self.eta_seconds = max(0, int(eta_seconds or 0))
+        self.status_label.setObjectName("StatusLabelActive")
+        self.status_label.setText(f"{size_text} • {self.current_percent}%")
+        self.status_label.setToolTip(f"{size_text} • {self.current_percent}%")
+
+        details = [value for value in (speed_text, eta_text) if value]
+        self.right_status_label.setText(" | ".join(details))
+        self.right_status_label.setVisible(bool(details))
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+
+    def update_download_state(self, state):
+        """Render lifecycle state without inspecting the localized status text."""
+        try:
+            state = DownloadState(state)
+        except (TypeError, ValueError):
+            return
+
+        self.download_state = state
+
+        if state == DownloadState.COMPLETED:
+            self.eta_seconds = 0
+            self._show_completed_state()
+        elif state in {DownloadState.FAILED, DownloadState.CANCELLED}:
+            self.eta_seconds = 0
+            self._show_failed_state()
+            if state == DownloadState.CANCELLED:
+                self.status_label.setText(tr("status_cancelled"))
+        elif state == DownloadState.PAUSED:
+            self.eta_seconds = 0
+            self.status_label.setObjectName("")
+            self.status_label.setText(tr("status_paused"))
+            self.right_status_label.clear()
+            self.right_status_label.hide()
+            self._set_status_icon("assets/icons/pause.svg", "#f59e0b")
+        elif state in {DownloadState.PROCESSING, DownloadState.INSPECTING}:
+            self.eta_seconds = 0
+            self.status_label.setObjectName("StatusLabelActive")
+            self.right_status_label.clear()
+            self.right_status_label.hide()
+            self._set_status_icon("assets/icons/hourglass.svg")
+        elif state == DownloadState.DOWNLOADING:
+            self.status_label.setObjectName("StatusLabelActive")
+            self._set_status_icon("assets/icons/rocket.svg")
+        elif state in {DownloadState.STARTING, DownloadState.RETRYING}:
+            self.status_label.setObjectName("StatusLabelActive")
+            self._set_status_icon("assets/icons/download.svg")
+        elif state == DownloadState.QUEUED:
+            self.eta_seconds = 0
+            self.status_label.setObjectName("")
+            self.status_icon_lbl.hide()
+            self.current_status_icon_path = None
+            self.right_status_label.clear()
+            self.right_status_label.hide()
+
+        self.status_label.style().unpolish(self.status_label)
+        self.status_label.style().polish(self.status_label)
+
+    def _set_status_icon(self, icon_path, color=None):
+        if color is None:
+            color = self.theme_manager.get_accent_hex()
+        self.status_icon_lbl.setPixmap(get_colored_icon(icon_path, color).pixmap(14, 14))
+        self.status_icon_lbl.show()
+        self.current_status_icon_path = icon_path
+
+    def _show_completed_state(self):
+        self.status_label.setObjectName("StatusLabelDone")
+        self.btn_pause.hide()
+        self.btn_cancel.hide()
+        self.btn_reload.hide()
+        self.btn_play.show()
+        self.btn_open.show()
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+
+        try:
+            main_win = self.window()
+            size_bytes = os.path.getsize(self.save_path) if os.path.exists(self.save_path) else 0
+            size_mb = size_bytes / (1024 * 1024)
+            size_str = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
+
+            from utils.helpers import get_data_path
+            import hashlib
+
+            thumbnail_dir = get_data_path(os.path.join("data", "thumbnails"))
+            os.makedirs(thumbnail_dir, exist_ok=True)
+            url = getattr(self, "url", "N/A")
+            url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
+            thumbnail_path = os.path.join(thumbnail_dir, f"{url_hash}.png")
+
+            if getattr(self, "has_real_thumbnail", False):
+                pixmap = self.thumb_label.pixmap()
+                if pixmap and not pixmap.isNull():
+                    pixmap.save(thumbnail_path, "PNG")
+                else:
+                    thumbnail_path = ""
+            else:
+                thumbnail_path = ""
+
+            self.status_label.setText(
+                f"{tr('status_done')} ({size_str})"
+            )
+            self._set_status_icon("assets/icons/check.svg", "#10b981")
+
+            if hasattr(main_win, "page_history"):
+                main_win.page_history.add_to_history(
+                    self.title_label._full_text,
+                    getattr(self, "duration", "00:00"),
+                    size_str,
+                    url,
+                    getattr(self, "media_type", "video"),
+                    thumb_path=thumbnail_path,
+                    save_path=self.save_path,
+                )
+                if hasattr(main_win, "show_notification"):
+                    main_win.show_notification(
+                        tr("status_done"),
+                        self.title_label._full_text,
+                        self.thumb_label.pixmap(),
+                    )
+        except Exception as error:
+            logger.warning(f"Error handling card completion: {error}")
+
+    def _show_failed_state(self):
+        self.status_label.setObjectName("StatusLabelError")
+        self.btn_pause.hide()
+        self.btn_cancel.hide()
+        self.btn_reload.show()
+        self.btn_play.hide()
+        self.btn_open.hide()
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+        self._set_status_icon("assets/icons/cancel.svg", "#ef4444")
+
+    def update_icon_colors(self, icon_color):
+        self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg" if self._is_paused else "assets/icons/pause.svg", icon_color))
+        self.btn_cancel.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
+        self.btn_reload.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
+        if hasattr(self, 'btn_play'):
+            self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
+        self.btn_open.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
+        if getattr(self, 'current_status_icon_path', None):
+            self.status_icon_lbl.setPixmap(get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14))
+
+    def action_cancel(self):
+        self.status_label.setText(tr("status_cancelled"))
+        self.btn_pause.hide()
+        self.btn_cancel.hide()
+        self.btn_reload.show()
+        self._is_paused = False
+        if hasattr(self, 'worker') and self.worker:
+            self.worker.cancel()
+
+    def action_pause_resume(self):
+        icon_color = self.theme_manager.get_theme_color()
+        if not self._is_paused:
+            self._is_paused = True
+            self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
+            self.btn_pause.setToolTip(tr("tooltip_resume"))
+            self.status_label.setText(tr("status_paused"))
+            if hasattr(self, 'worker') and self.worker:
+                self.worker.pause()
+        else:
+            self._is_paused = False
+            self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
+            self.btn_pause.setToolTip(tr("tooltip_pause"))
+            self.status_label.setText(tr("status_resuming"))
+            if hasattr(self, 'worker') and self.worker:
+                self.worker.resume()
+
+    def action_play_file(self):
+        from utils.helpers import open_file_or_folder
+        path = os.path.normpath(self.save_path)
+        if os.path.exists(path):
+            open_file_or_folder(path, select_file=False)
+            return
+
+        folder_path = os.path.dirname(path)
+        base_path = os.path.splitext(path)[0]
+        folder, base_name = os.path.split(base_path)
+        target_prefix = base_name + "."
+        possible_files = []
+        if os.path.exists(folder):
+            try:
+                for entry in os.listdir(folder):
+                    if entry.startswith(target_prefix) and not entry.lower().endswith(('.srt', '.vtt', '.ass', '.lrc')):
+                        possible_files.append(os.path.join(folder, entry))
+            except Exception:
+                pass
+
+        if possible_files:
+            open_file_or_folder(possible_files[0], select_file=False)
+        elif os.path.exists(folder_path):
+            open_file_or_folder(folder_path)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            if hasattr(self, 'btn_play') and self.btn_play.isVisible():
+                self.action_play_file()
+                return
+            elif self.save_path and os.path.exists(self.save_path):
+                self.action_open_folder()
+                return
+        super().mouseDoubleClickEvent(event)
+
+    def action_open_folder(self):
+        from utils.helpers import open_file_or_folder
+        path = os.path.normpath(self.save_path)
+        if os.path.exists(path):
+            open_file_or_folder(path, select_file=True)
+            return
+
+        folder_path = os.path.dirname(path)
+        base_path = os.path.splitext(path)[0]
+        folder, base_name = os.path.split(base_path)
+        target_prefix = base_name + "."
+        possible_files = []
+        if os.path.exists(folder):
+            try:
+                for entry in os.listdir(folder):
+                    if entry.startswith(target_prefix) and not entry.lower().endswith(('.srt', '.vtt', '.ass', '.lrc')):
+                        possible_files.append(os.path.join(folder, entry))
+            except Exception:
+                pass
+
+        if possible_files:
+            open_file_or_folder(possible_files[0], select_file=True)
+        elif os.path.exists(folder_path):
+            open_file_or_folder(folder_path)
+        else:
+            self.status_label.setText(tr("file_deleted_or_moved"))
+
+    def reset_for_retry(self):
+        """Resets the UI card state to waiting/retry state."""
+        self.download_state = DownloadState.QUEUED
+        self.eta_seconds = 0
+        self.status_label.setText(tr("status_waiting_queue"))
+        self.status_icon_lbl.hide()
+        self.current_status_icon_path = None
+        self.right_status_label.clear()
+        self.right_status_label.hide()
+        self.p_bar.setValue(0)
+        self.btn_reload.hide()
+        self.btn_open.hide()
+        if hasattr(self, 'btn_play'):
+            self.btn_play.hide()
+        self.btn_pause.setToolTip(tr("tooltip_pause"))
+        self.btn_pause.show()
+        self.btn_cancel.show()
+
+    def attach_worker(self, worker):
+        """Connects worker signals to card slots and sets current worker."""
+        worker.progress_signal.connect(self.update_progress)
+        worker.status_signal.connect(self.update_status)
+        worker.finished_signal.connect(self.set_save_path)
+        self.set_worker(worker)
+
+    def set_worker(self, worker):
+        self.worker = worker
+        metrics_signal = getattr(worker, "progress_details_signal", None)
+        if metrics_signal is not None:
+            try:
+                metrics_signal.disconnect(self.update_download_metrics)
+            except (TypeError, RuntimeError):
+                pass
+            metrics_signal.connect(self.update_download_metrics)
+        state_signal = getattr(worker, "download_state_changed", None)
+        if state_signal is not None:
+            try:
+                state_signal.disconnect(self.update_download_state)
+            except (TypeError, RuntimeError):
+                pass
+            state_signal.connect(self.update_download_state)
+        initial_state = getattr(worker, "download_state", None)
+        if initial_state is not None:
+            self.update_download_state(initial_state)
+        if not getattr(self, 'has_real_thumbnail', False) and hasattr(worker, 'thumb_loaded_signal'):
+            worker.thumb_loaded_signal.connect(self.update_thumbnail_from_bytes)
+            worker.needs_thumbnail = True
+
+    def update_thumbnail_from_bytes(self, image_data):
+        if image_data:
+            from PyQt6.QtGui import QPixmap
+            pixmap = QPixmap()
+            if pixmap.loadFromData(image_data):
+                scaled_thumb = pixmap.scaled(120, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
+                self.thumb_label.setPixmap(scaled_thumb)
+                self.thumb_label.setStyleSheet("")  # Clear placeholder background
+                self.has_real_thumbnail = True
+
+    def set_save_path(self, path):
+        self.save_path = path
