@@ -270,8 +270,8 @@ STRINGS = {
     "autoplay_subtitles_tooltip": "تهيئة مسار الترجمة للعمل والظهور تلقائياً عند فتح الفيديو.",
     
     # التقارير وحالات الاتصال بالشبكة
-    "report_subtitles_header": "📋 **تقرير الترجمات (Subtitles):**\n",
-    "report_fallback_header": "📊 **تقرير جودة الفيديو (Quality Fallback):**\n",
+    "report_subtitles_header": "**تقرير الترجمات (Subtitles):**\n",
+    "report_fallback_header": "**تقرير جودة الفيديو (Quality Fallback):**\n",
     "report_fallback_desc": "الجودة المطلوبة ({req}p) غير متوفرة، تم تنزيل جودة ({down}p)",
     "report_sub_secondary": "تم تحميل الترجمة باللغة الثانية ({lang})",
     "report_sub_fallback": "تم تحميل ترجمة أصلية بديلة ({lang})",
@@ -375,8 +375,8 @@ STRINGS = {
     # معالج تجهيز الأدوات والمحركات (Setup & Tools)
     "setup_title": "تجهيز أدوات التنزيل والمحركات",
     "setup_desc": "جاري تجهيز وتثبيت الأدوات الأساسية (FFmpeg و yt-dlp) لتشغيل التنزيل والدمج بأعلى كفاءة...",
-    "setup_complete": "✅ اكتمل تجهيز الأدوات بنجاح! جاري تشغيل التطبيق...",
-    "setup_failed": "❌ تعذر تنزيل الأدوات. يرجى التحقق من اتصال الإنترنت.",
+    "setup_complete": "اكتمل تجهيز الأدوات بنجاح! جاري تشغيل التطبيق...",
+    "setup_failed": "تعذر تنزيل الأدوات. يرجى التحقق من اتصال الإنترنت.",
     "setup_retry": "إعادة المحاولة",
     "setup_browse": "استعراض مجلد محلي...",
     "setup_browse_desc": "اختر مجلداً يحتوي على ملفات ffmpeg.exe أو yt-dlp.exe",

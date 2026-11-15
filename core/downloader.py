@@ -9,7 +9,14 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
 from utils.download_state import DownloadState
-from utils.helpers import get_data_path, clean_ansi, parse_speed_to_bps, resolve_best_subtitle, get_full_language_name
+from utils.helpers import (
+    clean_ansi,
+    get_data_path,
+    get_full_language_name,
+    parse_eta_seconds,
+    parse_speed_to_bps,
+    resolve_best_subtitle,
+)
 from utils.logger import logger
 from managers.binary_manager import BinaryManager
 from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
@@ -18,7 +25,7 @@ from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
 class DownloadWorker(QThread):
     status_signal = pyqtSignal(str)
     download_state_changed = pyqtSignal(str)
-    progress_details_signal = pyqtSignal(str, str, str)
+    progress_details_signal = pyqtSignal(str, str, str, int)
     progress_signal = pyqtSignal(int)
     finished_signal = pyqtSignal(str)
     thumb_loaded_signal = pyqtSignal(bytes)
@@ -554,7 +561,10 @@ class DownloadWorker(QThread):
             self.current_speed_bps = self._parse_speed_to_bps(speed_clean)
             self.set_download_state(DownloadState.DOWNLOADING)
             self.progress_details_signal.emit(
-                f"{downloaded_clean} / {total_clean}", speed_clean, eta_clean
+                f"{downloaded_clean} / {total_clean}",
+                speed_clean,
+                eta_clean,
+                parse_eta_seconds(eta_clean),
             )
             self.last_update_time = current_time
             self.last_percent = display_percent

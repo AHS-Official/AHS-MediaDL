@@ -7,7 +7,6 @@ popups.py
   3. InteractiveToast   — إشعار تفاعلي عائم لروابط الحافظة
   4. NetworkStatsDialog — نافذة إحصائيات ورسم بياني للشبكة
 """
-import re
 from PyQt6.QtWidgets import (
     QFrame, QVBoxLayout, QHBoxLayout, QLabel,
     QScrollArea, QProgressBar, QWidget, QPushButton,
@@ -203,21 +202,9 @@ class DownloadsPopup(QFrame):
             if hasattr(card, 'worker') and card.worker and not sip.isdeleted(card.worker):
                 if card.worker.isRunning() and not getattr(card.worker, 'is_paused', False):
                     total_speed_bytes += float(getattr(card.worker, 'current_speed_bps', 0) or 0)
-            if hasattr(card, 'right_status_label') and card.right_status_label.isVisible():
-                right_text = card.right_status_label.text()
-                eta_match = re.search(r'⌛\s*([\d:]+)', right_text)
-                if eta_match:
-                    parts = eta_match.group(1).split(':')
-                    try:
-                        seconds = 0
-                        if len(parts) == 2:
-                            seconds = int(parts[0]) * 60 + int(parts[1])
-                        elif len(parts) == 3:
-                            seconds = int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])
-                        if seconds > max_eta_seconds:
-                            max_eta_seconds = seconds
-                    except ValueError:
-                        pass
+            max_eta_seconds = max(
+                max_eta_seconds, int(getattr(card, "eta_seconds", 0) or 0)
+            )
         if total_count == 0:
             self.empty_lbl.show()
             self.ratio_lbl.hide()
@@ -244,7 +231,7 @@ class DownloadsPopup(QFrame):
                 self.setMinimumHeight(110)
                 self.setMaximumHeight(150)
         avg_progress = int((completed_count / total_count) * 100) if total_count > 0 else 0
-        self.ratio_lbl.setText(f"📥 {completed_count} / {total_count}")
+        self.ratio_lbl.setText(f"{completed_count} / {total_count}")
         self.percentage_lbl.setText(f"{avg_progress}%")
         self.p_bar.setValue(avg_progress)
         if total_speed_bytes >= 1024 * 1024:

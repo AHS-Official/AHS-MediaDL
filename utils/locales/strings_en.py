@@ -270,8 +270,8 @@ STRINGS = {
     "autoplay_subtitles_tooltip": "Set subtitle track to auto-play when opening the video.",
     
     # Reports and network connection states
-    "report_subtitles_header": "📋 **Subtitles Download Report:**\n",
-    "report_fallback_header": "📊 **Quality Fallback Report:**\n",
+    "report_subtitles_header": "**Subtitles Download Report:**\n",
+    "report_fallback_header": "**Quality Fallback Report:**\n",
     "report_fallback_desc": "Requested quality ({req}p) was not available, downloaded quality ({down}p) instead",
     "report_sub_secondary": "Downloaded subtitles in secondary language ({lang})",
     "report_sub_fallback": "Downloaded alternative original subtitles ({lang})",
@@ -376,8 +376,8 @@ STRINGS = {
     # Setup & Tools Management
     "setup_title": "Setting up Download Tools & Engines",
     "setup_desc": "Downloading and configuring essential tools (FFmpeg & yt-dlp) for maximum quality downloading and merging...",
-    "setup_complete": "✅ Tools setup completed successfully! Starting application...",
-    "setup_failed": "❌ Failed to download tools. Please check your internet connection.",
+    "setup_complete": "Tools setup completed successfully! Starting application...",
+    "setup_failed": "Failed to download tools. Please check your internet connection.",
     "setup_retry": "Retry",
     "setup_browse": "Browse Local Folder...",
     "setup_browse_desc": "Select a folder containing ffmpeg.exe or yt-dlp.exe",

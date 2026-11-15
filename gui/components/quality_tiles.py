@@ -31,7 +31,7 @@ _UNKNOWN_PATTERN = re.compile(
 def parse_format_title(format_info):
     """Extracts a clean display title (e.g. '1080p', 'M4A (128kbps)') from a format_info dict."""
     label = format_info.get('label', '')
-    clean = label.replace("🎬", "").replace("🎵", "").strip()
+    clean = label.strip()
     m = _SIZE_PATTERN.search(clean)
     if m:
         title_raw = clean[:m.start()].rstrip(' -–—~')
@@ -82,7 +82,7 @@ def parse_format_title(format_info):
 def parse_format_size(format_info):
     """Extracts a clean size string (e.g. '155.7 MB') from a format_info dict."""
     label = format_info.get('label', '')
-    clean = label.replace("🎬", "").replace("🎵", "").strip()
+    clean = label.strip()
     m = _SIZE_PATTERN.search(clean)
     if m:
         return m.group(1).strip()

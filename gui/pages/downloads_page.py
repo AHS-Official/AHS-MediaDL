@@ -117,6 +117,10 @@ class DownloadsPage(QWidget):
         self.btn_clipboard_download = QPushButton(self.empty_container)
         self.btn_clipboard_download.setObjectName("btn_clipboard_quick")
         self.btn_clipboard_download.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_clipboard_download.setIcon(
+            get_colored_icon("assets/icons/clipboard.svg", get_current_theme_color())
+        )
+        self.btn_clipboard_download.setIconSize(QSize(16, 16))
         self.btn_clipboard_download.setFixedHeight(40)
         self.btn_clipboard_download.hide()
         self.btn_clipboard_download.clicked.connect(self.on_clipboard_download_clicked)
@@ -145,7 +149,7 @@ class DownloadsPage(QWidget):
                 self._cached_clipboard_url = text
                 if hasattr(self, 'btn_clipboard_download'):
                     short_url = text if len(text) < 42 else text[:39] + "..."
-                    self.btn_clipboard_download.setText(f"📋 {tr('clipboard_quick_download', 'Download Copied Link')} ({short_url})")
+                    self.btn_clipboard_download.setText(f"{tr('clipboard_quick_download', 'Download Copied Link')} ({short_url})")
                     self.btn_clipboard_download.show()
                 return
         except Exception:
@@ -211,7 +215,7 @@ class DownloadsPage(QWidget):
                     speed_str = f"{mb:.1f} MB/s"
                 else:
                     speed_str = f"{kb:.0f} KB/s"
-                self.lbl_total_speed.setText(f"🚀 {speed_str}")
+                self.lbl_total_speed.setText(speed_str)
                 self.lbl_total_speed.show()
             else:
                 self.lbl_total_speed.hide()
@@ -381,6 +385,10 @@ class DownloadsPage(QWidget):
             self.btn_cancel_all.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
         if hasattr(self, 'btn_clear_all'):
             self.btn_clear_all.setIcon(get_colored_icon("assets/icons/broom.svg", icon_color))
+        if hasattr(self, 'btn_clipboard_download'):
+            self.btn_clipboard_download.setIcon(
+                get_colored_icon("assets/icons/clipboard.svg", icon_color)
+            )
         for card in self.get_download_cards():
             if hasattr(card, 'update_icon_colors'):
                 card.update_icon_colors(icon_color)

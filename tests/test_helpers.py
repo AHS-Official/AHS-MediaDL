@@ -5,6 +5,7 @@ from utils.helpers import (
     resource_path,
     clean_ansi,
     format_bytes,
+    parse_eta_seconds,
     parse_speed_to_bps,
     get_video_resolution_label,
     resolve_best_subtitle,
@@ -59,6 +60,17 @@ class TestHelpers(unittest.TestCase):
         self.assertAlmostEqual(parse_speed_to_bps("1.5KiB/s"), 1.5 * 1024)
         self.assertAlmostEqual(parse_speed_to_bps("2.5MiB/s"), 2.5 * 1024 * 1024)
         self.assertAlmostEqual(parse_speed_to_bps("1GiB/s"), 1024 * 1024 * 1024)
+
+    def test_parse_eta_seconds(self):
+        self.assertEqual(parse_eta_seconds("05:34"), 334)
+        self.assertEqual(parse_eta_seconds("65:02"), 3902)
+        self.assertEqual(parse_eta_seconds("1:02:03"), 3723)
+        self.assertEqual(parse_eta_seconds("00:00"), 0)
+
+    def test_parse_eta_seconds_handles_unknown_and_invalid_values(self):
+        for value in (None, "", "N/A", "NA", "unknown", "--:--", "invalid", "00:75"):
+            with self.subTest(value=value):
+                self.assertEqual(parse_eta_seconds(value), 0)
 
     def test_get_video_resolution_label(self):
         self.assertEqual(get_video_resolution_label(144), "Very Low")

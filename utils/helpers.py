@@ -106,6 +106,31 @@ def format_bytes(bytes_size: Union[int, float], precision: int = 1) -> str:
         return f"{int(size)} B"
     return f"{size:.{precision}f} {units[unit_idx]}"
 
+
+def parse_eta_seconds(eta_text: str | None) -> int:
+    """Convert yt-dlp ETA values (MM:SS or HH:MM:SS) to seconds."""
+    if not eta_text:
+        return 0
+
+    value = str(eta_text).strip()
+    if value.upper() in {"N/A", "NA", "UNKNOWN", "--:--"}:
+        return 0
+
+    parts = value.split(":")
+    if len(parts) not in {2, 3} or not all(part.isdigit() for part in parts):
+        return 0
+
+    values = [int(part) for part in parts]
+    if len(values) == 2:
+        minutes, seconds = values
+        return minutes * 60 + seconds if seconds < 60 else 0
+
+    hours, minutes, seconds = values
+    if minutes >= 60 or seconds >= 60:
+        return 0
+    return hours * 3600 + minutes * 60 + seconds
+
+
 def parse_speed_to_bps(speed_str: str) -> float:
     """Converts speed strings like '1.2MiB/s' or '500KB/s' to float bytes per second."""
     if not speed_str or speed_str in ("N/A", "NA"):

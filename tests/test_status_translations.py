@@ -43,6 +43,21 @@ class TestStatusTranslations(unittest.TestCase):
                     with self.subTest(key=key):
                         self.assertIsNone(STATUS_EMOJI_PATTERN.search(value))
 
+    def test_setup_and_report_messages_do_not_contain_presentation_emoji(self):
+        presentation_keys = (
+            "setup_complete",
+            "setup_failed",
+            "report_subtitles_header",
+            "report_fallback_header",
+        )
+        for filename in LOCALE_FILES:
+            strings = load_locale_strings(filename)
+            with self.subTest(locale=filename):
+                for key in presentation_keys:
+                    with self.subTest(key=key):
+                        self.assertIn(key, strings)
+                        self.assertIsNone(STATUS_EMOJI_PATTERN.search(strings[key]))
+
 
 if __name__ == "__main__":
     unittest.main()

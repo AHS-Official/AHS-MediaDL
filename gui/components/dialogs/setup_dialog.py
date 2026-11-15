@@ -122,7 +122,7 @@ class SetupDialog(QDialog):
         card_layout.addWidget(self.p_bar)
 
         # Status text
-        self.lbl_status = QLabel("⏳ " + tr("setup_checking_tools", "Checking missing tools..."), self)
+        self.lbl_status = QLabel(tr("setup_checking_tools", "Checking missing tools..."), self)
         self.lbl_status.setStyleSheet("font-size: 11px;")
         card_layout.addWidget(self.lbl_status)
 
@@ -156,14 +156,14 @@ class SetupDialog(QDialog):
         needs_ffmpeg = "ffmpeg" in missing or "ffprobe" in missing
 
         if not needs_ytdlp and not needs_ffmpeg:
-            self.lbl_status.setText(tr("setup_complete", "✅ Setup complete!"))
+            self.lbl_status.setText(tr("setup_complete", "Setup complete!"))
             self.p_bar.setValue(100)
             QTimer.singleShot(500, self.accept)
             return
 
         self.btn_retry.hide()
         self.btn_browse.hide()
-        self.lbl_status.setText("⏳ " + tr("setup_connecting", "Connecting to server..."))
+        self.lbl_status.setText(tr("setup_connecting", "Connecting to server..."))
         self.lbl_status.setStyleSheet("font-size: 11px;")
         self.p_bar.setValue(5)
 
@@ -179,11 +179,11 @@ class SetupDialog(QDialog):
     def on_finished(self, success: bool, message: str):
         if success:
             self.p_bar.setValue(100)
-            self.lbl_status.setText(tr("setup_complete", "✅ Setup completed successfully! Starting application..."))
+            self.lbl_status.setText(tr("setup_complete", "Setup completed successfully! Starting application..."))
             self.lbl_status.setStyleSheet("font-size: 11px; color: #10b981; font-weight: bold;")
             QTimer.singleShot(700, self.accept)
         else:
-            self.lbl_status.setText(tr("setup_failed", "❌ Failed to download tools. Check internet connection."))
+            self.lbl_status.setText(tr("setup_failed", "Failed to download tools. Check internet connection."))
             self.lbl_status.setStyleSheet("font-size: 11px; color: #ef4444; font-weight: bold;")
             self.btn_retry.show()
             self.btn_browse.show()

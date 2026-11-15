@@ -137,7 +137,7 @@ class SystemManager:
         self.mw = main_window
 
     def restart_application(self):
-        """ ⚡️ Safely restart the application """
+        """Safely restart the application."""
         executable = sys.executable
         args = sys.argv
         base_exec = os.path.basename(executable).lower()

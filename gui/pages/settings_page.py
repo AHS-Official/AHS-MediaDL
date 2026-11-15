@@ -838,7 +838,7 @@ class SettingsPage(QWidget):
         self.smart_speed_conversion_check(self.speed_spin.value())
 
     def smart_speed_conversion_check(self, value):
-        """ 🧠 ذكاء الـ SpinBox: إذا كتب المستخدم 1024 والوحدة KB تتحول تلقائياً إلى 1 MB """
+        """تحويل قيم الحجم تلقائيًا عند تغيير الوحدة."""
         if self.btn_speed_unit.text() == "KB" and value >= 1024:
             self.speed_spin.blockSignals(True)                                      
             self.speed_spin.setValue(value / 1024)
@@ -957,7 +957,7 @@ class SettingsPage(QWidget):
             self.save_downloads_settings()
 
     def check_restart_required(self):
-        """ 🧠 الفحص الذكي: مقارنة القيم الحالية بالابتدائية للتحكم في زرار الـ Restart والتوست """
+        """مقارنة الإعدادات الحالية بالقيم الابتدائية لتحديد الحاجة لإعادة التشغيل."""
         current_lang = self.lang_combo.currentData()
         current_scale = self.scale_combo.currentData()
         from utils.locales import resolve_lang
@@ -974,7 +974,7 @@ class SettingsPage(QWidget):
             self.toast_label.setText("")
 
     def show_toast(self, message):
-        """ 💬 عرض توست تنبيهي مؤقت يختفي تلقائياً بعد 4 ثوانٍ من الواجهة """
+        """عرض إشعار مؤقت يختفي تلقائيًا بعد أربع ثوانٍ."""
         self.toast_label.setText(message)
         from PyQt6.QtCore import QTimer
         QTimer.singleShot(4000, lambda: self.toast_label.setText("") if not self.btn_restart.isHidden() else None)
@@ -1104,7 +1104,7 @@ class SettingsPage(QWidget):
         from utils.theme import get_accent_hex
         acc = get_accent_hex()
         
-        # ✅ جديد: تحديث زرار إعادة التشغيل والتوست
+        # تحديث زر إعادة التشغيل والإشعار
         if hasattr(self, 'toast_label'):
             self.toast_label.setStyleSheet(f"color: {acc}; font-weight: bold; margin-left: 15px;")
         if hasattr(self, 'btn_restart'):
@@ -1166,7 +1166,7 @@ class SettingsPage(QWidget):
         self.adjust_subtitle_combos()
 
     def adjust_subtitle_combos(self):
-        """ 🧠 ذكاء التفضيلات: لغة الترجمة الأساسية والثانوية لا يمكن أن تكونا متماثلتين """
+        """منع تطابق لغتي الترجمة الأساسية والثانوية."""
         self.sub_primary_combo.blockSignals(True)
         self.sub_secondary_combo.blockSignals(True)
         primary_current = self.sub_primary_combo.currentData()

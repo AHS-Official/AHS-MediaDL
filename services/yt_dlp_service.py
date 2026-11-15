@@ -855,7 +855,7 @@ class InspectWorker(QThread):
             for h in sorted(video_formats.keys(), reverse=True):
                 size_str = self.format_size(video_formats[h])
                 label = self.get_video_label(h)
-                display_text = f"🎬 {h}p - {label} - {size_str}"
+                display_text = f"{h}p - {label} - {size_str}"
                 format_code = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
                 format_list.append({'type': 'video', 'label': display_text, 'format_code': format_code})
             if video_formats:
@@ -882,7 +882,7 @@ class InspectWorker(QThread):
                 abr = f_info['abr']
                 ext = f_info['ext'].upper()
                 size_str = self.format_size(f_info['size'])
-                display_text = f"🎵 {ext} ({abr}kbps) - {size_str}"
+                display_text = f"{ext} ({abr}kbps) - {size_str}"
                 format_code = f"audio:{f_info['format_id']}:{f_info['ext']}:{abr}"
                 format_list.append({'type': 'audio', 'label': display_text, 'format_code': format_code})
 
@@ -916,4 +916,4 @@ class InspectWorker(QThread):
                 return
             import traceback
             traceback.print_exc()
-            self.error_signal.emit(f"❌ Error: {str(e)}")
+            self.error_signal.emit(tr("status_error_prefix", "Error: ") + str(e))

@@ -18,6 +18,7 @@ class DownloadCard(QFrame):
         self.current_percent = 0
         self._is_paused = False
         self.download_state = DownloadState.QUEUED
+        self.eta_seconds = 0
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
         self.setMinimumHeight(110)
@@ -127,14 +128,16 @@ class DownloadCard(QFrame):
         if self.download_state == DownloadState.COMPLETED:
             return
 
+        self.eta_seconds = 0
         self.status_label.setText(msg)
         self.right_status_label.clear()
         self.right_status_label.hide()
         self.status_label.style().unpolish(self.status_label)
         self.status_label.style().polish(self.status_label)
 
-    def update_download_metrics(self, size_text, speed_text, eta_text):
-        """Display structured transfer metrics received from the worker."""
+    def update_download_metrics(self, size_text, speed_text, eta_text, eta_seconds=0):
+        """Display transfer metrics while retaining ETA as structured data."""
+        self.eta_seconds = max(0, int(eta_seconds or 0))
         self.status_label.setObjectName("StatusLabelActive")
         self.status_label.setText(f"{size_text} • {self.current_percent}%")
         self.status_label.setToolTip(f"{size_text} • {self.current_percent}%")
@@ -155,18 +158,22 @@ class DownloadCard(QFrame):
         self.download_state = state
 
         if state == DownloadState.COMPLETED:
+            self.eta_seconds = 0
             self._show_completed_state()
         elif state in {DownloadState.FAILED, DownloadState.CANCELLED}:
+            self.eta_seconds = 0
             self._show_failed_state()
             if state == DownloadState.CANCELLED:
                 self.status_label.setText(tr("status_cancelled", "Canceled"))
         elif state == DownloadState.PAUSED:
+            self.eta_seconds = 0
             self.status_label.setObjectName("")
             self.status_label.setText(tr("status_paused", "Paused"))
             self.right_status_label.clear()
             self.right_status_label.hide()
             self._set_status_icon("assets/icons/pause.svg", "#f59e0b")
         elif state in {DownloadState.PROCESSING, DownloadState.INSPECTING}:
+            self.eta_seconds = 0
             self.status_label.setObjectName("StatusLabelActive")
             self.right_status_label.clear()
             self.right_status_label.hide()
@@ -178,6 +185,7 @@ class DownloadCard(QFrame):
             self.status_label.setObjectName("StatusLabelActive")
             self._set_status_icon("assets/icons/download.svg")
         elif state == DownloadState.QUEUED:
+            self.eta_seconds = 0
             self.status_label.setObjectName("")
             self.status_icon_lbl.hide()
             self.current_status_icon_path = None
@@ -365,6 +373,7 @@ class DownloadCard(QFrame):
     def reset_for_retry(self):
         """Resets the UI card state to waiting/retry state."""
         self.download_state = DownloadState.QUEUED
+        self.eta_seconds = 0
         self.status_label.setText(tr("status_waiting_queue", "Waiting in queue..."))
         self.status_icon_lbl.hide()
         self.current_status_icon_path = None
