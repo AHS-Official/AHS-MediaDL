@@ -13,7 +13,8 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
 
-from managers.binary_manager import BinaryManager, BinaryDownloaderWorker
+from services.binary_manager import BinaryManager
+from gui.workers.binary_downloader import BinaryDownloaderWorker
 from utils.helpers import resource_path, get_current_theme_color, get_colored_icon, is_dark_theme
 from utils.theme import LIGHT, get_accent_hex
 from utils.locales import tr
@@ -24,7 +25,7 @@ class SetupDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.worker = None
-        self.setWindowTitle(tr("setup_title", "Setting up Download Tools"))
+        self.setWindowTitle(tr("setup_title"))
         self.setMinimumSize(520, 310)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
         
@@ -103,11 +104,11 @@ class SetupDialog(QDialog):
 
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)
-        self.lbl_title = QLabel(tr("setup_title", "Setting up Download Tools"), self)
+        self.lbl_title = QLabel(tr("setup_title"), self)
         self.lbl_title.setStyleSheet("font-size: 15px; font-weight: bold;")
         title_vbox.addWidget(self.lbl_title)
 
-        self.lbl_desc = QLabel(tr("setup_desc", "Configuring essential tools for video and audio downloading..."), self)
+        self.lbl_desc = QLabel(tr("setup_desc"), self)
         self.lbl_desc.setStyleSheet(f"font-size: 11px; color: {sub_text};")
         self.lbl_desc.setWordWrap(True)
         title_vbox.addWidget(self.lbl_desc)
@@ -122,7 +123,7 @@ class SetupDialog(QDialog):
         card_layout.addWidget(self.p_bar)
 
         # Status text
-        self.lbl_status = QLabel(tr("setup_checking_tools", "Checking missing tools..."), self)
+        self.lbl_status = QLabel(tr("setup_checking_tools"), self)
         self.lbl_status.setStyleSheet("font-size: 11px;")
         card_layout.addWidget(self.lbl_status)
 
@@ -130,19 +131,19 @@ class SetupDialog(QDialog):
         self.btn_layout = QHBoxLayout()
         self.btn_layout.setSpacing(10)
 
-        self.btn_retry = QPushButton(tr("setup_retry", "Retry"), self)
+        self.btn_retry = QPushButton(tr("setup_retry"), self)
         self.btn_retry.setStyleSheet(f"background-color: {get_accent_hex()}; color: white; border: none;")
         self.btn_retry.clicked.connect(self.start_download)
         self.btn_retry.hide()
         self.btn_layout.addWidget(self.btn_retry)
 
-        self.btn_browse = QPushButton(tr("setup_browse", "Browse Local Folder..."), self)
+        self.btn_browse = QPushButton(tr("setup_browse"), self)
         self.btn_browse.setStyleSheet(f"background-color: {'#1e293b' if is_dark else '#e2e8f0'}; color: {text_color}; border: none;")
         self.btn_browse.clicked.connect(self.browse_folder)
         self.btn_browse.hide()
         self.btn_layout.addWidget(self.btn_browse)
 
-        self.btn_cancel = QPushButton(tr("btn_cancel", "Cancel"), self)
+        self.btn_cancel = QPushButton(tr("btn_cancel"), self)
         self.btn_cancel.setStyleSheet("background-color: transparent; color: #ef4444; border: 1px solid #ef4444;")
         self.btn_cancel.clicked.connect(self.reject)
         self.btn_layout.addWidget(self.btn_cancel)
@@ -156,14 +157,14 @@ class SetupDialog(QDialog):
         needs_ffmpeg = "ffmpeg" in missing or "ffprobe" in missing
 
         if not needs_ytdlp and not needs_ffmpeg:
-            self.lbl_status.setText(tr("setup_complete", "Setup complete!"))
+            self.lbl_status.setText(tr("setup_complete"))
             self.p_bar.setValue(100)
             QTimer.singleShot(500, self.accept)
             return
 
         self.btn_retry.hide()
         self.btn_browse.hide()
-        self.lbl_status.setText(tr("setup_connecting", "Connecting to server..."))
+        self.lbl_status.setText(tr("setup_connecting"))
         self.lbl_status.setStyleSheet("font-size: 11px;")
         self.p_bar.setValue(5)
 
@@ -179,18 +180,18 @@ class SetupDialog(QDialog):
     def on_finished(self, success: bool, message: str):
         if success:
             self.p_bar.setValue(100)
-            self.lbl_status.setText(tr("setup_complete", "Setup completed successfully! Starting application..."))
+            self.lbl_status.setText(tr("setup_complete"))
             self.lbl_status.setStyleSheet("font-size: 11px; color: #10b981; font-weight: bold;")
             QTimer.singleShot(700, self.accept)
         else:
-            self.lbl_status.setText(tr("setup_failed", "Failed to download tools. Check internet connection."))
+            self.lbl_status.setText(tr("setup_failed"))
             self.lbl_status.setStyleSheet("font-size: 11px; color: #ef4444; font-weight: bold;")
             self.btn_retry.show()
             self.btn_browse.show()
 
     def browse_folder(self):
         """Allows selecting a local folder that already contains ffmpeg.exe or yt-dlp.exe."""
-        folder = QFileDialog.getExistingDirectory(self, tr("setup_browse_desc", "Select folder containing tools"))
+        folder = QFileDialog.getExistingDirectory(self, tr("setup_browse_desc"))
         if not folder:
             return
 

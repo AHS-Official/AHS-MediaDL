@@ -59,6 +59,34 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertTrue((ROOT / "gui/controllers/system_controller.py").is_file())
         self.assertFalse((ROOT / "managers/system_manager.py").exists())
 
+    def test_binary_management_is_a_qt_free_service(self):
+        service_path = ROOT / "services/binary_manager.py"
+        worker_path = ROOT / "gui/workers/binary_downloader.py"
+
+        self.assertTrue(service_path.is_file())
+        self.assertTrue(worker_path.is_file())
+        self.assertFalse((ROOT / "managers/binary_manager.py").exists())
+
+        service_imports = imported_modules(service_path)
+        self.assertFalse(
+            any(name == "PyQt6" or name.startswith("PyQt6.") for name in service_imports)
+        )
+        self.assertNotIn("gui.workers.binary_downloader", service_imports)
+
+        worker_imports = imported_modules(worker_path)
+        self.assertIn("PyQt6.QtCore", worker_imports)
+        self.assertIn("services.binary_manager", worker_imports)
+
+    def test_binary_manager_imports_use_service_layer(self):
+        for layer in (ROOT / "core", ROOT / "services", ROOT / "app"):
+            for path in layer.rglob("*.py"):
+                modules = imported_modules(path)
+                self.assertNotIn(
+                    "managers.binary_manager",
+                    modules,
+                    f"{path.relative_to(ROOT)} uses the old binary manager path",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

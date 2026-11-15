@@ -216,7 +216,7 @@ class SettingsPage(QWidget):
         ytdlp_title.setStyleSheet("font-weight: bold; font-size: 13px;")
         box_engine_layout.addWidget(ytdlp_title)
 
-        from managers.binary_manager import BinaryManager
+        from services.binary_manager import BinaryManager
         ytdlp_ver = BinaryManager.get_local_version("yt-dlp")
         if ytdlp_ver == "Not Installed":
             ytdlp_ver = tr("tools_status_missing")
@@ -1307,7 +1307,7 @@ class SettingsPage(QWidget):
         self.lbl_ytdlp_status.setText(tr("engine_checking"))
         self.lbl_ytdlp_status.setStyleSheet("color: gray;")
         
-        from managers.binary_manager import BinaryDownloaderWorker
+        from gui.workers.binary_downloader import BinaryDownloaderWorker
         self.ytdlp_worker = BinaryDownloaderWorker(download_yt_dlp=True, download_ffmpeg=False, parent=self)
         self.ytdlp_worker.progress_signal.connect(lambda pct, s: self.lbl_ytdlp_status.setText(f"{s} ({pct}%)"))
         self.ytdlp_worker.finished_signal.connect(self.on_ytdlp_update_finished)
@@ -1315,7 +1315,7 @@ class SettingsPage(QWidget):
 
     def on_ytdlp_update_finished(self, success, result):
         self.btn_update_ytdlp.setEnabled(True)
-        from managers.binary_manager import BinaryManager
+        from services.binary_manager import BinaryManager
         if success:
             ver = BinaryManager.get_local_version("yt-dlp")
             self.lbl_ytdlp_ver.setText(tr("tools_current_version").format(ver))
@@ -1334,7 +1334,7 @@ class SettingsPage(QWidget):
         self.lbl_ffmpeg_status.setText(tr("engine_checking"))
         self.lbl_ffmpeg_status.setStyleSheet("color: gray;")
 
-        from managers.binary_manager import BinaryDownloaderWorker
+        from gui.workers.binary_downloader import BinaryDownloaderWorker
         self.ffmpeg_worker = BinaryDownloaderWorker(download_yt_dlp=False, download_ffmpeg=True, parent=self)
         self.ffmpeg_worker.progress_signal.connect(lambda pct, s: self.lbl_ffmpeg_status.setText(f"{s} ({pct}%)"))
         self.ffmpeg_worker.finished_signal.connect(self.on_ffmpeg_update_finished)
@@ -1342,7 +1342,7 @@ class SettingsPage(QWidget):
 
     def on_ffmpeg_update_finished(self, success, result):
         self.btn_update_ffmpeg.setEnabled(True)
-        from managers.binary_manager import BinaryManager
+        from services.binary_manager import BinaryManager
         if success:
             ver = BinaryManager.get_local_version("ffmpeg")
             self.lbl_ffmpeg_ver.setText(tr("tools_current_version").format(ver))

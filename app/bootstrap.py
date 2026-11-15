@@ -82,7 +82,7 @@ def run_main_app_mode() -> None:
     server.listen(SERVER_NAME)
 
     # Check and setup essential binaries (FFmpeg, ffprobe, yt-dlp) if missing
-    from managers.binary_manager import BinaryManager
+    from services.binary_manager import BinaryManager
     if not BinaryManager.are_all_tools_available() and "--startup" not in sys.argv:
         from PyQt6.QtWidgets import QDialog
         from gui.components.dialogs.setup_dialog import SetupDialog

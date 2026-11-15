@@ -12,7 +12,7 @@ from PyQt6.QtCore import QThread, pyqtSignal, QRunnable, QObject, QMutex, QMutex
 from utils.locales import tr
 from utils.logger import logger
 from utils.helpers import format_bytes, get_video_resolution_label
-from managers.binary_manager import BinaryManager
+from services.binary_manager import BinaryManager
 
 
 from typing import Any, Callable
@@ -120,7 +120,7 @@ def run_ytdlp_json(extra_args: list[str], cancel_check: Callable[[], bool] | Non
     """
     ytdlp_path = BinaryManager.get_binary_path("yt-dlp")
     if not ytdlp_path:
-        raise Exception(tr("error_ytdlp_missing", "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder."))
+        raise Exception(tr("error_ytdlp_missing"))
 
     cmd = [ytdlp_path] + get_ytdlp_cli_args() + extra_args + ["--dump-single-json"]
 
@@ -277,7 +277,6 @@ def run_ytdlp_json_stream(
     if not ytdlp_path:
         raise Exception(tr(
             "error_ytdlp_missing",
-            "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder.",
         ))
 
     cmd = [ytdlp_path] + get_ytdlp_cli_args() + extra_args + ["--dump-json"]
@@ -620,7 +619,7 @@ class InspectWorker(QThread):
         show_thumbnails = mgr.get("show_thumbnails", True)
 
         if isinstance(self.url, list):
-            title = tr("packages_title", "Collected Links Box")
+            title = tr("packages_title")
             total = len(self.url)
             if total == 0:
                 self.playlist_signal.emit(title, b'', [])
@@ -838,7 +837,7 @@ class InspectWorker(QThread):
                     return
 
             if info.get('is_live') or str(info.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
-                raise Exception(tr("err_live_stream_not_supported", "Live streams are not supported for downloading."))
+                raise Exception(tr("err_live_stream_not_supported"))
 
             thumbnail_url = info.get('thumbnail')
             title = info.get('title', 'Unknown Title')
@@ -916,4 +915,4 @@ class InspectWorker(QThread):
                 return
             import traceback
             traceback.print_exc()
-            self.error_signal.emit(tr("status_error_prefix", "Error: ") + str(e))
+            self.error_signal.emit(tr("status_error_prefix") + str(e))

@@ -18,7 +18,7 @@ from utils.helpers import (
     resolve_best_subtitle,
 )
 from utils.logger import logger
-from managers.binary_manager import BinaryManager
+from services.binary_manager import BinaryManager
 from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
 
 
@@ -351,7 +351,7 @@ class DownloadWorker(QThread):
 
         self.subtitle_status = "unavailable"
         self.set_download_state(DownloadState.INSPECTING)
-        self.status_signal.emit(tr("status_inspecting_subs", "Inspecting subtitles..."))
+        self.status_signal.emit(tr("status_inspecting_subs"))
         from managers.settings_manager import SettingsManager
         mgr = SettingsManager()
         primary_sub_lang = mgr.get("primary_sub_lang", "ar")
@@ -411,7 +411,7 @@ class DownloadWorker(QThread):
 
         ffmpeg_path = get_ffmpeg_path()
         if not ffmpeg_path:
-            raise Exception(tr("error_ffmpeg_missing", "FFmpeg is missing. Please ensure ffmpeg.exe and ffprobe.exe are in the 'bin' folder next to the application."))
+            raise Exception(tr("error_ffmpeg_missing"))
         args += ["--ffmpeg-location", os.path.dirname(ffmpeg_path)]
 
         if self.sub_lang and not skip_subs:
@@ -508,7 +508,7 @@ class DownloadWorker(QThread):
                 self.last_percent = sub_percent
                 self.progress_signal.emit(sub_percent)
             self.set_download_state(DownloadState.DOWNLOADING)
-            self.status_signal.emit(tr("status_downloading_subs", "Downloading subtitles..."))
+            self.status_signal.emit(tr("status_downloading_subs"))
             return
 
         if status_clean == "finished":
@@ -524,7 +524,7 @@ class DownloadWorker(QThread):
             self.last_percent = 99
             self.progress_signal.emit(99)
             self.set_download_state(DownloadState.PROCESSING)
-            self.status_signal.emit(tr("status_processing", "جاري المعالجة..."))
+            self.status_signal.emit(tr("status_processing"))
             return
 
         format_code_str = str(getattr(self, 'format_code', ''))
@@ -573,7 +573,7 @@ class DownloadWorker(QThread):
     def _run_download_process(self, cli_args):
         ytdlp_path = BinaryManager.get_binary_path("yt-dlp")
         if not ytdlp_path:
-            raise Exception(tr("error_ytdlp_missing", "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder."))
+            raise Exception(tr("error_ytdlp_missing"))
 
         full_cmd = [ytdlp_path] + cli_args
 
@@ -716,7 +716,7 @@ class DownloadWorker(QThread):
         try:
             self._load_thumbnail_if_needed()
             self.set_download_state(DownloadState.STARTING)
-            self.status_signal.emit(tr("status_starting", "Starting download..."))
+            self.status_signal.emit(tr("status_starting"))
 
             max_retries = 3
             retry_count = 0
@@ -737,7 +737,7 @@ class DownloadWorker(QThread):
                         retry_count += 1
                         if retry_count < max_retries:
                             self.set_download_state(DownloadState.RETRYING)
-                            self.status_signal.emit(tr("status_retrying", "Network error. Retrying {attempt}/{max}...").format(attempt=retry_count, max=max_retries))
+                            self.status_signal.emit(tr("status_retrying").format(attempt=retry_count, max=max_retries))
                             for _ in range(30):
                                 if self.is_cancelled:
                                     raise Exception("DOWNLOAD_CANCELLED")
@@ -758,14 +758,14 @@ class DownloadWorker(QThread):
             err_msg = self.clean_ansi(raw_err)
             if raw_err == "DOWNLOAD_CANCELLED" or err_msg == "DOWNLOAD_CANCELLED":
                 self.set_download_state(DownloadState.CANCELLED)
-                self.status_signal.emit(tr("status_cancelled", "Canceled"))
+                self.status_signal.emit(tr("status_cancelled"))
                 self._cleanup_after_cancellation()
             elif self.sub_lang and ("subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()):
                 logger.warning(f"Subtitle download failed: {err_msg}. Retrying without subtitles...")
                 self.subtitle_status = "failed"
                 self.sub_lang = None
                 self.set_download_state(DownloadState.RETRYING)
-                self.status_signal.emit(tr("status_sub_failed_retrying", "Subtitle failed, downloading video..."))
+                self.status_signal.emit(tr("status_sub_failed_retrying"))
                
                 base_path, _ = os.path.splitext(self.save_path)
                 fallback_args = self._build_cli_args(base_path, skip_subs=True)
@@ -791,11 +791,11 @@ class DownloadWorker(QThread):
                     base, _ = os.path.splitext(self.save_path)
                     if self.format_code.startswith("audio:"):
                         new_ext = ".mp3"
-                        status_lbl = tr("status_fallback_audio", "Failed, retrying with standard MP3...")
+                        status_lbl = tr("status_fallback_audio")
                         fallback_fmt = "audio:ba:mp3:192"
                     else:
                         new_ext = ".mp4"
-                        status_lbl = tr("status_fallback_video", "Failed, retrying with standard MP4...")
+                        status_lbl = tr("status_fallback_video")
                         fallback_fmt = "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"
 
                     self.save_path = base + new_ext
@@ -835,7 +835,7 @@ class DownloadWorker(QThread):
         self.current_speed_bps = 0.0
         self.last_percent = 100
         self.progress_signal.emit(100)
-        status_str = tr("status_done", "Done!")
+        status_str = tr("status_done")
         sub_status = getattr(self, 'subtitle_status', None)
 
         if getattr(self, 'sub_lang', None) and sub_status != "failed":
@@ -845,18 +845,18 @@ class DownloadWorker(QThread):
 
         if sub_status == "downloaded":
             lang_lbl = getattr(self, 'downloaded_sub_lang', '')
-            status_str += f" | {tr('status_sub_downloaded_prefix', 'Subtitle: ')}{lang_lbl}"
+            status_str += f" | {tr('status_sub_downloaded_prefix')}{lang_lbl}"
         elif sub_status == "failed":
-            status_str += f" | {tr('status_sub_failed_suffix', 'Subtitle failed')}"
+            status_str += f" | {tr('status_sub_failed_suffix')}"
         elif sub_status == "unavailable" and getattr(self, 'is_playlist_sub', False):
-            status_str += f" | {tr('status_sub_unavailable_suffix', 'Subtitle unavailable')}"
+            status_str += f" | {tr('status_sub_unavailable_suffix')}"
         self.status_signal.emit(status_str)
 
     def _handle_download_error(self, raw_err, err_msg):
         err_lower = err_msg.lower()
         if os.path.exists(self.save_path):
             self.set_download_state(DownloadState.COMPLETED)
-            self.status_signal.emit(tr("status_cover_failed", "Downloaded (Warning: Cover failed)"))
+            self.status_signal.emit(tr("status_cover_failed"))
         elif any(k in err_lower for k in self.NETWORK_ERRORS):
             self.set_download_state(DownloadState.FAILED)
             self.is_connection_error = True
@@ -864,11 +864,11 @@ class DownloadWorker(QThread):
         else:
             self.set_download_state(DownloadState.FAILED)
             if "ffmpeg" in err_lower or "ffprobe" in err_lower:
-                self.status_signal.emit(tr("status_ffmpeg_missing", "Error: FFmpeg is missing! Please install FFmpeg to support this format."))
+                self.status_signal.emit(tr("status_ffmpeg_missing"))
             else:
                 clean_err = err_msg.replace("ERROR:", "").replace("Error:", "").strip()
                 if "\n" in clean_err:
                     clean_err = clean_err.split("\n")[0]
                 if len(clean_err) > 80:
                     clean_err = clean_err[:77] + "..."
-                self.status_signal.emit(tr("status_error_prefix", "Error: ") + clean_err)
+                self.status_signal.emit(tr("status_error_prefix") + clean_err)
