@@ -6,43 +6,25 @@ search_page.py
 """
 import os
 import re
-from collections import deque
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLineEdit, QLabel, QFrame, QScrollArea, QStackedWidget,
     QMessageBox, QFileDialog, QApplication, QGridLayout
 )
-from PyQt6.QtCore import Qt, QSize, QObject, QThreadPool, QTimer, pyqtSlot
+from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QIcon, QPixmap
 
-from services.yt_dlp_service import InspectWorker, SearchWorker, ThumbnailRunnable
+from services.yt_dlp_service import InspectWorker, SearchWorker
 from gui.components.common import EmptyStateWidget, LoadingSpinner
-from gui.components.cards import SearchResultCard
 from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, PlaylistSelectionDialog
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from gui.components.quality_tiles import SkeletonVideoCard
+from gui.controllers.search_results_controller import SearchResultsController
 from utils.helpers import (
     clean_and_shorten_title, get_colored_icon, hex_to_rgba
 )
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
-
-
-class SearchThumbnailCallback(QObject):
-    """Deliver thumbnail worker signals on the SearchPage's GUI thread."""
-
-    def __init__(self, page, generation, parent=None):
-        super().__init__(parent)
-        self.page = page
-        self.generation = generation
-
-    @pyqtSlot(int, bytes)
-    def on_loaded(self, index, data):
-        self.page._on_thumb_if_current(index, data, self.generation)
-
-    @pyqtSlot(int)
-    def on_finished(self, index):
-        self.page._on_search_thumb_finished(index, self.generation)
 
 
 class SearchPage(QWidget):
@@ -58,15 +40,9 @@ class SearchPage(QWidget):
         self.is_playlist_mode = False
         self.selected_playlist_entries = []
         self.clean_title = "video"
-        self._thumb_generation = 0
-        # Search state
+        # Search results and thumbnail workers are managed independently of the page UI.
         self.search_card_widgets = []
-        # Keep only running QRunnables. Pending work is represented by lightweight
-        # (generation, index, thumbnail) tuples instead of queued QRunnable objects.
-        self._thumb_runnables = {}
-        self._thumb_queue = deque()
-        self._max_search_thumbnail_requests = 4
-        self._thumbnail_pool = QThreadPool.globalInstance()
+        self.search_results_controller = SearchResultsController(self)
         self.search_worker = None
         self.inspect_worker = None
         self.video_offset = 1
@@ -585,13 +561,11 @@ class SearchPage(QWidget):
         self.empty_state_widget.hide_loading()
         self.empty_state_widget.hide()
         self.guide_dashboard.show()
-        if hasattr(self, 'thumb_workers'):
-            self.thumb_workers.clear()
         if hasattr(self, 'playlist_widget'):
             self.playlist_widget.reset()
         if hasattr(self, 'result_stack'):
             self.result_stack.setCurrentIndex(0)
-        self._clear_search_results()
+        self.search_results_controller.clear_results()
         if hasattr(self, 'search_scroll_area'):
             self.search_scroll_area.hide()
         self._current_mode = "idle"
@@ -636,16 +610,6 @@ class SearchPage(QWidget):
             try:
                 if hasattr(self.inspect_worker, 'cancel'):
                     self.inspect_worker.cancel()
-                self.inspect_worker.result_signal.disconnect()
-                self.inspect_worker.playlist_signal.disconnect()
-                self.inspect_worker.error_signal.disconnect()
-                self.inspect_worker.thumbnail_signal.disconnect()
-            except Exception:
-                pass
-            self.inspect_worker = None
-
-        if hasattr(self, 'inspect_worker') and self.inspect_worker is not None:
-            try:
                 self.inspect_worker.result_signal.disconnect()
                 self.inspect_worker.playlist_signal.disconnect()
                 self.inspect_worker.error_signal.disconnect()
@@ -1035,7 +999,7 @@ class SearchPage(QWidget):
         self._current_mode = "search"
 
         self.load_more_btn.hide()
-        self._clear_search_results()
+        self.search_results_controller.clear_results()
         self.search_scroll_area.hide()
 
         self.search_empty_state.show_loading(tr("search_searching"))
@@ -1047,9 +1011,9 @@ class SearchPage(QWidget):
             self.current_query, self.video_offset, self.playlist_offset,
             settings=self.main_app.settings_manager,
         )
-        self.search_worker.results_signal.connect(self.on_search_success)
-        self.search_worker.error_signal.connect(self.on_search_error)
-        self.search_worker.finished.connect(self.on_search_finished)
+        self.search_worker.results_signal.connect(self.search_results_controller.on_search_success)
+        self.search_worker.error_signal.connect(self.search_results_controller.on_search_error)
+        self.search_worker.finished.connect(self.search_results_controller.on_search_finished)
         self.search_worker.start()
 
     def load_more_results(self):
@@ -1074,139 +1038,10 @@ class SearchPage(QWidget):
             self.current_query, self.video_offset, self.playlist_offset,
             settings=self.main_app.settings_manager,
         )
-        self.search_worker.results_signal.connect(self.on_load_more_success)
-        self.search_worker.error_signal.connect(self.on_search_error)
-        self.search_worker.finished.connect(self.on_search_finished)
+        self.search_worker.results_signal.connect(self.search_results_controller.on_load_more_success)
+        self.search_worker.error_signal.connect(self.search_results_controller.on_search_error)
+        self.search_worker.finished.connect(self.search_results_controller.on_search_finished)
         self.search_worker.start()
-
-    def on_search_success(self, results):
-        self._clear_search_results()
-        self.search_empty_state.hide_loading()
-        if not results:
-            self.search_empty_state.title_label.setText(tr("search_no_results"))
-            if hasattr(self.search_empty_state, 'subtitle_label'):
-                self.search_empty_state.subtitle_label.setText("")
-            self.search_empty_state.show()
-            self.load_more_btn.hide()
-            return
-        self.search_empty_state.hide()
-        self.search_scroll_area.show()
-        self._append_search_cards(results)
-
-    def on_load_more_success(self, results):
-        if results:
-            self._append_search_cards(results)
-
-    def _append_search_cards(self, results):
-        icon_color = self.main_app.theme_manager.get_theme_color()
-        start_index = len(self.search_card_widgets)
-        
-        self.load_more_spinner.stop()
-        self.search_results_layout.removeWidget(self.load_more_spinner)
-        self.load_more_spinner.hide()
-        
-        btn_idx = self.search_results_layout.indexOf(self.load_more_btn)
-        
-        # نحدد مكان الإضافة: لو زرار "تحميل المزيد" مش موجود نضيف في الآخر، لو موجود نضيف قبله
-        insert_idx = btn_idx if btn_idx != -1 else self.search_results_layout.count()
-        
-        for i, entry in enumerate(results):
-            card = SearchResultCard(
-                title=entry.get('title'),
-                url=entry.get('url'),
-                uploader=entry.get('uploader'),
-                duration_sec=entry.get('duration'),
-                view_count=entry.get('view_count'),
-                thumbnail_url=entry.get('thumbnail'),
-                download_callback=self.on_search_download_requested,
-                is_playlist=entry.get('is_playlist', False),
-                parent=self.search_results_container,
-                inspect_callback=self.inspect_from_search,
-                main_app=self.main_app
-            )
-            card.update_icon_colors(icon_color)
-            self.search_results_layout.insertWidget(insert_idx, card)
-            self.search_card_widgets.append(card)
-            insert_idx += 1
-            
-            thumb_param = entry.get('thumbnail') or entry.get('id')
-            if thumb_param:
-                self._thumb_queue.append((self._thumb_generation, start_index + i, thumb_param))
-
-        self._schedule_search_thumbnails()
-
-        # لو الزرار مكانش موجود في الـ Layout، نضيفه دلوقتي في الآخر
-        if btn_idx == -1:
-            self.search_results_layout.addWidget(self.load_more_btn)
-            
-        self.load_more_btn.show()
-        if hasattr(self, '_saved_scroll_val'):
-            QTimer.singleShot(50, lambda: self.search_scroll_area.verticalScrollBar().setValue(self._saved_scroll_val))
-
-    def _schedule_search_thumbnails(self):
-        """Run a small, bounded number of search thumbnail requests at a time."""
-        while (
-            self._thumb_queue
-            and len(self._thumb_runnables) < self._max_search_thumbnail_requests
-        ):
-            generation, index, thumbnail = self._thumb_queue.popleft()
-            if generation != self._thumb_generation:
-                continue
-            if not 0 <= index < len(self.search_card_widgets):
-                continue
-
-            key = (generation, index)
-            if key in self._thumb_runnables:
-                continue
-
-            runnable = ThumbnailRunnable(index, thumbnail)
-            callback = SearchThumbnailCallback(self, generation, self)
-            runnable.signals.thumb_loaded.connect(callback.on_loaded)
-            runnable.signals.thumb_finished.connect(callback.on_finished)
-            self._thumb_runnables[key] = (runnable, callback)
-            self._thumbnail_pool.start(runnable)
-
-    def _on_thumb_if_current(self, index, data, generation):
-        if generation == self._thumb_generation:
-            self.update_search_card_thumbnail(index, data)
-
-    def _on_search_thumb_finished(self, index, generation):
-        """Release the runnable after success or failure, then refill its slot."""
-        active = self._thumb_runnables.pop((generation, index), None)
-        if active:
-            active[1].deleteLater()
-        self._schedule_search_thumbnails()
-
-    def _invalidate_search_thumbnails(self):
-        """Drop queued requests but retain references to workers still running."""
-        self._thumb_generation += 1
-        self._thumb_queue.clear()
-
-    def on_search_error(self, err_msg):
-        self.load_more_spinner.stop()
-        self.search_results_layout.removeWidget(self.load_more_spinner)
-        self.load_more_spinner.hide()
-        if not self.search_card_widgets:
-            self.search_empty_state.hide_loading()
-            self.search_empty_state.title_label.setText(
-                tr("status_error_prefix") + tr("status_error_conn")
-            )
-            if hasattr(self.search_empty_state, 'subtitle_label'):
-                self.search_empty_state.subtitle_label.setText(err_msg)
-            self.search_empty_state.show()
-            self.load_more_btn.hide()
-        else:
-            self.load_more_btn.show()
-
-    def on_search_finished(self):
-        self.url_input.setEnabled(True)
-        self.inspect_btn.setEnabled(True)
-        self.search_empty_state.hide_loading()
-        self.search_worker = None
-
-    def update_search_card_thumbnail(self, index, data):
-        if index < len(self.search_card_widgets):
-            self.search_card_widgets[index].update_thumbnail(data)
 
     def on_search_download_requested(self, url, title, thumbnail_pixmap, is_playlist=False, extra_info=None):
         if is_playlist:
@@ -1229,26 +1064,6 @@ class SearchPage(QWidget):
                 parent=self
             )
             dialog.exec()
-
-    def _clear_search_results(self):
-        self.search_results_layout.removeWidget(self.load_more_btn)
-        self.search_results_layout.removeWidget(self.load_more_spinner)
-        while self.search_results_layout.count():
-            item = self.search_results_layout.takeAt(0)
-            widget = item.widget()
-            if widget:
-                if widget not in (self.load_more_btn, self.load_more_spinner):
-                    widget.deleteLater()
-            elif item.layout():
-                while item.layout().count():
-                    sub_item = item.layout().takeAt(0)
-                    if sub_item.widget():
-                        if sub_item.widget() not in (self.load_more_btn, self.load_more_spinner):
-                            sub_item.widget().deleteLater()
-        self.search_card_widgets.clear()
-        self._invalidate_search_thumbnails()
-        self.load_more_btn.hide()
-        self.load_more_spinner.hide()
 
     # ──────────────────────────── Icons & Theme ──────────────────────────────
 
