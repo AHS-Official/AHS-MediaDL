@@ -14,13 +14,13 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QIcon, QPixmap
 
-from services.yt_dlp_service import InspectWorker, SearchWorker
 from gui.components.common import EmptyStateWidget, LoadingSpinner
 from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, PlaylistSelectionDialog
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
 from gui.components.quality_tiles import SkeletonVideoCard
 from gui.components.search_guide import SearchGuideWidget
 from gui.controllers.search_results_controller import SearchResultsController
+from gui.controllers.search_workflow_controller import SearchWorkflowController
 from utils.helpers import (
     clean_and_shorten_title, get_colored_icon, hex_to_rgba
 )
@@ -44,11 +44,14 @@ class SearchPage(QWidget):
         # Search results and thumbnail workers are managed independently of the page UI.
         self.search_card_widgets = []
         self.search_results_controller = SearchResultsController(self)
-        self.search_worker = None
-        self.inspect_worker = None
-        self.video_offset = 1
-        self.playlist_offset = 1
-        self.current_query = ""
+        self.search_workflow_controller = SearchWorkflowController(
+            self.main_app.settings_manager,
+            inspect_result_callback=self.on_inspect_success,
+            inspect_playlist_callback=self.on_playlist_success,
+            inspect_error_callback=self.on_inspect_error,
+            inspect_thumbnail_callback=self.on_inspect_thumbnail_loaded,
+            search_results_controller=self.search_results_controller,
+        )
         self._current_mode = "idle"  # idle | url | search
         self.initUI()
 
@@ -428,29 +431,7 @@ class SearchPage(QWidget):
         self.main_app.ui_manager.change_page(3)
 
     def cancel_active_workers(self):
-        if hasattr(self, 'search_worker') and self.search_worker is not None:
-            try:
-                if hasattr(self.search_worker, 'cancel'):
-                    self.search_worker.cancel()
-                self.search_worker.results_signal.disconnect()
-                self.search_worker.error_signal.disconnect()
-                self.search_worker.finished.disconnect()
-                self.search_worker.finished.connect(self.search_worker.deleteLater)
-            except Exception:
-                pass
-            self.search_worker = None
-
-        if hasattr(self, 'inspect_worker') and self.inspect_worker is not None:
-            try:
-                if hasattr(self.inspect_worker, 'cancel'):
-                    self.inspect_worker.cancel()
-                self.inspect_worker.result_signal.disconnect()
-                self.inspect_worker.playlist_signal.disconnect()
-                self.inspect_worker.error_signal.disconnect()
-                self.inspect_worker.thumbnail_signal.disconnect()
-            except Exception:
-                pass
-            self.inspect_worker = None
+        self.search_workflow_controller.cancel_active_workers()
 
     def on_text_changed(self, text):
         if not text:
@@ -542,13 +523,7 @@ class SearchPage(QWidget):
             self.skeleton_card.show()
         self.result_stack.setCurrentIndex(0)
 
-        self.inspect_worker = InspectWorker(url, settings=self.main_app.settings_manager)
-        self.inspect_worker.result_signal.connect(self.on_inspect_success)
-        self.inspect_worker.playlist_signal.connect(self.on_playlist_success)
-        self.inspect_worker.error_signal.connect(self.on_inspect_error)
-        self.inspect_worker.thumbnail_signal.connect(self.on_inspect_thumbnail_loaded)
-        self.inspect_worker.finished.connect(self.inspect_worker.deleteLater)
-        self.inspect_worker.start()
+        self.search_workflow_controller.start_inspection(url)
 
     def on_inspect_success(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
         # ── إصلاح A12: reset playlist state عند فحص فيديو منفرد ──
@@ -660,13 +635,7 @@ class SearchPage(QWidget):
         self.guide_dashboard.hide()
         self.result_stack.setCurrentIndex(0)
 
-        self.inspect_worker = InspectWorker(urls, settings=self.main_app.settings_manager)
-        self.inspect_worker.result_signal.connect(self.on_inspect_success)
-        self.inspect_worker.playlist_signal.connect(self.on_playlist_success)
-        self.inspect_worker.error_signal.connect(self.on_inspect_error)
-        self.inspect_worker.thumbnail_signal.connect(self.on_inspect_thumbnail_loaded)
-        self.inspect_worker.finished.connect(self.inspect_worker.deleteLater)
-        self.inspect_worker.start()
+        self.search_workflow_controller.start_inspection(urls)
 
     # ─────────────────────────── Download ────────────────────────────────────
 
@@ -827,9 +796,6 @@ class SearchPage(QWidget):
         query = self.url_input.text().strip()
         if not query:
             return
-        self.current_query = query
-        self.video_offset = 1
-        self.playlist_offset = 1
         self._current_mode = "search"
 
         self.load_more_btn.hide()
@@ -841,17 +807,10 @@ class SearchPage(QWidget):
         self.download_btn.hide()
         self.result_stack.setCurrentIndex(2)
 
-        self.search_worker = SearchWorker(
-            self.current_query, self.video_offset, self.playlist_offset,
-            settings=self.main_app.settings_manager,
-        )
-        self.search_worker.results_signal.connect(self.search_results_controller.on_search_success)
-        self.search_worker.error_signal.connect(self.search_results_controller.on_search_error)
-        self.search_worker.finished.connect(self.search_results_controller.on_search_finished)
-        self.search_worker.start()
+        self.search_workflow_controller.start_search(query)
 
     def load_more_results(self):
-        if not self.current_query:
+        if not self.search_workflow_controller.current_query:
             return
         if hasattr(self, 'search_scroll_area'):
             self._saved_scroll_val = self.search_scroll_area.verticalScrollBar().value()
@@ -866,16 +825,7 @@ class SearchPage(QWidget):
         self.load_more_spinner.show()
         self.load_more_spinner.start()
         
-        self.video_offset += 10
-        self.playlist_offset += 5
-        self.search_worker = SearchWorker(
-            self.current_query, self.video_offset, self.playlist_offset,
-            settings=self.main_app.settings_manager,
-        )
-        self.search_worker.results_signal.connect(self.search_results_controller.on_load_more_success)
-        self.search_worker.error_signal.connect(self.search_results_controller.on_search_error)
-        self.search_worker.finished.connect(self.search_results_controller.on_search_finished)
-        self.search_worker.start()
+        self.search_workflow_controller.start_search(append=True)
 
     def on_search_download_requested(self, url, title, thumbnail_pixmap, is_playlist=False, extra_info=None):
         if is_playlist:

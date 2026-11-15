@@ -57,18 +57,20 @@ class TestSearchResultsStructure(unittest.TestCase):
         self.assertNotIn("def _append_search_cards(", self.page_source)
         self.assertNotIn("def _schedule_search_thumbnails(", self.page_source)
         self.assertIn(
-            "self.search_results_controller.on_search_success",
+            "self.search_workflow_controller.start_search(query)",
             ast.unparse(page_methods["perform_search"]),
         )
         self.assertNotIn("ThumbnailRunnable", self.page_source)
         self.assertNotIn("_thumb_queue", self.page_source)
         self.assertNotIn("QThreadPool", self.page_source)
 
-    def test_duplicate_inspect_worker_disconnect_block_was_removed(self):
-        self.assertEqual(
-            self.page_source.count("self.inspect_worker.result_signal.disconnect()"),
-            1,
+    def test_worker_lifecycle_is_delegated_to_search_workflow_controller(self):
+        self.assertIn(
+            "self.search_workflow_controller.cancel_active_workers()",
+            self.page_source,
         )
+        self.assertNotIn("InspectWorker", self.page_source)
+        self.assertNotIn("SearchWorker", self.page_source)
 
 
 if __name__ == "__main__":

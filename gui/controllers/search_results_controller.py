@@ -175,7 +175,6 @@ class SearchResultsController:
         page.url_input.setEnabled(True)
         page.inspect_btn.setEnabled(True)
         page.search_empty_state.hide_loading()
-        page.search_worker = None
 
     def update_card_thumbnail(self, index, data):
         page = self.page
