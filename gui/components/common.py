@@ -1,5 +1,4 @@
 import os
-import re
 from datetime import datetime
 from tkinter import font
 from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame, QPushButton
@@ -68,85 +67,6 @@ def format_views(view_count):
             else: return f"{vc} views"
     except Exception:
         return str(view_count)
-
-class FormatPreferencesMixin:
-    """Mixin للمكونات التي تختار الجودة وتدعم ميزة تذكر الجودة"""
-
-    def auto_select_saved_format(self):
-        if not hasattr(self, 'remember_choice_cb') or not hasattr(self, 'format_combo') or not hasattr(self, 'main_app'):
-            return
-        if not self.remember_choice_cb.isChecked():
-            return
-            
-        settings = self.main_app.settings_manager
-        saved_choice = settings.get("saved_format_choice", "")
-        if not saved_choice:
-            return
-
-        self.format_combo.blockSignals(True)
-        try:
-            if saved_choice == "audio":
-                for i in range(self.format_combo.count()):
-                    code = self.format_combo.itemData(i)
-                    if code and str(code).startswith("audio:"):
-                        self.format_combo.setCurrentIndex(i)
-                        break
-            else:
-                for i in range(self.format_combo.count()):
-                    code = self.format_combo.itemData(i)
-                    if code and not str(code).startswith("audio:") and f"height<={saved_choice}" in str(code):
-                        self.format_combo.setCurrentIndex(i)
-                        break
-        finally:
-            self.format_combo.blockSignals(False)
-
-    def save_format_preference(self):
-        if not hasattr(self, 'remember_choice_cb') or not hasattr(self, 'format_combo') or not hasattr(self, 'main_app'):
-            return
-        if not self.remember_choice_cb.isChecked():
-            return
-            
-        current_code = self.format_combo.currentData()
-        if not current_code:
-            return
-            
-        pref = ""
-        current_code_str = str(current_code)
-        if current_code_str.startswith("audio:"):
-            pref = "audio"
-        else:
-            match = re.search(r'height<=(144|240|360|480|720|1080|1440|2160)', current_code_str)
-            if match:
-                pref = match.group(1)
-                
-        if pref:
-            settings = self.main_app.settings_manager
-            settings.set("saved_format_choice", pref)
-            settings.set("remember_format_choice", True)
-            settings.save()
-
-    def on_remember_choice_toggled(self, checked):
-        if not hasattr(self, 'format_combo') or not hasattr(self, 'main_app'):
-            return
-            
-        settings = self.main_app.settings_manager
-        settings.set("remember_format_choice", checked)
-        
-        if checked:
-            current_code = self.format_combo.currentData()
-            if current_code:
-                pref = ""
-                current_code_str = str(current_code)
-                if current_code_str.startswith("audio:"):
-                    pref = "audio"
-                else:
-                    match = re.search(r'height<=(144|240|360|480|720|1080|1440|2160)', current_code_str)
-                    if match:
-                        pref = match.group(1)
-                if pref:
-                    settings.set("saved_format_choice", pref)
-                    
-        settings.save()
 
 class LoadingSpinner(QWidget):
     def __init__(self, size=24, color="#3b82f6", parent=None):
