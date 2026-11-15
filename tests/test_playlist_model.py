@@ -10,7 +10,7 @@ try:
     from PyQt6.QtCore import Qt, QRect
     from PyQt6.QtGui import QImage, QPainter, QPixmap, QFont
     from PyQt6.QtWidgets import QApplication, QStyleOptionViewItem
-    from gui.components.media_panels import PlaylistItemDelegate, PlaylistListModel
+    from gui.components.playlist_widgets import PlaylistItemDelegate, PlaylistListModel
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
