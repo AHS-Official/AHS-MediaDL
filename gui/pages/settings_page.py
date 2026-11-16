@@ -1,11 +1,8 @@
-from utils.logger import logger
 import os
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QComboBox, QCheckBox, QSpinBox, QFontDialog, QMessageBox, QDoubleSpinBox, QFrame, QSplitter, QScrollArea, QFileDialog, QSlider
+from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QFontDialog, QMessageBox, QFrame, QSplitter, QScrollArea, QFileDialog
 from PyQt6.QtCore import QTimer, Qt, QSize
-from PyQt6.QtGui import QFontDatabase
 from utils.locales import tr, UI_LANGUAGE_OPTIONS
-from utils.helpers import resource_path, get_colored_icon
-from gui.components.buttons import ToggleSwitch
+from utils.helpers import get_colored_icon
 
 class SettingsPage(QWidget):
 
@@ -21,20 +18,6 @@ class SettingsPage(QWidget):
         self._downloads_debounce.setInterval(400)  # 400 milliseconds
         self._downloads_debounce.timeout.connect(self._do_save_downloads)
         self.initUI()
-
-    def create_group_box(self, title_text):
-        box = QFrame()
-        box.setObjectName("GroupBox")
-        box_layout = QVBoxLayout(box)
-        box_layout.setContentsMargins(15, 15, 15, 15)
-        box_layout.setSpacing(12)
-        title = QLabel(title_text)
-        title.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {self.main_app.theme_manager.get_accent_hex()}; margin-bottom: 5px; background: transparent; border: none;")
-        if not hasattr(self, 'group_box_titles'):
-            self.group_box_titles = []
-        self.group_box_titles.append(title)
-        box_layout.addWidget(title)
-        return box, box_layout
 
     def initUI(self):
         main_layout = QVBoxLayout(self)
@@ -89,486 +72,92 @@ class SettingsPage(QWidget):
         self.settings_splitter.addWidget(self.sections_stack)
         self.settings_splitter.setSizes([180, 500])
 
-        def make_scroll_section():
-            """ينشئ QWidget داخل QScrollArea بحيث المحتوى لا يتقوص."""
-            inner = QWidget()
+        def make_scroll_section(section_widget):
+            """Wrap a settings section in a non-horizontal scrolling area."""
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setFrameShape(QFrame.Shape.NoFrame)
             scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-            scroll.setWidget(inner)
-            return inner, scroll
+            scroll.setWidget(section_widget)
+            return scroll
 
-        self.section_general,   self._scroll_general    = make_scroll_section()
-        self.section_appearance, self._scroll_appearance = make_scroll_section()
-        self.section_downloads, self._scroll_downloads   = make_scroll_section()
-        self.section_subtitles, self._scroll_subtitles   = make_scroll_section()
-        self.section_output,    self._scroll_output      = make_scroll_section()
-        general_layout = QVBoxLayout(self.section_general)
-        general_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        general_layout.setSpacing(15)
-        general_layout.setContentsMargins(0, 0, 0, 0)
-        box_gen, box_gen_layout = self.create_group_box(tr("set_general"))
-        lang_layout = QHBoxLayout()
-        self.lang_label = QLabel(tr("lang_label"))
-        self.lang_combo = QComboBox()
-        self.lang_combo.setFixedWidth(180)
-        for language_code, translation_key in UI_LANGUAGE_OPTIONS:
-            self.lang_combo.addItem(tr(translation_key), language_code)
-        lang_layout.addWidget(self.lang_label)
-        lang_layout.addWidget(self.lang_combo)
-        lang_layout.addStretch()
-        box_gen_layout.addLayout(lang_layout)
-        # Notifications Row
-        noti_layout = QHBoxLayout()
-        noti_layout.setContentsMargins(0, 0, 0, 0)
-        noti_layout.setSpacing(8)
-        self.noti_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.noti_cb.setChecked(True)
-        self.noti_lbl = QLabel(tr("enable_notifications"))
-        self.noti_lbl.setStyleSheet("background: transparent;")
-        noti_layout.addWidget(self.noti_cb)
-        noti_layout.addWidget(self.noti_lbl)
-        noti_layout.addStretch()
-        box_gen_layout.addLayout(noti_layout)
-
-        # Show thumbnails Row
-        show_thumbnails_layout = QHBoxLayout()
-        show_thumbnails_layout.setContentsMargins(0, 0, 0, 0)
-        show_thumbnails_layout.setSpacing(8)
-        self.show_thumbnails_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.show_thumbnails_cb.setChecked(True)
-        self.show_thumbnails_lbl = QLabel(tr("show_thumbnails_inspect"))
-        self.show_thumbnails_lbl.setStyleSheet("background: transparent;")
-        show_thumbnails_layout.addWidget(self.show_thumbnails_cb)
-        show_thumbnails_layout.addWidget(self.show_thumbnails_lbl)
-        show_thumbnails_layout.addStretch()
-        box_gen_layout.addLayout(show_thumbnails_layout)
-        general_layout.addWidget(box_gen)
-
-        box_bg, box_bg_layout = self.create_group_box(tr("set_background"))
-
-        # 1. Clipboard Monitor Row (on top)
-        clipboard_monitor_layout = QHBoxLayout()
-        clipboard_monitor_layout.setContentsMargins(0, 0, 0, 0)
-        clipboard_monitor_layout.setSpacing(8)
-
-        self.clipboard_monitor_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        tooltip_txt = tr("clipboard_monitor_tooltip")
-        self.clipboard_monitor_cb.setToolTip(tooltip_txt)
-        self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
-
-        self.clipboard_monitor_lbl = QLabel(tr("clipboard_monitor_label"))
-        self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
-
-        self.info_lbl = QLabel()
-        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(14, 14))
-        self.info_lbl.setToolTip(tooltip_txt)
-
-        clipboard_monitor_layout.addWidget(self.clipboard_monitor_cb)
-        clipboard_monitor_layout.addWidget(self.clipboard_monitor_lbl)
-        clipboard_monitor_layout.addWidget(self.info_lbl)
-        clipboard_monitor_layout.addStretch()
-        box_bg_layout.addLayout(clipboard_monitor_layout)
-
-        # 2. Auto-collect copied links Row (middle)
-        auto_collect_layout = QHBoxLayout()
-        auto_collect_layout.setContentsMargins(0, 0, 0, 0)
-        auto_collect_layout.setSpacing(8)
-
-        self.auto_collect_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.auto_collect_cb.setToolTip(tr("auto_collect_links_tooltip"))
-        self.auto_collect_cb.toggled.connect(self.save_general_settings)
-
-        self.auto_collect_lbl = QLabel(tr("auto_collect_links_label"))
-        self.auto_collect_lbl.setStyleSheet("background: transparent;")
-
-        auto_collect_layout.addWidget(self.auto_collect_cb)
-        auto_collect_layout.addWidget(self.auto_collect_lbl)
-        auto_collect_layout.addStretch()
-        box_bg_layout.addLayout(auto_collect_layout)
-
-        # 3. Run in background Row (on bottom)
-        run_bg_layout = QHBoxLayout()
-        run_bg_layout.setContentsMargins(0, 0, 0, 0)
-        run_bg_layout.setSpacing(8)
-
-        self.run_bg_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.run_bg_lbl = QLabel(tr("run_in_background_label"))
-        self.run_bg_lbl.setStyleSheet("background: transparent;")
-
-        run_bg_layout.addWidget(self.run_bg_cb)
-        run_bg_layout.addWidget(self.run_bg_lbl)
-        run_bg_layout.addStretch()
-        box_bg_layout.addLayout(run_bg_layout)
-
-        general_layout.addWidget(box_bg)
-
-        from gui.components.settings.engine_tools import EngineToolsWidget
-        self.engine_tools_widget = EngineToolsWidget(
-            download_manager=self.main_app.download_manager,
-            theme_manager=self.main_app.theme_manager,
-            parent=self,
+        from gui.components.settings.sections import (
+            AppearanceSettingsSection,
+            DownloadsSettingsSection,
+            GeneralSettingsSection,
+            OutputSettingsSection,
+            SubtitlesSettingsSection,
         )
-        general_layout.addWidget(self.engine_tools_widget)
 
-        box_reset, box_reset_layout = self.create_group_box(tr("danger_zone"))
-        self.btn_reset_defaults = QPushButton(tr("btn_reset_defaults"))
-        self.btn_reset_defaults.setStyleSheet("""
-            QPushButton {
-                background-color: #ef4444;
-                color: #ffffff;
-                font-weight: bold;
-                border-radius: 8px;
-                padding: 8px 15px;
-            }
-            QPushButton:hover {
-                background-color: #dc2626;
-            }
-        """)
-        self.btn_reset_defaults.clicked.connect(self.reset_settings_to_defaults)
-        box_reset_layout.addWidget(self.btn_reset_defaults)
-        general_layout.addWidget(box_reset)
-        appearance_layout = QVBoxLayout(self.section_appearance)
-        appearance_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        appearance_layout.setSpacing(15)
-        appearance_layout.setContentsMargins(0, 0, 0, 0)
-        box_theme, box_theme_layout = self.create_group_box(tr("set_appearance"))
-        theme_layout = QHBoxLayout()
-        self.theme_label = QLabel(tr("theme_label"))
-        self.theme_combo = QComboBox()
-        self.theme_combo.setFixedWidth(180)
-        self.theme_combo.addItem(tr("theme_system"), "auto")
-        self.theme_combo.addItem(tr("theme_light"), "light")
-        self.theme_combo.addItem(tr("theme_dark"), "dark")
-        theme_layout.addWidget(self.theme_label)
-        theme_layout.addWidget(self.theme_combo)
-        theme_layout.addStretch()
-        box_theme_layout.addLayout(theme_layout)
-        
-        accent_layout = QHBoxLayout()
-        self.accent_label = QLabel(tr("accent_label"))
-        self.accent_combo = QComboBox()
-        self.accent_combo.setFixedWidth(180)
-        self.accent_combo.addItem(tr("accent_orange"), "orange")
-        self.accent_combo.addItem(tr("accent_blue"), "blue")
-        self.accent_combo.addItem(tr("accent_purple"), "purple")
-        self.accent_combo.addItem(tr("accent_green"), "green")
-        accent_layout.addWidget(self.accent_label)
-        accent_layout.addWidget(self.accent_combo)
-        accent_layout.addStretch()
-        box_theme_layout.addLayout(accent_layout)
-        font_layout = QHBoxLayout()
-        self.font_label = QLabel(tr("font_label"))
-        self.font_combo = QComboBox()
-        self.font_combo.setFixedWidth(180)
-        self.font_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.font_combo.setMinimumContentsLength(10)
-        self.font_combo.view().setMinimumWidth(300)
-        self.font_combo.addItem(tr("font_system_default"), "System Default")
-        system_fonts = sorted(QFontDatabase.families())
-        for f_name in system_fonts:
-            if not f_name.startswith("@"):
-                self.font_combo.addItem(f_name, f_name)
-        font_layout.addWidget(self.font_label)
-        font_layout.addWidget(self.font_combo)
-        font_layout.addStretch()
-        box_theme_layout.addLayout(font_layout)
-        appearance_layout.addWidget(box_theme)
-        box_scale, box_scale_layout = self.create_group_box(tr("scale_and_size"))
-        scale_layout = QHBoxLayout()
-        self.scale_label = QLabel(tr("scale_label"))
-        self.scale_combo = QComboBox()
-        self.scale_combo.setFixedWidth(180)
-        self.scale_combo.addItem(tr("scale_auto"), "auto")
-        self.scale_combo.addItem("100%", "1.0")
-        self.scale_combo.addItem("125%", "1.25")
-        self.scale_combo.addItem("150%", "1.5")
-        self.scale_combo.addItem("175%", "1.75")
-        self.scale_combo.addItem("200%", "2.0")
-        scale_layout.addWidget(self.scale_label)
-        scale_layout.addWidget(self.scale_combo)
-        scale_layout.addStretch()
-        box_scale_layout.addLayout(scale_layout)
-        size_layout = QHBoxLayout()
-        self.size_label = QLabel(tr("size_label"))
-        self.size_slider = QSlider(Qt.Orientation.Horizontal)
-        self.size_slider.setRange(8, 30)
-        self.size_slider.setFixedWidth(130)
-        self.size_val_label = QLabel("12 px")
-        self.size_val_label.setFixedWidth(45)
-        self.size_slider.valueChanged.connect(lambda v: self.size_val_label.setText(f"{v} px"))
-        size_layout.addWidget(self.size_label)
-        size_layout.addWidget(self.size_slider)
-        size_layout.addWidget(self.size_val_label)
-        size_layout.addStretch()
-        box_scale_layout.addLayout(size_layout)
-        appearance_layout.addWidget(box_scale)
-        downloads_layout = QVBoxLayout(self.section_downloads)
-        downloads_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        downloads_layout.setSpacing(18)
-        downloads_layout.setContentsMargins(0, 0, 0, 0)
-        box_dl_path, box_dl_path_layout = self.create_group_box(tr("set_downloads"))
-        path_layout = QHBoxLayout()
-        self.path_label = QLabel(tr("path_label"))
-        self.path_combo = QComboBox()
-        self.path_combo.addItem(tr("path_downloads"), "downloads")
-        self.path_combo.addItem(tr("path_always_ask"), "always_ask")
-        self.path_combo.addItem(tr("path_custom"), "custom")
-        self.btn_browse_path = QPushButton(tr("btn_browse"))
-        self.btn_browse_path.setIconSize(QSize(16, 16))
-        self.btn_browse_path.setFixedWidth(150)
-        self.btn_browse_path.hide()
-        self.btn_browse_path.clicked.connect(self.choose_folder_dialog_action)
-        path_layout.addWidget(self.path_label)
-        path_layout.addWidget(self.path_combo)
-        path_layout.addWidget(self.btn_browse_path)
-        path_layout.addStretch()
-        box_dl_path_layout.addLayout(path_layout)
-        concurrent_layout = QHBoxLayout()
-        self.concurrent_label = QLabel(tr("concurrent_label"))
-        self.concurrent_combo = QComboBox()
-        self.concurrent_combo.addItem("1", "1")
-        self.concurrent_combo.addItem("3", "3")
-        self.concurrent_combo.addItem("5", "5")
-        self.concurrent_combo.addItem(tr("concurrent_custom"), "custom")
-        self.concurrent_spin = QSpinBox()
-        self.concurrent_spin.setRange(1, 20)
-        self.concurrent_spin.setValue(3)
-        self.concurrent_spin.setFixedWidth(70)
-        self.concurrent_spin.hide()
-        concurrent_layout.addWidget(self.concurrent_label)
-        concurrent_layout.addWidget(self.concurrent_combo)
-        concurrent_layout.addWidget(self.concurrent_spin)
-        concurrent_layout.addStretch()
-        box_dl_path_layout.addLayout(concurrent_layout)
-        downloads_layout.addWidget(box_dl_path)
-        box_speed, box_speed_layout = self.create_group_box(tr("bandwidth_and_quality"))
-        speed_layout = QHBoxLayout()
-        self.speed_label = QLabel(tr("speed_label"))
-        self.speed_combo = QComboBox()
-        self.speed_combo.addItem(tr("speed_unlimited"), "unlimited")
-        self.speed_combo.addItem("2 MB/s", "2M")
-        self.speed_combo.addItem("1 MB/s", "1M")
-        self.speed_combo.addItem("500 KB/s", "500K")
-        self.speed_combo.addItem(tr("speed_custom"), "custom")
-        self.speed_spin = QDoubleSpinBox()
-        self.speed_spin.setRange(1, 99999)
-        self.speed_spin.setValue(100)
-        self.speed_spin.setFixedWidth(100)
-        self.speed_spin.hide()
-        self.btn_speed_unit = QPushButton("KB")
-        self.btn_speed_unit.setObjectName("btn_speed_unit")
-        self.btn_speed_unit.setFixedWidth(50)
-        self.btn_speed_unit.hide()
-        self.btn_speed_unit.clicked.connect(self.toggle_speed_unit_action)
-        speed_layout.addWidget(self.speed_label)
-        speed_layout.addWidget(self.speed_combo)
-        speed_layout.addWidget(self.speed_spin)
-        speed_layout.addWidget(self.btn_speed_unit)
-        speed_layout.addStretch()
-        box_speed_layout.addLayout(speed_layout)
-        fallback_quality_layout = QHBoxLayout()
-        self.quality_fallback_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.quality_fallback_lbl = QLabel(tr("quality_fallback_label"))
-        self.quality_fallback_lbl.setStyleSheet("background: transparent;")
-        self.quality_fallback_info_icon = QLabel()
-        self.quality_fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
-        self.quality_fallback_info_icon.setToolTip(tr("quality_fallback_tooltip"))
-        fallback_quality_layout.addWidget(self.quality_fallback_cb)
-        fallback_quality_layout.addWidget(self.quality_fallback_lbl)
-        fallback_quality_layout.addWidget(self.quality_fallback_info_icon)
-        fallback_quality_layout.addStretch()
-        box_speed_layout.addLayout(fallback_quality_layout)
-        
-        mix_limit_layout = QHBoxLayout()
-        self.mix_label = QLabel(tr("mix_limit_lbl"))
-        self.mix_combo = QComboBox()
-        self.mix_combo.addItem("25", 25)
-        self.mix_combo.addItem("50", 50)
-        self.mix_combo.addItem("100", 100)
-        self.mix_combo.addItem("200", 200)
-        self.mix_combo.addItem("400", 400)
-        self.mix_combo.addItem(tr("mix_custom"), -1)
-        self.mix_combo.setFixedWidth(110)
-        self.mix_custom_spin = QSpinBox()
-        self.mix_custom_spin.setRange(1, 500)
-        self.mix_custom_spin.setFixedWidth(80)
-        self.mix_custom_spin.hide()
-        
-        def on_mix_combo_changed():
-            if self.mix_combo.currentData() == -1:
-                self.mix_custom_spin.show()
-            else:
-                self.mix_custom_spin.hide()
-            self.save_downloads_settings()
-            
-        self.mix_combo.currentIndexChanged.connect(on_mix_combo_changed)
-        self.mix_custom_spin.valueChanged.connect(self.save_downloads_settings)
-        
-        mix_limit_layout.addWidget(self.mix_label)
-        mix_limit_layout.addWidget(self.mix_combo)
-        mix_limit_layout.addWidget(self.mix_custom_spin)
-        mix_limit_layout.addStretch()
-        box_speed_layout.addLayout(mix_limit_layout)
-        downloads_layout.addWidget(box_speed)
-        
-        box_cookies, box_cookies_layout = self.create_group_box(tr("set_cookies"))
-        cookies_src_layout = QHBoxLayout()
-        self.cookies_src_label = QLabel(tr("cookies_source_label"))
-        self.cookies_src_combo = QComboBox()
-        self.cookies_src_combo.addItem(tr("cookies_none"), "none")
-        self.cookies_src_combo.addItem("Chrome", "chrome")
-        self.cookies_src_combo.addItem("Firefox", "firefox")
-        self.cookies_src_combo.addItem("Edge", "edge")
-        self.cookies_src_combo.addItem("Brave", "brave")
-        self.cookies_src_combo.addItem("Opera", "opera")
-        self.cookies_src_combo.addItem("Safari", "safari")
-        self.cookies_src_combo.addItem("Vivaldi", "vivaldi")
-        self.cookies_src_combo.addItem(tr("cookies_custom"), "custom")
-        self.cookies_src_combo.setFixedWidth(180)
-        self.cookies_src_combo.currentIndexChanged.connect(self.save_downloads_settings)
-        self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
-        
-        cookies_src_layout.addWidget(self.cookies_src_label)
-        cookies_src_layout.addWidget(self.cookies_src_combo)
-        cookies_src_layout.addStretch()
-        box_cookies_layout.addLayout(cookies_src_layout)
-        
-        self.cookies_path_layout = QHBoxLayout()
-        self.cookies_path_label = QLabel(tr("cookies_file_label"))
-        self.btn_browse_cookies = QPushButton(tr("btn_browse_cookies"))
-        self.btn_browse_cookies.setIconSize(QSize(16, 16))
-        self.btn_browse_cookies.setFixedWidth(150)
-        self.btn_browse_cookies.clicked.connect(self.choose_cookies_file_dialog_action)
-        
-        self.cookies_path_layout.addWidget(self.cookies_path_label)
-        self.cookies_path_layout.addWidget(self.btn_browse_cookies)
-        self.cookies_path_layout.addStretch()
-        box_cookies_layout.addLayout(self.cookies_path_layout)
-        
-        downloads_layout.addWidget(box_cookies)
-        
-        subtitles_layout = QVBoxLayout(self.section_subtitles)
-        subtitles_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        subtitles_layout.setSpacing(18)
-        subtitles_layout.setContentsMargins(0, 0, 0, 0)
-        box_pref, box_pref_layout = self.create_group_box(tr("subtitle_preferences"))
-        sub_primary_layout = QHBoxLayout()
-        self.sub_primary_label = QLabel(tr("sub_primary_label"))
-        self.sub_primary_combo = QComboBox()
-        self.sub_primary_combo.setFixedWidth(180)
-        sub_primary_layout.addWidget(self.sub_primary_label)
-        sub_primary_layout.addWidget(self.sub_primary_combo)
-        sub_primary_layout.addStretch()
-        box_pref_layout.addLayout(sub_primary_layout)
-        sub_secondary_layout = QHBoxLayout()
-        self.sub_secondary_label = QLabel(tr("sub_secondary_label"))
-        self.sub_secondary_combo = QComboBox()
-        self.sub_secondary_combo.setFixedWidth(180)
-        sub_secondary_layout.addWidget(self.sub_secondary_label)
-        sub_secondary_layout.addWidget(self.sub_secondary_combo)
-        sub_secondary_layout.addStretch()
-        box_pref_layout.addLayout(sub_secondary_layout)
-        subtitles_layout.addWidget(box_pref)
-        box_sub_fallback, box_sub_fallback_layout = self.create_group_box(tr("subtitle_fallback_policy"))
-        fallback_layout = QHBoxLayout()
-        self.fallback_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.fallback_lbl = QLabel(tr("sub_fallback_label"))
-        self.fallback_lbl.setStyleSheet("background: transparent;")
-        self.fallback_info_icon = QLabel()
-        self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
-        self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip"))
-        fallback_layout.addWidget(self.fallback_cb)
-        fallback_layout.addWidget(self.fallback_lbl)
-        fallback_layout.addWidget(self.fallback_info_icon)
-        fallback_layout.addStretch()
-        box_sub_fallback_layout.addLayout(fallback_layout)
-        subtitles_layout.addWidget(box_sub_fallback)
-        output_layout = QVBoxLayout(self.section_output)
-        output_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        output_layout.setSpacing(15)
-        output_layout.setContentsMargins(0, 0, 0, 0)
-        box_vid_out, box_vid_out_layout = self.create_group_box(tr("video_subtitle_integration"))
-        video_container_layout = QHBoxLayout()
-        self.video_container_lbl = QLabel(tr("video_container_label"))
-        self.video_container_combo = QComboBox()
-        self.video_container_combo.setFixedWidth(180)
-        self.video_container_combo.addItem("MP4", "mp4")
-        self.video_container_combo.addItem("MKV", "mkv")
-        self.video_container_combo.addItem("MOV", "mov")
-        self.video_container_combo.addItem("WebM", "webm")
-        video_container_layout.addWidget(self.video_container_lbl)
-        video_container_layout.addWidget(self.video_container_combo)
-        video_container_layout.addStretch()
-        box_vid_out_layout.addLayout(video_container_layout)
-        embed_layout = QHBoxLayout()
-        self.embed_subtitles_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.embed_subtitles_lbl = QLabel(tr("embed_subtitles_label"))
-        self.embed_subtitles_lbl.setStyleSheet("background: transparent;")
-        self.embed_subtitles_info_icon = QLabel()
-        self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
-        self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip"))
-        
-        self.autoplay_subtitles_cb = ToggleSwitch(theme_manager=self.main_app.theme_manager)
-        self.autoplay_subtitles_lbl = QLabel(tr("autoplay_subtitles_label"))
-        self.autoplay_subtitles_lbl.setStyleSheet("background: transparent;")
-        self.autoplay_info_icon = QLabel()
-        self.autoplay_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.main_app.theme_manager.get_theme_color()).pixmap(16, 16))
-        self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip"))
-        
-        embed_layout.addWidget(self.embed_subtitles_cb)
-        embed_layout.addWidget(self.embed_subtitles_lbl)
-        embed_layout.addWidget(self.embed_subtitles_info_icon)
-        embed_layout.addSpacing(20)
-        embed_layout.addWidget(self.autoplay_subtitles_cb)
-        embed_layout.addWidget(self.autoplay_subtitles_lbl)
-        embed_layout.addWidget(self.autoplay_info_icon)
-        embed_layout.addStretch()
-        box_vid_out_layout.addLayout(embed_layout)
-        external_sub_layout = QHBoxLayout()
-        self.external_sub_lbl = QLabel(tr("external_sub_format_label"))
-        self.external_sub_combo = QComboBox()
-        self.external_sub_combo.setFixedWidth(180)
-        self.external_sub_combo.addItem("SRT", "srt")
-        self.external_sub_combo.addItem("ASS", "ass")
-        self.external_sub_combo.addItem("VTT", "vtt")
-        external_sub_layout.addWidget(self.external_sub_lbl)
-        external_sub_layout.addWidget(self.external_sub_combo)
-        external_sub_layout.addStretch()
-        box_vid_out_layout.addLayout(external_sub_layout)
-        output_layout.addWidget(box_vid_out)
-        box_aud_out, box_aud_out_layout = self.create_group_box(tr("audio_subtitle_integration"))
-        audio_container_layout = QHBoxLayout()
-        self.audio_container_lbl = QLabel(tr("audio_container_label"))
-        self.audio_container_combo = QComboBox()
-        self.audio_container_combo.setFixedWidth(180)
-        self.audio_container_combo.addItem("MP3", "mp3")
-        self.audio_container_combo.addItem("M4A", "m4a")
-        self.audio_container_combo.addItem("MP4", "mp4")
-        self.audio_container_combo.addItem("MKV", "mkv")
-        audio_container_layout.addWidget(self.audio_container_lbl)
-        audio_container_layout.addWidget(self.audio_container_combo)
-        audio_container_layout.addStretch()
-        box_aud_out_layout.addLayout(audio_container_layout)
-        audio_sub_layout = QHBoxLayout()
-        self.audio_sub_lbl = QLabel(tr("audio_sub_format_label"))
-        self.audio_sub_combo = QComboBox()
-        self.audio_sub_combo.setFixedWidth(180)
-        self.audio_sub_combo.addItem(tr("lrc_format_label"), "lrc")
-        self.audio_sub_combo.addItem("SRT", "srt")
-        self.audio_sub_combo.addItem("VTT", "vtt")
-        self.audio_sub_combo.addItem("ASS", "ass")
-        audio_sub_layout.addWidget(self.audio_sub_lbl)
-        audio_sub_layout.addWidget(self.audio_sub_combo)
-        audio_sub_layout.addStretch()
-        box_aud_out_layout.addLayout(audio_sub_layout)
-        output_layout.addWidget(box_aud_out)
+        theme_manager = self.main_app.theme_manager
+        self.section_general = GeneralSettingsSection(
+            theme_manager, self.main_app.download_manager, parent=self
+        )
+        self.section_appearance = AppearanceSettingsSection(theme_manager, parent=self)
+        self.section_downloads = DownloadsSettingsSection(theme_manager, parent=self)
+        self.section_subtitles = SubtitlesSettingsSection(theme_manager, parent=self)
+        self.section_output = OutputSettingsSection(theme_manager, parent=self)
+
+        self._scroll_general = make_scroll_section(self.section_general)
+        self._scroll_appearance = make_scroll_section(self.section_appearance)
+        self._scroll_downloads = make_scroll_section(self.section_downloads)
+        self._scroll_subtitles = make_scroll_section(self.section_subtitles)
+        self._scroll_output = make_scroll_section(self.section_output)
+
+        # Preserve the public control attributes used by the existing settings logic.
+        section_controls = (
+            (self.section_general, (
+                "lang_label", "lang_combo", "noti_cb", "noti_lbl",
+                "show_thumbnails_cb", "show_thumbnails_lbl", "clipboard_monitor_cb",
+                "clipboard_monitor_lbl", "info_lbl", "auto_collect_cb", "auto_collect_lbl",
+                "run_bg_cb", "run_bg_lbl", "engine_tools_widget", "btn_reset_defaults",
+            )),
+            (self.section_appearance, (
+                "theme_label", "theme_combo", "accent_label", "accent_combo",
+                "font_label", "font_combo", "scale_label", "scale_combo",
+                "size_label", "size_slider", "size_val_label",
+            )),
+            (self.section_downloads, (
+                "path_label", "path_combo", "btn_browse_path", "concurrent_label",
+                "concurrent_combo", "concurrent_spin", "speed_label", "speed_combo",
+                "speed_spin", "btn_speed_unit", "quality_fallback_cb", "quality_fallback_lbl",
+                "quality_fallback_info_icon", "mix_label", "mix_combo", "mix_custom_spin",
+                "cookies_src_label", "cookies_src_combo", "cookies_path_layout",
+                "cookies_path_label", "btn_browse_cookies",
+            )),
+            (self.section_subtitles, (
+                "sub_primary_label", "sub_primary_combo", "sub_secondary_label",
+                "sub_secondary_combo", "fallback_cb", "fallback_lbl", "fallback_info_icon",
+            )),
+            (self.section_output, (
+                "video_container_lbl", "video_container_combo", "embed_subtitles_cb",
+                "embed_subtitles_lbl", "embed_subtitles_info_icon", "autoplay_subtitles_cb",
+                "autoplay_subtitles_lbl", "autoplay_info_icon", "external_sub_lbl",
+                "external_sub_combo", "audio_container_lbl", "audio_container_combo",
+                "audio_sub_lbl", "audio_sub_combo",
+            )),
+        )
+        self.group_box_titles = []
+        for section, control_names in section_controls:
+            self.group_box_titles.extend(section.group_box_titles)
+            for name in control_names:
+                setattr(self, name, getattr(section, name))
+
         self.sections_stack.addWidget(self._scroll_general)
         self.sections_stack.addWidget(self._scroll_appearance)
         self.sections_stack.addWidget(self._scroll_downloads)
         self.sections_stack.addWidget(self._scroll_subtitles)
         self.sections_stack.addWidget(self._scroll_output)
+
+        self.section_general.reset_requested.connect(self.reset_settings_to_defaults)
+        self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
+        self.auto_collect_cb.toggled.connect(self.save_general_settings)
+        self.section_downloads.settings_changed.connect(self.save_downloads_settings)
+        self.section_downloads.browse_path_requested.connect(self.choose_folder_dialog_action)
+        self.section_downloads.speed_unit_toggle_requested.connect(self.toggle_speed_unit_action)
+        self.section_downloads.browse_cookies_requested.connect(self.choose_cookies_file_dialog_action)
+        self.cookies_src_combo.currentIndexChanged.connect(self.save_downloads_settings)
+        self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
         self.path_combo.currentIndexChanged.connect(self.toggle_path_widgets_visibility)
         self.speed_combo.currentIndexChanged.connect(self.toggle_speed_widgets_visibility)
         self.concurrent_combo.currentIndexChanged.connect(self.toggle_concurrent_widgets_visibility)

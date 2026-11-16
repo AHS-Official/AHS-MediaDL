@@ -1,0 +1,143 @@
+"""General application preferences section."""
+
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QComboBox
+
+from gui.components.buttons import ToggleSwitch
+from gui.components.settings.engine_tools import EngineToolsWidget
+from gui.components.settings.sections.base import SettingsSectionBase
+from utils.helpers import get_colored_icon
+from utils.locales import tr, UI_LANGUAGE_OPTIONS
+
+
+class GeneralSettingsSection(SettingsSectionBase):
+    reset_requested = pyqtSignal()
+
+    def __init__(self, theme_manager, download_manager, parent=None):
+        super().__init__(theme_manager, parent)
+        self.download_manager = download_manager
+        self._build_ui()
+
+    def _build_ui(self):
+        general_layout = QVBoxLayout(self)
+        general_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        general_layout.setSpacing(15)
+        general_layout.setContentsMargins(0, 0, 0, 0)
+        box_gen, box_gen_layout = self.create_group_box(tr("set_general"))
+        lang_layout = QHBoxLayout()
+        self.lang_label = QLabel(tr("lang_label"))
+        self.lang_combo = QComboBox()
+        self.lang_combo.setFixedWidth(180)
+        for language_code, translation_key in UI_LANGUAGE_OPTIONS:
+            self.lang_combo.addItem(tr(translation_key), language_code)
+        lang_layout.addWidget(self.lang_label)
+        lang_layout.addWidget(self.lang_combo)
+        lang_layout.addStretch()
+        box_gen_layout.addLayout(lang_layout)
+        # Notifications Row
+        noti_layout = QHBoxLayout()
+        noti_layout.setContentsMargins(0, 0, 0, 0)
+        noti_layout.setSpacing(8)
+        self.noti_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        self.noti_cb.setChecked(True)
+        self.noti_lbl = QLabel(tr("enable_notifications"))
+        self.noti_lbl.setStyleSheet("background: transparent;")
+        noti_layout.addWidget(self.noti_cb)
+        noti_layout.addWidget(self.noti_lbl)
+        noti_layout.addStretch()
+        box_gen_layout.addLayout(noti_layout)
+
+        # Show thumbnails Row
+        show_thumbnails_layout = QHBoxLayout()
+        show_thumbnails_layout.setContentsMargins(0, 0, 0, 0)
+        show_thumbnails_layout.setSpacing(8)
+        self.show_thumbnails_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        self.show_thumbnails_cb.setChecked(True)
+        self.show_thumbnails_lbl = QLabel(tr("show_thumbnails_inspect"))
+        self.show_thumbnails_lbl.setStyleSheet("background: transparent;")
+        show_thumbnails_layout.addWidget(self.show_thumbnails_cb)
+        show_thumbnails_layout.addWidget(self.show_thumbnails_lbl)
+        show_thumbnails_layout.addStretch()
+        box_gen_layout.addLayout(show_thumbnails_layout)
+        general_layout.addWidget(box_gen)
+
+        box_bg, box_bg_layout = self.create_group_box(tr("set_background"))
+
+        # 1. Clipboard Monitor Row (on top)
+        clipboard_monitor_layout = QHBoxLayout()
+        clipboard_monitor_layout.setContentsMargins(0, 0, 0, 0)
+        clipboard_monitor_layout.setSpacing(8)
+
+        self.clipboard_monitor_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        tooltip_txt = tr("clipboard_monitor_tooltip")
+        self.clipboard_monitor_cb.setToolTip(tooltip_txt)
+
+        self.clipboard_monitor_lbl = QLabel(tr("clipboard_monitor_label"))
+        self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
+
+        self.info_lbl = QLabel()
+        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(14, 14))
+        self.info_lbl.setToolTip(tooltip_txt)
+
+        clipboard_monitor_layout.addWidget(self.clipboard_monitor_cb)
+        clipboard_monitor_layout.addWidget(self.clipboard_monitor_lbl)
+        clipboard_monitor_layout.addWidget(self.info_lbl)
+        clipboard_monitor_layout.addStretch()
+        box_bg_layout.addLayout(clipboard_monitor_layout)
+
+        # 2. Auto-collect copied links Row (middle)
+        auto_collect_layout = QHBoxLayout()
+        auto_collect_layout.setContentsMargins(0, 0, 0, 0)
+        auto_collect_layout.setSpacing(8)
+
+        self.auto_collect_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        self.auto_collect_cb.setToolTip(tr("auto_collect_links_tooltip"))
+
+        self.auto_collect_lbl = QLabel(tr("auto_collect_links_label"))
+        self.auto_collect_lbl.setStyleSheet("background: transparent;")
+
+        auto_collect_layout.addWidget(self.auto_collect_cb)
+        auto_collect_layout.addWidget(self.auto_collect_lbl)
+        auto_collect_layout.addStretch()
+        box_bg_layout.addLayout(auto_collect_layout)
+
+        # 3. Run in background Row (on bottom)
+        run_bg_layout = QHBoxLayout()
+        run_bg_layout.setContentsMargins(0, 0, 0, 0)
+        run_bg_layout.setSpacing(8)
+
+        self.run_bg_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        self.run_bg_lbl = QLabel(tr("run_in_background_label"))
+        self.run_bg_lbl.setStyleSheet("background: transparent;")
+
+        run_bg_layout.addWidget(self.run_bg_cb)
+        run_bg_layout.addWidget(self.run_bg_lbl)
+        run_bg_layout.addStretch()
+        box_bg_layout.addLayout(run_bg_layout)
+
+        general_layout.addWidget(box_bg)
+
+        self.engine_tools_widget = EngineToolsWidget(
+            download_manager=self.download_manager,
+            theme_manager=self.theme_manager,
+            parent=self,
+        )
+        general_layout.addWidget(self.engine_tools_widget)
+
+        box_reset, box_reset_layout = self.create_group_box(tr("danger_zone"))
+        self.btn_reset_defaults = QPushButton(tr("btn_reset_defaults"))
+        self.btn_reset_defaults.setStyleSheet("""
+            QPushButton {
+                background-color: #ef4444;
+                color: #ffffff;
+                font-weight: bold;
+                border-radius: 8px;
+                padding: 8px 15px;
+            }
+            QPushButton:hover {
+                background-color: #dc2626;
+            }
+        """)
+        self.btn_reset_defaults.clicked.connect(self.reset_requested.emit)
+        box_reset_layout.addWidget(self.btn_reset_defaults)
+        general_layout.addWidget(box_reset)

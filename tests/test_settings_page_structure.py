@@ -36,7 +36,9 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertNotIn("BinaryManager", page_source)
         self.assertNotIn("check_and_update_ytdlp", methods)
         self.assertNotIn("check_and_update_ffmpeg", methods)
-        self.assertIn("EngineToolsWidget", page_source)
+        general_section = ROOT / "gui/components/settings/sections/general.py"
+        self.assertIn("GeneralSettingsSection", page_source)
+        self.assertIn("EngineToolsWidget", general_section.read_text(encoding="utf-8"))
 
     def test_engine_tools_receive_explicit_dependencies(self):
         widget_path = ROOT / "gui/components/settings/engine_tools.py"
