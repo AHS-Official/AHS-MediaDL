@@ -5,14 +5,18 @@ QualitySelectionDialog  — dialog اختيار جودة تنزيل الفيدي
 PlaylistSelectionDialog — dialog اختيار مقاطع البلايليست للتنزيل
 """
 import os
-import json
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QComboBox, QCheckBox, QWidget,
+from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel,
+                             QPushButton, QWidget,
                              QFrame, QScrollArea, QProgressBar, QFileDialog, QMessageBox)
-from PyQt6.QtCore import Qt, QSize, QThreadPool
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
-from gui.icons import get_colored_icon
+from gui.components.inspection_lifecycle import (
+    cancel_inspection_worker,
+    center_dialog_on_parent,
+    show_inspection_error,
+    start_inspection_worker,
+)
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
 
@@ -191,15 +195,11 @@ class QualitySelectionDialog(QDialog):
             self.loading_widget.show()
 
     def start_inspection(self):
-        from gui.workers.yt_dlp_workers import InspectWorker
-        self.inspect_worker = InspectWorker(self.url, settings=self.main_app.settings_manager)
-        self.inspect_worker.result_signal.connect(self.on_inspect_success)
-        self.inspect_worker.playlist_signal.connect(self.on_playlist_detected)
-        self.inspect_worker.error_signal.connect(self.on_inspect_error)
-        self.inspect_worker.thumbnail_signal.connect(self.on_inspect_thumbnail_loaded)
-        self.inspect_worker.finished.connect(self.inspect_worker.deleteLater)
-        self.inspect_worker.start()
-
+        return start_inspection_worker(
+            self,
+            on_result=self.on_inspect_success,
+            on_playlist=self.on_playlist_detected,
+        )
     def on_playlist_detected(self, title, image_data, entries):
         if entries and len(entries) > 0:
             first_url = entries[0].get('url')
@@ -232,44 +232,12 @@ class QualitySelectionDialog(QDialog):
                 self.preview_widget.hero_card.show()
 
     def on_inspect_error(self, error_msg):
-        self.loading_widget.hide()
-        self.scroll_area.hide()
-        self.error_lbl.setText(error_msg)
-        self.error_widget.show()
-        self.center_on_parent()
-
+        show_inspection_error(self, error_msg)
     def center_on_parent(self):
-        top_level = self.window()
-        if self.parentWidget():
-            top_level = self.parentWidget().window()
-        if top_level:
-            parent_geo = top_level.geometry()
-            dialog_geo = self.geometry()
-            x = parent_geo.x() + (parent_geo.width() - dialog_geo.width()) // 2
-            y = parent_geo.y() + (parent_geo.height() - dialog_geo.height()) // 2
-            self.move(x, y)
-
+        center_dialog_on_parent(self)
     def reject(self):
-        worker = getattr(self, 'inspect_worker', None)
-        if worker is not None:
-            try:
-                if hasattr(worker, 'cancel'):
-                    worker.cancel()
-                if worker.isRunning():
-                    for sig_name in ['result_signal', 'playlist_signal', 'error_signal', 'thumbnail_signal']:
-                        sig = getattr(worker, sig_name, None)
-                        if sig:
-                            try:
-                                sig.disconnect()
-                            except Exception:
-                                pass
-            except (RuntimeError, ReferenceError):
-                pass
-            except Exception:
-                pass
-            self.inspect_worker = None
+        cancel_inspection_worker(self)
         super().reject()
-
     # toggle_sub_combo و auto_select_saved_format انتقلا إلى SingleVideoPanel
 
     def start_download(self):
@@ -509,15 +477,11 @@ class PlaylistSelectionDialog(QDialog):
             self.loading_widget.show()
 
     def start_inspection(self):
-        from gui.workers.yt_dlp_workers import InspectWorker
-        self.inspect_worker = InspectWorker(self.url, settings=self.main_app.settings_manager)
-        self.inspect_worker.playlist_signal.connect(self.on_inspect_success)
-        self.inspect_worker.result_signal.connect(self.on_single_video_detected)
-        self.inspect_worker.error_signal.connect(self.on_inspect_error)
-        self.inspect_worker.thumbnail_signal.connect(self.on_inspect_thumbnail_loaded)
-        self.inspect_worker.finished.connect(self.inspect_worker.deleteLater)
-        self.inspect_worker.start()
-
+        return start_inspection_worker(
+            self,
+            on_result=self.on_single_video_detected,
+            on_playlist=self.on_inspect_success,
+        )
     def on_single_video_detected(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
         entries = [{
             'title': title,
@@ -569,44 +533,12 @@ class PlaylistSelectionDialog(QDialog):
             self.playlist_widget.deselect_all_items()
 
     def on_inspect_error(self, error_msg):
-        self.loading_widget.hide()
-        self.scroll_area.hide()
-        self.error_lbl.setText(error_msg)
-        self.error_widget.show()
-        self.center_on_parent()
-
+        show_inspection_error(self, error_msg)
     def center_on_parent(self):
-        top_level = self.window()
-        if self.parentWidget():
-            top_level = self.parentWidget().window()
-        if top_level:
-            parent_geo = top_level.geometry()
-            dialog_geo = self.geometry()
-            x = parent_geo.x() + (parent_geo.width() - dialog_geo.width()) // 2
-            y = parent_geo.y() + (parent_geo.height() - dialog_geo.height()) // 2
-            self.move(x, y)
-
+        center_dialog_on_parent(self)
     def reject(self):
-        worker = getattr(self, 'inspect_worker', None)
-        if worker is not None:
-            try:
-                if hasattr(worker, 'cancel'):
-                    worker.cancel()
-                if worker.isRunning():
-                    for sig_name in ['result_signal', 'playlist_signal', 'error_signal', 'thumbnail_signal']:
-                        sig = getattr(worker, sig_name, None)
-                        if sig:
-                            try:
-                                sig.disconnect()
-                            except Exception:
-                                pass
-            except (RuntimeError, ReferenceError):
-                pass
-            except Exception:
-                pass
-            self.inspect_worker = None
+        cancel_inspection_worker(self)
         super().reject()
-
     def start_download(self):
         self.btn_dl.setEnabled(False)
         from utils.formatting import clean_and_shorten_title

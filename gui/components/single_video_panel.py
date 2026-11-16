@@ -11,6 +11,7 @@ from PyQt6.QtGui import QPixmap, QFont
 
 from gui.components.common import ResponsiveImage, get_relative_time, format_views
 from gui.components.format_preferences import FormatPreferencesMixin
+from gui.components.media_panel_mixins import MediaPanelSharedMixin
 from gui.components.quality_tiles import QualityGridWidget
 from gui.icons import get_colored_icon
 from utils.formatting import clean_and_shorten_title
@@ -18,7 +19,7 @@ from utils.subtitles import get_full_language_name
 from utils.locales import tr
 
 
-class SingleVideoPanel(QWidget, FormatPreferencesMixin):
+class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     """
     البطاقة الشاملة العصرية لمعاينة الفيديو الواحد وخيارات التنزيل (Modern Video Hero Card).
     تجمع تفاصيل الفيديو، أزرار التبديل بين الفيديو والموسيقى، شبكة كروت الجودات،
@@ -362,10 +363,6 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
 
         self.update_theme()
 
-    def _load_remember_state(self):
-        remember_checked = self.main_app.settings_manager.get("remember_format_choice", False)
-        self.remember_choice_cb.setChecked(remember_checked)
-
     def _on_tab_changed(self, mode: str):
         is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
         text_primary = "#f1f5f9" if is_dark else "#0f172a"
@@ -422,9 +419,6 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
             if hasattr(self.main_app, 'save_settings'):
                 self.main_app.save_settings(new_dir)
 
-    def _on_download_clicked(self):
-        self.download_requested.emit()
-
     def _on_rename_clicked(self):
         from PyQt6.QtWidgets import QInputDialog, QLineEdit
         current_title = self.title_label.text().strip() or self.clean_title
@@ -442,9 +436,6 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
             self.clean_title = clean_and_shorten_title(cleaned_text)
             if hasattr(self.main_app, 'page_search'):
                 self.main_app.page_search.clean_title = self.clean_title
-
-    def _on_cancel_clicked(self):
-        self.cancel_requested.emit()
 
     def populate(self, title, duration_secs, image_data, format_list, subtitles_dict, extra_info=None):
         self.thumbnail_url = (extra_info or {}).get("thumbnail_url")
@@ -730,89 +721,15 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
             has_sub = bool(data)
             self.sub_cb.setChecked(has_sub)
 
-    def toggle_sub_combo(self, checked):
-        pass
-
-    def _apply_tab_styles(self):
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
-        bg_container = "#080e1b" if is_dark else "#f1f5f9"
-        border_container = "#1e293b" if is_dark else "#e2e8f0"
-        self.tab_container.setStyleSheet(f"""
-            QFrame#SegmentedTabContainer {{
-                background-color: {bg_container};
-                border: 1px solid {border_container};
-                border-radius: 12px;
-            }}
-        """)
-        active_style = f"""
-            QPushButton {{
-                background-color: {'#152238' if is_dark else '#ffffff'};
-                color: {'#ffffff' if is_dark else '#0f172a'};
-                border: 1px solid {'#334155' if is_dark else '#cbd5e1'};
-                border-radius: 8px;
-                font-weight: bold;
-                padding: 4px 14px;
-            }}
-        """
-        inactive_style = f"""
-            QPushButton {{
-                background: transparent;
-                color: {'#94a3b8' if is_dark else '#64748b'};
-                border: none;
-                border-radius: 8px;
-                font-weight: 500;
-                padding: 4px 14px;
-            }}
-            QPushButton:hover {{
-                color: {'#ffffff' if is_dark else '#0f172a'};
-            }}
-        """
-        self.tab_video_btn.setStyleSheet(active_style if self.tab_video_btn.isChecked() else inactive_style)
-        self.tab_audio_btn.setStyleSheet(active_style if self.tab_audio_btn.isChecked() else inactive_style)
-
-        text_active = "#ffffff" if is_dark else "#0f172a"
-        text_inactive = "#94a3b8" if is_dark else "#64748b"
-        self.tab_video_btn.setIcon(get_colored_icon("assets/icons/video.svg", text_active if self.tab_video_btn.isChecked() else text_inactive))
-        self.tab_audio_btn.setIcon(get_colored_icon("assets/icons/music.svg", text_active if self.tab_audio_btn.isChecked() else text_inactive))
-
     def update_theme(self):
-        is_dark = self.main_app.theme_manager.is_dark()
-        accent = self.main_app.theme_manager.get_accent_hex()
-        _acc_dict = self.main_app.theme_manager.get_accent_palette()
-        accent_gradient = _acc_dict["accent"]
-        accent_gradient_hover = _acc_dict["accent_hover"]
-
-        bg_card = "#0d1527" if is_dark else "#ffffff"
-        border_card = "rgba(51, 65, 85, 0.6)" if is_dark else "#cbd5e1"
-        if getattr(self, 'is_dialog', False):
-            self.hero_card.setStyleSheet("""
-                QFrame#MediaHeroCard {
-                    background-color: transparent;
-                    border: none;
-                }
-            """)
-        else:
-            self.hero_card.setStyleSheet(f"""
-                QFrame#MediaHeroCard {{
-                    background-color: {bg_card};
-                    border: 1.5px solid {border_card};
-                    border-radius: 16px;
-                }}
-            """)
-
-        self.badge_frame.setStyleSheet(f"""
-            QFrame#QualitySummaryBadge {{
-                background-color: rgba(249, 115, 22, 0.12);
-                border: 1px solid {accent};
-                border-radius: 14px;
-            }}
-        """)
-        self.quality_badge_lbl.setStyleSheet(f"color: {accent}; font-weight: bold;")
-
-        divider_color = "#243249" if is_dark else "#e2e8f0"
-        divider_style = f"background-color: {divider_color}; border: none;"
-        self.divider_top.setStyleSheet(divider_style)
-        self.divider_bottom.setStyleSheet(divider_style)
+        (
+            is_dark,
+            accent,
+            _accent_gradient,
+            _accent_gradient_hover,
+            text_primary,
+            text_secondary,
+        ) = self._apply_shared_visual_theme(self.quality_badge_lbl)
 
         rename_border = "rgba(51, 65, 85, 0.7)" if is_dark else "#cbd5e1"
         rename_hover_bg = "rgba(59, 130, 246, 0.15)"
@@ -828,9 +745,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
                 border-color: {accent};
             }}
         """)
-        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", "#94a3b8" if is_dark else "#64748b"))
-
-        self._apply_tab_styles()
+        self.btn_rename.setIcon(
+            get_colored_icon("assets/icons/edit.svg", "#94a3b8" if is_dark else "#64748b")
+        )
 
         self.sub_combo.setStyleSheet(f"""
             QComboBox {{
@@ -858,71 +775,6 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
             }}
         """)
 
-        self.folder_path_input.setStyleSheet(f"""
-            QLineEdit {{
-                background-color: {'#080e1b' if is_dark else '#f8fafc'};
-                color: {'#94a3b8' if is_dark else '#475569'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
-                border-radius: 8px;
-                padding: 6px 14px;
-                font-size: 13px;
-            }}
-        """)
-        self.folder_change_btn.setStyleSheet(f"""
-            QPushButton#FolderChangeBtn {{
-                background-color: {'#152238' if is_dark else '#e2e8f0'};
-                color: {'#f8fafc' if is_dark else '#1e293b'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
-                border-radius: 8px;
-                padding: 6px 18px;
-                font-weight: 600;
-                font-size: 13px;
-            }}
-            QPushButton#FolderChangeBtn:hover {{
-                background-color: {'#1e293b' if is_dark else '#cbd5e1'};
-                border-color: {'#334155' if is_dark else '#94a3b8'};
-            }}
-        """)
-
-        self.cancel_btn.setStyleSheet(f"""
-            QPushButton#btn_cancel_hero {{
-                background: transparent;
-                color: {'#94a3b8' if is_dark else '#64748b'};
-                border: 1.5px solid {'#334155' if is_dark else '#cbd5e1'};
-                border-radius: 19px;
-                padding: 6px 24px;
-                font-weight: 600;
-                font-size: 13px;
-            }}
-            QPushButton#btn_cancel_hero:hover {{
-                background: {'rgba(51, 65, 85, 0.3)' if is_dark else '#f1f5f9'};
-                color: {'#ffffff' if is_dark else '#0f172a'};
-                border-color: {'#64748b' if is_dark else '#94a3b8'};
-            }}
-        """)
-
-        self.download_btn.setStyleSheet(f"""
-            QPushButton#btn_download_hero {{
-                background: {accent_gradient};
-                color: #ffffff;
-                border: 1px solid transparent;
-                border-radius: 19px;
-                padding: 6px 28px;
-                font-weight: bold;
-                font-size: 13px;
-            }}
-            QPushButton#btn_download_hero:hover {{
-                background: {accent_gradient_hover};
-            }}
-            QPushButton#btn_download_hero:disabled {{
-                background: {'#334155' if is_dark else '#cbd5e1'};
-                color: {'#64748b' if is_dark else '#94a3b8'};
-            }}
-        """)
-
-        text_primary = "#f1f5f9" if is_dark else "#0f172a"
-        text_secondary = "#94a3b8" if is_dark else "#64748b"
-        self.title_label.setStyleSheet(f"color: {text_primary};")
         self.channel_label.setStyleSheet(f"color: {text_secondary}; font-weight: bold; font-size: 12px;")
         self.views_sep_lbl.setStyleSheet(f"color: {text_secondary}; font-weight: bold;")
         self.views_label.setStyleSheet(f"color: {text_secondary}; font-size: 11px;")
@@ -931,29 +783,32 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin):
         self.meta_label.setStyleSheet(f"color: {text_secondary}; font-size: 11px;")
         self.quality_section_header.setStyleSheet(f"color: {text_primary};")
         self.sub_header_lbl.setStyleSheet(f"color: {text_primary};")
-        self.folder_header_lbl.setStyleSheet(f"color: {text_primary};")
-        self.remember_choice_cb.setStyleSheet(f"color: {text_secondary}; font-size: 12px;")
 
-        # Tint icons
-        self.sub_header_icon.setPixmap(get_colored_icon("assets/icons/subtitles.svg", text_primary).pixmap(16, 16))
-        self.folder_header_icon.setPixmap(get_colored_icon("assets/icons/folder.svg", text_primary).pixmap(16, 16))
-        self.folder_change_btn.setIcon(get_colored_icon("assets/icons/folder-open.svg", text_primary))
-        self.cancel_btn.setIcon(get_colored_icon("assets/icons/cancel.svg", text_secondary))
-        self.download_btn.setIcon(get_colored_icon("assets/icons/download.svg", "#ffffff"))
-
-        mode = getattr(self.quality_grid, 'mode', 'video')
-        q_icon = "assets/icons/clapperboard.svg" if mode == "video" else "assets/icons/music.svg"
-        self.quality_header_icon.setPixmap(get_colored_icon(q_icon, text_primary).pixmap(16, 16))
-
-        if hasattr(self, 'quality_grid') and hasattr(self.quality_grid, 'update_theme'):
+        self.sub_header_icon.setPixmap(
+            get_colored_icon("assets/icons/subtitles.svg", text_primary).pixmap(16, 16)
+        )
+        mode = getattr(self.quality_grid, "mode", "video")
+        quality_icon = (
+            "assets/icons/clapperboard.svg" if mode == "video" else "assets/icons/music.svg"
+        )
+        self.quality_header_icon.setPixmap(
+            get_colored_icon(quality_icon, text_primary).pixmap(16, 16)
+        )
+        if hasattr(self, "quality_grid") and hasattr(self.quality_grid, "update_theme"):
             self.quality_grid.update_theme()
 
         if self.channel_label.isVisible():
-            self.channel_icon_lbl.setPixmap(get_colored_icon("assets/icons/user.svg", text_secondary).pixmap(14, 14))
+            self.channel_icon_lbl.setPixmap(
+                get_colored_icon("assets/icons/user.svg", text_secondary).pixmap(14, 14)
+            )
         if self.views_label.isVisible():
-            self.views_icon_lbl.setPixmap(get_colored_icon("assets/icons/eye.svg", text_secondary).pixmap(14, 14))
+            self.views_icon_lbl.setPixmap(
+                get_colored_icon("assets/icons/eye.svg", text_secondary).pixmap(14, 14)
+            )
         if self.date_label.isVisible():
-            self.date_icon_lbl.setPixmap(get_colored_icon("assets/icons/calendar.svg", text_secondary).pixmap(14, 14))
+            self.date_icon_lbl.setPixmap(
+                get_colored_icon("assets/icons/calendar.svg", text_secondary).pixmap(14, 14)
+            )
 
     def get_selected_sub_lang(self):
         if hasattr(self, 'sub_combo') and self.sub_combo.isEnabled():
