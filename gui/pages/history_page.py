@@ -1,10 +1,9 @@
 import os
-import json
 import sys
 import subprocess
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QScrollArea,
-    QMessageBox, QLabel, QDialog, QFrame, QApplication
+    QLabel, QDialog, QFrame, QApplication
 )
 from PyQt6.QtCore import Qt, QSize
 from gui.components.cards import HistoryCard
@@ -518,11 +517,12 @@ class HistoryPage(QWidget):
         self.empty_state_widget.setVisible(not has_items)
         self.scroll_area.setVisible(has_items)
 
-    def add_to_history(self, title, duration, size, url, media_type, thumb_path="", save_path=""):
-        from datetime import datetime
-        row_id = self.main_app.history_manager.add_to_history(title, duration, size, url, media_type, thumb_path, save_path)
-        
-        # Remove existing card with same (url, media_type) if replaced
+    def add_history_item(self, item):
+        """Insert an already-persisted history item into the visible page."""
+        url = item.get("url", "")
+        media_type = item.get("type", "video")
+
+        # Replace an existing card with the same (url, media_type).
         for existing_card in list(self.cards):
             if existing_card.url == url and existing_card.media_type == media_type:
                 self.cards.remove(existing_card)
@@ -530,18 +530,7 @@ class HistoryPage(QWidget):
                 existing_card.deleteLater()
                 break
 
-        new_item = {
-            'id': row_id,
-            'title': title,
-            'url': url,
-            'type': media_type,
-            'date': datetime.now().strftime("%Y-%m-%d %H:%M"),
-            'thumb_path': thumb_path,
-            'save_path': save_path,
-            'duration': duration,
-            'size': size
-        }
-        new_card = self._create_history_card(new_item)
+        new_card = self._create_history_card(item)
         if self.selection_mode:
             new_card.set_selection_mode(True)
         self.cards.insert(0, new_card)

@@ -28,6 +28,7 @@ class FakeDownloadCard:
         self.save_path = save_path
         self.theme_manager = theme_manager
         self.btn_reload = FakeButton()
+        self.completion_reached = FakeSignal()
 
     def attach_worker(self, worker):
         self.worker = worker

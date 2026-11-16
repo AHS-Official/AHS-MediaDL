@@ -1,6 +1,12 @@
-"""GUI orchestration for creating download cards and their workers."""
+"""GUI orchestration for creating and completing download workflows."""
+
+import hashlib
+import os
+from datetime import datetime
 
 from utils.locales import tr
+from utils.logger import logger
+from utils.paths import get_data_path
 
 
 class DownloadController:
@@ -49,6 +55,7 @@ class DownloadController:
             settings=main_app.settings_manager,
         )
         card.attach_worker(worker)
+        self._connect_completion_handling(card)
 
         card.btn_reload.clicked.connect(
             lambda checked=False, c=card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url:
@@ -58,6 +65,96 @@ class DownloadController:
         main_app.download_manager.add_worker(worker)
         card.update_status(tr("status_waiting_queue"))
         return card, worker
+
+    def _connect_completion_handling(self, card):
+        """Handle the card's completion event in the GUI thread."""
+        completion_signal = getattr(card, "completion_reached", None)
+        if completion_signal is None:
+            return
+        completion_signal.connect(
+            lambda current_card=card: self._handle_card_completed(current_card)
+        )
+
+    def _handle_card_completed(self, card):
+        """Run application side effects once for the card's current worker."""
+        worker = getattr(card, "worker", None)
+        if worker is None or getattr(worker, "_completion_recorded", False):
+            return
+
+        worker._completion_recorded = True
+        self._record_completed_download(card, worker)
+
+    def _record_completed_download(self, card, worker):
+        """Persist completion details and notify the user outside the card widget."""
+        main_app = self.main_app
+        save_path = getattr(card, "save_path", None) or getattr(worker, "save_path", "")
+        url = getattr(card, "url", None) or getattr(worker, "url", "N/A")
+        title_label = getattr(card, "title_label", None)
+        title = getattr(title_label, "_full_text", None)
+        if title is None and title_label is not None:
+            title = title_label.text()
+        title = title or tr("unknown_title")
+        duration = getattr(card, "duration", "00:00")
+        media_type = getattr(card, "media_type", "video")
+
+        try:
+            size_bytes = os.path.getsize(save_path) if save_path and os.path.exists(save_path) else 0
+            size_mb = size_bytes / (1024 * 1024)
+            size_text = (
+                f"{size_bytes / 1024:.1f} KB"
+                if size_mb < 1
+                else f"{size_mb:.1f} MB"
+            )
+            set_completed_size = getattr(card, "set_completed_size", None)
+            if callable(set_completed_size):
+                set_completed_size(size_text)
+
+            thumbnail_path = self._save_completion_thumbnail(card, url)
+            history_manager = getattr(main_app, "history_manager", None)
+            if history_manager is None:
+                return
+
+            row_id = history_manager.add_to_history(
+                title, duration, size_text, url, media_type,
+                thumb_path=thumbnail_path, save_path=save_path,
+            )
+
+            history_page = getattr(main_app, "page_history", None)
+            if history_page is not None:
+                history_page.add_history_item({
+                    "id": row_id,
+                    "title": title,
+                    "url": url,
+                    "type": media_type,
+                    "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "thumb_path": thumbnail_path,
+                    "save_path": save_path,
+                    "duration": duration,
+                    "size": size_text,
+                })
+
+                show_notification = getattr(main_app, "show_notification", None)
+                if callable(show_notification):
+                    show_notification(tr("status_done"), title, card.thumb_label.pixmap())
+        except Exception as error:
+            logger.warning("Error recording completed download: %s", error)
+
+    @staticmethod
+    def _save_completion_thumbnail(card, url):
+        """Save the card thumbnail for the history entry when one is available."""
+        if not getattr(card, "has_real_thumbnail", False):
+            return ""
+
+        thumbnail_label = getattr(card, "thumb_label", None)
+        pixmap = thumbnail_label.pixmap() if thumbnail_label is not None else None
+        if pixmap is None or pixmap.isNull():
+            return ""
+
+        thumbnail_dir = get_data_path(os.path.join("data", "thumbnails"))
+        os.makedirs(thumbnail_dir, exist_ok=True)
+        url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
+        thumbnail_path = os.path.join(thumbnail_dir, f"{url_hash}.png")
+        return thumbnail_path if pixmap.save(thumbnail_path, "PNG") else ""
 
     def reload_download(
         self, card, url, format_code, save_path, sub_lang=None,

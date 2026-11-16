@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
 )
@@ -11,10 +11,10 @@ from gui.components.common import ElidedLabel
 from utils.download_state import DownloadState
 from gui.icons import get_colored_icon
 from utils.locales import tr
-from utils.logger import logger
 
 
 class DownloadCard(QFrame):
+    completion_reached = pyqtSignal()
 
     def __init__(self, title, thumbnail_pixmap, save_path="", theme_manager=None):
         super().__init__()
@@ -165,6 +165,7 @@ class DownloadCard(QFrame):
         if state == DownloadState.COMPLETED:
             self.eta_seconds = 0
             self._show_completed_state()
+            self.completion_reached.emit()
         elif state in {DownloadState.FAILED, DownloadState.CANCELLED}:
             self.eta_seconds = 0
             self._show_failed_state()
@@ -217,53 +218,12 @@ class DownloadCard(QFrame):
         self.right_status_label.clear()
         self.right_status_label.hide()
 
-        try:
-            main_win = self.window()
-            size_bytes = os.path.getsize(self.save_path) if os.path.exists(self.save_path) else 0
-            size_mb = size_bytes / (1024 * 1024)
-            size_str = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
+        self.status_label.setText(tr("status_done"))
+        self._set_status_icon("assets/icons/check.svg", "#10b981")
 
-            from utils.paths import get_data_path
-            import hashlib
-
-            thumbnail_dir = get_data_path(os.path.join("data", "thumbnails"))
-            os.makedirs(thumbnail_dir, exist_ok=True)
-            url = getattr(self, "url", "N/A")
-            url_hash = hashlib.md5(url.encode("utf-8")).hexdigest()
-            thumbnail_path = os.path.join(thumbnail_dir, f"{url_hash}.png")
-
-            if getattr(self, "has_real_thumbnail", False):
-                pixmap = self.thumb_label.pixmap()
-                if pixmap and not pixmap.isNull():
-                    pixmap.save(thumbnail_path, "PNG")
-                else:
-                    thumbnail_path = ""
-            else:
-                thumbnail_path = ""
-
-            self.status_label.setText(
-                f"{tr('status_done')} ({size_str})"
-            )
-            self._set_status_icon("assets/icons/check.svg", "#10b981")
-
-            if hasattr(main_win, "page_history"):
-                main_win.page_history.add_to_history(
-                    self.title_label._full_text,
-                    getattr(self, "duration", "00:00"),
-                    size_str,
-                    url,
-                    getattr(self, "media_type", "video"),
-                    thumb_path=thumbnail_path,
-                    save_path=self.save_path,
-                )
-                if hasattr(main_win, "show_notification"):
-                    main_win.show_notification(
-                        tr("status_done"),
-                        self.title_label._full_text,
-                        self.thumb_label.pixmap(),
-                    )
-        except Exception as error:
-            logger.warning(f"Error handling card completion: {error}")
+    def set_completed_size(self, size_text):
+        """Display the final file size supplied by the download workflow."""
+        self.status_label.setText(f"{tr('status_done')} ({size_text})")
 
     def _show_failed_state(self):
         self.status_label.setObjectName("StatusLabelError")
