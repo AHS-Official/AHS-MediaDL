@@ -1,8 +1,11 @@
 from datetime import datetime
-from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QFrame, QPushButton
-from PyQt6.QtCore import Qt, QSize, QTimer, QRect
-from PyQt6.QtGui import QPainter, QColor, QPen, QTextLayout, QTextOption
+
+from PyQt6.QtCore import QRect, QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QPainter, QPen, QTextLayout, QTextOption
+from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+
 from gui.icons import get_colored_icon
+
 
 def get_relative_time(upload_date_str):
     """يُحوِّل صيغة تاريخ الـ yt-dlp (YYYYMMDD) إلى صيغة نسبية مثل 'قبل 9 أيام'."""
@@ -13,38 +16,62 @@ def get_relative_time(upload_date_str):
         delta = datetime.now() - dt
         days = delta.days
         from utils.locales import lang
+
         if lang == "ar":
-            if days <= 0: return "اليوم"
-            elif days == 1: return "قبل يوم"
-            elif days == 2: return "قبل يومين"
-            elif days < 11: return f"قبل {days} أيام"
-            elif days < 14: return "قبل أسبوع"
-            elif days < 30: return f"قبل {days // 7} أسابيع"
-            elif days < 60: return "قبل شهر"
+            if days <= 0:
+                return "اليوم"
+            elif days == 1:
+                return "قبل يوم"
+            elif days == 2:
+                return "قبل يومين"
+            elif days < 11:
+                return f"قبل {days} أيام"
+            elif days < 14:
+                return "قبل أسبوع"
+            elif days < 30:
+                return f"قبل {days // 7} أسابيع"
+            elif days < 60:
+                return "قبل شهر"
             elif days < 365:
                 months = days // 30
-                if months == 2: return "قبل شهرين"
-                elif months < 11: return f"قبل {months} أشهر"
-                else: return f"قبل {months} شهراً"
+                if months == 2:
+                    return "قبل شهرين"
+                elif months < 11:
+                    return f"قبل {months} أشهر"
+                else:
+                    return f"قبل {months} شهراً"
             else:
                 years = days // 365
-                if years == 1: return "قبل سنة"
-                elif years == 2: return "قبل سنتين"
-                else: return f"قبل {years} سنوات"
+                if years == 1:
+                    return "قبل سنة"
+                elif years == 2:
+                    return "قبل سنتين"
+                else:
+                    return f"قبل {years} سنوات"
         else:
-            if days <= 0: return "today"
-            elif days == 1: return "yesterday"
-            elif days < 7: return f"{days} days ago"
-            elif days < 14: return "1 week ago"
-            elif days < 30: return f"{days // 7} weeks ago"
-            elif days < 60: return "1 month ago"
-            elif days < 365: return f"{days // 30} months ago"
+            if days <= 0:
+                return "today"
+            elif days == 1:
+                return "yesterday"
+            elif days < 7:
+                return f"{days} days ago"
+            elif days < 14:
+                return "1 week ago"
+            elif days < 30:
+                return f"{days // 7} weeks ago"
+            elif days < 60:
+                return "1 month ago"
+            elif days < 365:
+                return f"{days // 30} months ago"
             else:
                 years = days // 365
-                if years == 1: return "1 year ago"
-                else: return f"{years} years ago"
+                if years == 1:
+                    return "1 year ago"
+                else:
+                    return f"{years} years ago"
     except Exception:
         return ""
+
 
 def format_views(view_count):
     """يُنسِّق عدد المشاهدات ليطابق شكل مشاهدات اليوتيوب المألوف."""
@@ -53,16 +80,25 @@ def format_views(view_count):
     try:
         vc = int(view_count)
         from utils.locales import lang
+
         if lang == "ar":
-            if vc >= 1000000000: return f"{vc / 1000000000:.1f} مليار مشاهدة"
-            elif vc >= 1000000: return f"{vc / 1000000:.1f} مليون مشاهدة"
-            elif vc >= 1000: return f"{vc / 1000:.1f} ألف مشاهدة"
-            else: return f"{vc} مشاهدة"
+            if vc >= 1000000000:
+                return f"{vc / 1000000000:.1f} مليار مشاهدة"
+            elif vc >= 1000000:
+                return f"{vc / 1000000:.1f} مليون مشاهدة"
+            elif vc >= 1000:
+                return f"{vc / 1000:.1f} ألف مشاهدة"
+            else:
+                return f"{vc} مشاهدة"
         else:
-            if vc >= 1000000000: return f"{vc / 1000000000:.1f}B views"
-            elif vc >= 1000000: return f"{vc / 1000000:.1f}M views"
-            elif vc >= 1000: return f"{vc / 1000:.1f}K views"
-            else: return f"{vc} views"
+            if vc >= 1000000000:
+                return f"{vc / 1000000000:.1f}B views"
+            elif vc >= 1000000:
+                return f"{vc / 1000000:.1f}M views"
+            elif vc >= 1000:
+                return f"{vc / 1000:.1f}K views"
+            else:
+                return f"{vc} views"
     except Exception:
         return str(view_count)
 
@@ -74,7 +110,7 @@ class LoadingSpinner(QWidget):
         self._angle = 0
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._update_rotation)
-        
+
     def _update_rotation(self):
         self._angle = (self._angle + 30) % 360
         self.update()
@@ -92,11 +128,11 @@ class LoadingSpinner(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.translate(self.width() / 2, self.height() / 2)
         painter.rotate(self._angle)
-        
+
         pen = QPen()
         pen.setWidth(3)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        
+
         for i in range(12):
             color = QColor(self.color)
             color.setAlphaF((i + 1) / 12.0)
@@ -121,10 +157,10 @@ class ResponsiveImage(QLabel):
         _bg = "#1e293b" if _dark else "#e2e8f0"
         _border = "#334155" if _dark else "#cbd5e1"
         self.setStyleSheet(f"background-color: {_bg}; border-radius: 8px; border: 1px solid {_border};")
-        
+
         self.spinner = LoadingSpinner(size=spinner_size, color="#3b82f6", parent=self)
         self.spinner.hide()
-        
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.spinner, 0, Qt.AlignmentFlag.AlignCenter)
@@ -136,12 +172,12 @@ class ResponsiveImage(QLabel):
     def paintEvent(self, event):
         super().paintEvent(event)
         if hasattr(self, '_duration_text') and self._duration_text:
-            from PyQt6.QtGui import QPainter, QColor, QFont
             from PyQt6.QtCore import QRect
-            
+            from PyQt6.QtGui import QColor, QPainter
+
             painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            
+
             if self._pixmap and not self._pixmap.isNull() and not self.size().isEmpty():
                 scaled_size = self._pixmap.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio).size()
                 x = (self.width() - scaled_size.width()) // 2
@@ -153,29 +189,29 @@ class ResponsiveImage(QLabel):
                 y = 0
                 w = self.width()
                 h = self.height()
-                
+
             font = self.font()
             font.setPointSize(8)
             font.setBold(True)
             painter.setFont(font)
-            
+
             metrics = painter.fontMetrics()
             tw = metrics.horizontalAdvance(self._duration_text)
             th = metrics.height()
-            
+
             pad_x = 5
             pad_y = 1
             bw = tw + 2 * pad_x
             bh = th + 2 * pad_y
-            
+
             bx = x + w - bw - 4
             by = y + h - bh - 4
-            
+
             # Semi-translucent black rounded rect for the badge
             painter.setBrush(QColor(0, 0, 0, 200))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(QRect(bx, by, bw, bh), 3, 3)
-            
+
             # Text
             painter.setPen(QColor(255, 255, 255))
             painter.drawText(bx + pad_x, by + pad_y + metrics.ascent(), self._duration_text)
@@ -270,7 +306,7 @@ class PulsingGlowRing(QWidget):
         self.update()
 
     def paintEvent(self, event):
-        from PyQt6.QtGui import QPainter, QColor, QPen
+        from PyQt6.QtGui import QColor, QPainter, QPen
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QColor(self._accent)
@@ -488,14 +524,14 @@ class MultiLineElidedLabel(QLabel):
         current_key = (self._full_text, self.width(), self.font().pointSize(), self.font().family())
         if current_key == self._cache_key and self._cached_lines is not None:
             return
-        
+
         metrics = self.fontMetrics()
         width = self.width() if self.width() > 0 else 200
-        
+
         text_layout = QTextLayout(self._full_text, self.font())
         text_layout.setTextOption(QTextOption(self.alignment()))
         text_layout.beginLayout()
-        
+
         raw_lines = []
         while True:
             line = text_layout.createLine()
@@ -503,9 +539,9 @@ class MultiLineElidedLabel(QLabel):
                 break
             line.setLineWidth(width)
             raw_lines.append((line.textStart(), line.textLength()))
-        
+
         text_layout.endLayout()
-        
+
         rendered = []
         for i in range(min(len(raw_lines), 2)):
             start, length = raw_lines[i]
@@ -515,7 +551,7 @@ class MultiLineElidedLabel(QLabel):
                 rendered.append(elided)
             else:
                 rendered.append(self._full_text[start:start+length])
-        
+
         self._cache_key = current_key
         self._cached_lines = rendered
 
@@ -530,18 +566,18 @@ class MultiLineElidedLabel(QLabel):
         metrics = self.fontMetrics()
         return QSize(50, metrics.lineSpacing())
 
-    
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setPen(self.palette().color(self.foregroundRole()))
         metrics = self.fontMetrics()
         width = self.width()
         line_height = metrics.lineSpacing()
-        
+
         self._ensure_layout()
         if not self._cached_lines:
             return
-        
+
         y = 0
         for line_text in self._cached_lines:
             rect = QRect(0, y, width, line_height)

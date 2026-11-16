@@ -1,19 +1,21 @@
 import os
-import time
-import subprocess
-import urllib.request
 import queue
+import subprocess
 import threading
+import time
+import urllib.request
+
 from PyQt6.QtCore import QThread, pyqtSignal
-from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
-from utils.locales import tr
+
 from core.downloads.state import DownloadState
-from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
-from utils.subtitles import get_full_language_name, resolve_best_subtitle
-from utils.logger import logger
+from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from services.binary_manager import BinaryManager
-from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
+from services.yt_dlp_service import get_ytdlp_cli_args, run_ytdlp_json
+from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
+from utils.locales import tr
+from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
+from utils.subtitles import get_full_language_name, resolve_best_subtitle
 
 
 class DownloadWorker(QThread):
@@ -358,7 +360,6 @@ class DownloadWorker(QThread):
                 entries = info.get('entries')
                 if entries and len(entries) > 0:
                     info = entries[0]
-            video_title = info.get('title', 'video')
             subs = info.get('subtitles')
             if isinstance(subs, dict):
                 for lang in subs.keys():
@@ -384,7 +385,7 @@ class DownloadWorker(QThread):
             self.downloaded_sub_lang = lang_name
         else:
             self.sub_lang = None
-            
+
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
         args = get_ytdlp_cli_args(self.settings)
         args += [
@@ -636,7 +637,7 @@ class DownloadWorker(QThread):
                 error_lines.append(line_str)
 
             if line_str.startswith("download-progress:"):
-                self._parse_progress_line(line_str) 
+                self._parse_progress_line(line_str)
 
         rc = self.proc.wait()
         if self.is_cancelled:
@@ -756,7 +757,7 @@ class DownloadWorker(QThread):
                 self.sub_lang = None
                 self.set_download_state(DownloadState.RETRYING)
                 self.status_signal.emit(tr("status_sub_failed_retrying"))
-               
+
                 base_path, _ = os.path.splitext(self.save_path)
                 fallback_args = self._build_cli_args(base_path, skip_subs=True)
                 try:

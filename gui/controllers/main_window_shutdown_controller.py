@@ -3,12 +3,12 @@
 import json
 import os
 
-from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QApplication
 
-from utils.paths import get_data_path
-from utils.logger import logger
 from utils.locales import tr
+from utils.logger import logger
+from utils.paths import get_data_path
 
 
 class MainWindowShutdownController:
@@ -90,8 +90,8 @@ class MainWindowShutdownController:
         """Persist resumable work, request cancellation and poll thread status."""
         # Save truly incomplete downloads before cancellation changes their state.
         incomplete = []
-        from gui.components.cards import DownloadCard
         from core.downloads.recovery import get_persisted_pause_reason
+        from gui.components.cards import DownloadCard
         for i in range(window.cards_layout.count()):
             item = window.cards_layout.itemAt(i)
             if item:

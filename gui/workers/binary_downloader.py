@@ -9,9 +9,9 @@ import zipfile
 from PyQt6.QtCore import QThread, pyqtSignal
 
 from services.binary_manager import (
-    BinaryManager,
     FFMPEG_ESSENTIALS_ZIP_URL,
     YT_DLP_DOWNLOAD_URL,
+    BinaryManager,
 )
 from utils.locales import tr
 from utils.logger import logger

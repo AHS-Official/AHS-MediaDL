@@ -2,7 +2,6 @@ import ast
 import unittest
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 LOCALE_DIR = PROJECT_ROOT / "utils" / "locales"
 SOURCE_DIRS = ("core", "gui", "managers", "services", "utils")

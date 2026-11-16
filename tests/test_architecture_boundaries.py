@@ -1,9 +1,8 @@
 """Guard the intended boundaries between application, GUI, services and utilities."""
 
 import ast
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -298,8 +297,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
     def test_qt_free_core_and_services_can_be_imported_without_workers(self):
         # Importing service functions must not require PyQt6. This is deliberately
         # a runtime check in addition to the AST boundary checks above.
-        from services import yt_dlp_service
         from core import ffmpeg_handler
+        from services import yt_dlp_service
 
         self.assertTrue(callable(yt_dlp_service.run_ytdlp_json))
         self.assertTrue(callable(yt_dlp_service.run_ytdlp_json_stream))

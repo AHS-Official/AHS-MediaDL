@@ -1,6 +1,6 @@
 """Settings section for checking and updating external media tools."""
 
-from PyQt6.QtWidgets import QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QMessageBox
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 from gui.workers.binary_downloader import BinaryDownloaderWorker
 from services.binary_manager import BinaryManager

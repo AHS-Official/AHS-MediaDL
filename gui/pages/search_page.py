@@ -6,25 +6,34 @@ search_page.py
 """
 import os
 import re
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QLineEdit, QFrame, QScrollArea, QStackedWidget,
-    QMessageBox, QFileDialog, QApplication
-)
-from PyQt6.QtCore import Qt, QSize
+
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from gui.components.common import EmptyStateWidget, LoadingSpinner
-from gui.components.dialogs import PackagesDialog, QualitySelectionDialog, PlaylistSelectionDialog
-from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
+from gui.components.dialogs import PackagesDialog, PlaylistSelectionDialog, QualitySelectionDialog
+from gui.components.media_panels import PlaylistPanel, SingleVideoPanel
 from gui.components.quality_tiles import SkeletonVideoCard
 from gui.components.search_guide import SearchGuideWidget
 from gui.controllers.search_results_controller import SearchResultsController
 from gui.controllers.search_workflow_controller import SearchWorkflowController
 from gui.icons import get_colored_icon
+from utils.file_filters import build_media_save_filters
 from utils.formatting import clean_and_shorten_title, hex_to_rgba
 from utils.locales import tr
-from utils.file_filters import build_media_save_filters
 
 
 class SearchPage(QWidget):
@@ -512,7 +521,7 @@ class SearchPage(QWidget):
         self.download_btn.setEnabled(False)
         if hasattr(self, 'cancel_btn'):
             self.cancel_btn.setEnabled(False)
-        
+
         self.content_container.hide()
         self.info_card.hide()
         self.settings_card.hide()
@@ -557,7 +566,7 @@ class SearchPage(QWidget):
     def on_playlist_success(self, title, image_data, entries):
         if len(entries) >= 200:
             reply = QMessageBox.warning(
-                self, 
+                self,
                 tr("warning"),
                 tr("playlist_large_warning").format(count=len(entries)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -582,7 +591,7 @@ class SearchPage(QWidget):
             self.content_container.hide()
         if hasattr(self, 'skeleton_card'):
             self.skeleton_card.hide()
-        
+
         self.playlist_widget.populate(title, image_data, entries)
         self.playlist_widget.show()
         if hasattr(self, 'page_playlist'):
@@ -617,7 +626,7 @@ class SearchPage(QWidget):
 
     def inspect_custom_links(self, urls):
         self.cancel_active_workers()
-        
+
         self.title_label.setText(tr("searching"))
         self.duration_label.setText("")
         self.title_label.setToolTip("")
@@ -625,7 +634,7 @@ class SearchPage(QWidget):
         self.download_btn.setEnabled(False)
         if hasattr(self, 'cancel_btn'):
             self.cancel_btn.setEnabled(False)
-        
+
         self.content_container.hide()
         self.info_card.hide()
         self.settings_card.hide()
@@ -712,7 +721,7 @@ class SearchPage(QWidget):
                     thumb_pixmap = pix
                 is_playlist_sub = self.playlist_widget.sub_cb.isVisible() and self.playlist_widget.sub_cb.isChecked()
                 _sub_lang = mgr.get("primary_sub_lang", "ar") if is_playlist_sub else None
-                
+
                 self.main_app.download_controller.create_download_card(
                     url=vid_url,
                     title=final_title,
@@ -758,7 +767,7 @@ class SearchPage(QWidget):
             sub_lang = self.preview_widget.get_selected_sub_lang()
             duration_val = getattr(self.preview_widget, 'duration_str', '00:00') or '00:00'
             thumb_pix = self.thumb_label._pixmap if hasattr(self.thumb_label, '_pixmap') else None
-            
+
             self.main_app.download_controller.create_download_card(
                 url=url,
                 title=self.title_label.toolTip(),
@@ -811,16 +820,16 @@ class SearchPage(QWidget):
         if hasattr(self, 'search_scroll_area'):
             self._saved_scroll_val = self.search_scroll_area.verticalScrollBar().value()
         self.load_more_btn.hide()
-        
+
         btn_idx = self.search_results_layout.indexOf(self.load_more_btn)
         if btn_idx != -1:
             self.search_results_layout.insertWidget(btn_idx, self.load_more_spinner, alignment=Qt.AlignmentFlag.AlignCenter)
         else:
             self.search_results_layout.addWidget(self.load_more_spinner, alignment=Qt.AlignmentFlag.AlignCenter)
-            
+
         self.load_more_spinner.show()
         self.load_more_spinner.start()
-        
+
         self.search_workflow_controller.start_search(append=True)
 
     def on_search_download_requested(self, url, title, thumbnail_pixmap, is_playlist=False, extra_info=None):
@@ -985,18 +994,18 @@ class SearchPage(QWidget):
 
         if hasattr(self, 'download_btn'):
             self.download_btn.setText(tr("start_download"))
-        
+
         if hasattr(self, 'cancel_btn'):
             self.cancel_btn.setText(tr("btn_cancel"))
-        
+
         if hasattr(self, 'load_more_btn'):
             self.load_more_btn.setText(tr("search_load_more"))
-        
+
         if hasattr(self, 'search_empty_state'):
             self.search_empty_state.title_label.setText(tr("search_empty_title"))
             if hasattr(self.search_empty_state, 'subtitle_label'):
                 self.search_empty_state.subtitle_label.setText(tr("search_empty_sub"))
-                
+
     def show_package_dialog(self):
         dialog = PackagesDialog(self)
         dialog.exec()

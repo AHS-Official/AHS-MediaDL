@@ -1,15 +1,16 @@
 import os
-import sys
+import queue
+import re
 import shutil
 import subprocess
-import time
-import re
+import sys
 import threading
-import queue
+import time
+
 from utils.locales import tr
-from utils.subtitles import convert_to_lrc
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
+from utils.subtitles import convert_to_lrc
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -50,7 +51,7 @@ def get_media_duration_seconds(file_path: str) -> float:
         run_kwargs = {}
         if sys.platform == 'win32':
             run_kwargs['creationflags'] = CREATE_NO_WINDOW
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5, **run_kwargs)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, **run_kwargs)
         if res.returncode == 0 and res.stdout.strip():
             return float(res.stdout.strip())
     except Exception:
@@ -371,7 +372,7 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
 def _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check=None):
     total_dur = get_media_duration_seconds(save_path)
     status_prefix = tr("status_processing")
-    
+
     if os.path.exists(target_sub_path):
         if audio_sub_format == "lrc":
             if worker:
@@ -479,11 +480,11 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
         if hasattr(worker, "set_download_state"):
             worker.set_download_state("processing")
         worker.status_signal.emit(tr("status_processing"))
-    
+
     base_path, original_ext = os.path.splitext(save_path)
     target_sub_path = f"{base_path}.srt"
     ffmpeg_path = get_ffmpeg_path() or "ffmpeg"
-    
+
     if sub_lang:
         _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_check)
         if worker:
@@ -499,7 +500,6 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
     autoplay_subtitles = settings.get("autoplay_subtitles", False)
     external_sub_format = settings.get("external_sub_format", "srt")
     audio_sub_format = settings.get("audio_sub_format", "lrc")
-    embed_audio_sub = settings.get("embed_audio_sub", False)
     audio_container = settings.get("audio_container", "mp3")
 
     if format_code.startswith("audio:"):
@@ -510,5 +510,5 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
         save_path = _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_check)
         if sub_lang and os.path.exists(target_sub_path):
             save_path = _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, embed_subtitles, autoplay_subtitles, external_sub_format, ffmpeg_path, cancel_check)
-            
+
     return save_path

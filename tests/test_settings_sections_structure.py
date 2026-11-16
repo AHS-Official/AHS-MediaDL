@@ -1,8 +1,8 @@
 """Structural tests for dedicated settings section widgets."""
 
 import ast
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SECTIONS = ROOT / "gui/components/settings/sections"

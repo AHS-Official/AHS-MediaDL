@@ -1,10 +1,11 @@
 import os
-import unittest
 import tempfile
+import unittest
 from unittest.mock import patch
 
 try:
     from PyQt6.QtWidgets import QApplication
+
     from managers.settings_manager import SettingsManager
     PYQT6_AVAILABLE = True
 except ImportError:

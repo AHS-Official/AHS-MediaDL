@@ -1,8 +1,8 @@
 """Runtime theme state and settings-backed theme access."""
 
+from utils.platform import detect_system_theme
 from utils.settings_protocol import SettingsProvider
 from utils.theme import ACCENTS, DARK, LIGHT, get_style_sheet
-from utils.platform import detect_system_theme
 
 
 class ThemeManager:

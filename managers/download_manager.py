@@ -1,7 +1,10 @@
 import os
-from PyQt6.QtCore import QObject, pyqtSignal
+
 from PyQt6 import sip
+from PyQt6.QtCore import QObject, pyqtSignal
+
 from managers.download_queue import take_next_startable_worker
+
 
 class DownloadManager(QObject):
     queue_updated = pyqtSignal()
@@ -23,9 +26,9 @@ class DownloadManager(QObject):
         self.is_paused_by_network = False
         self.is_shutting_down = False
         self._connection_check_pending = False
-        
+
         self.update_max_concurrent()
-        
+
         self.network.connection_restored.connect(self._on_connection_restored)
         self.network.connection_lost.connect(self._on_connection_lost)
 
@@ -159,7 +162,7 @@ class DownloadManager(QObject):
         base_path, ext = os.path.splitext(worker.save_path)
         counter = 1
         new_path = worker.save_path
-        
+
         def is_path_in_use(path):
             norm_p = os.path.normpath(path)
             for w in self.active_workers + self.waiting_workers:
@@ -171,10 +174,10 @@ class DownloadManager(QObject):
         while is_path_in_use(new_path) or os.path.exists(new_path):
             new_path = f"{base_path}_{counter}{ext}"
             counter += 1
-            
+
         worker.save_path = new_path
         self._track_worker(worker)
-        
+
         self.waiting_workers.append(worker)
         self.worker_added.emit(worker)
         if start_immediately:
@@ -183,7 +186,7 @@ class DownloadManager(QObject):
     def process_queue(self):
         if self.is_shutting_down or self.is_paused_by_network:
             return
-            
+
         self.update_max_concurrent()
         started_any = False
         while len(self.active_workers) < self.max_concurrent and self.waiting_workers:
@@ -215,7 +218,7 @@ class DownloadManager(QObject):
 
             self.download_started.emit(worker)
             started_any = True
-            
+
         if started_any:
             self.queue_updated.emit()
 
@@ -227,10 +230,10 @@ class DownloadManager(QObject):
             return
 
         is_conn_err = getattr(worker, 'is_connection_error', False)
-        
+
         self.remove_worker(worker)
         self.download_finished.emit(worker)
-        
+
         if is_conn_err:
             self._request_connection_check_after_download_error()
 

@@ -5,8 +5,9 @@ from unittest.mock import MagicMock
 try:
     from PyQt6.QtCore import QObject, QTimer, pyqtSignal
     from PyQt6.QtWidgets import QApplication, QWidget
-    from managers.download_manager import DownloadManager
+
     from gui.main_window import VideoDownloader
+    from managers.download_manager import DownloadManager
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False

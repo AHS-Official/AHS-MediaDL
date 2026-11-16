@@ -1,16 +1,13 @@
-from .download_dialogs import QualitySelectionDialog, PlaylistSelectionDialog
+from .download_dialogs import PlaylistSelectionDialog, QualitySelectionDialog
 from .packages_dialog import PackagesDialog
+from .popups import DownloadsPopup, InteractiveToast, NetworkStatsDialog, NotificationsPopup
 from .setup_dialog import SetupDialog
-from .popups import (
-    NotificationsPopup,
-    DownloadsPopup,
-    InteractiveToast,
-    NetworkStatsDialog
-)
+
 __all__ = [
     "NotificationsPopup",
     "DownloadsPopup",
     "InteractiveToast",
+    "NetworkStatsDialog",
     "PackagesDialog",
     "QualitySelectionDialog",
     "PlaylistSelectionDialog",

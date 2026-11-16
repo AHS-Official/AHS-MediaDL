@@ -1,14 +1,13 @@
 """Regression tests for keeping completion side effects out of DownloadCard."""
 
 import ast
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from gui.controllers.download_controller import DownloadController
 from utils.locales import tr
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 

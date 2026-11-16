@@ -1,25 +1,38 @@
-from utils.logger import logger
-import os
 import json
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QStackedWidget, QApplication
-from PyQt6.QtCore import Qt, QSize, QTimer
+import os
+
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QIcon
-from gui.pages.search_page import SearchPage
-from gui.pages.downloads_page import DownloadsPage
-from gui.pages.history_page import HistoryPage
-from gui.pages.settings_page import SettingsPage
+from PyQt6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
 from gui.components.buttons import (
-    DownloadProgressButton, NotificationBellButton, NetworkSpeedWidget,
+    DownloadProgressButton,
+    NetworkSpeedWidget,
+    NotificationBellButton,
     SidebarNavButton,
 )
-from gui.components.dialogs import NotificationsPopup, DownloadsPopup
-from gui.controllers.window_tray_controller import WindowTrayController
-from gui.controllers.window_appearance_controller import MainWindowAppearanceController
+from gui.components.dialogs import DownloadsPopup, NotificationsPopup
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
+from gui.controllers.window_appearance_controller import MainWindowAppearanceController
+from gui.controllers.window_tray_controller import WindowTrayController
 from gui.icons import get_colored_icon, get_masked_app_icon
-from utils.paths import resource_path, get_data_path
+from gui.pages.downloads_page import DownloadsPage
+from gui.pages.history_page import HistoryPage
+from gui.pages.search_page import SearchPage
+from gui.pages.settings_page import SettingsPage
 from utils.locales import tr
+from utils.logger import logger
+from utils.paths import get_data_path, resource_path
+
 
 class VideoDownloader(QWidget):
 
@@ -41,8 +54,8 @@ class VideoDownloader(QWidget):
         self.network_manager.start_polling(3000)
         self.download_manager.worker_added.connect(self._on_global_worker_added)
 
-        from gui.controllers.navigation_controller import NavigationController
         from gui.controllers.download_controller import DownloadController
+        from gui.controllers.navigation_controller import NavigationController
         from gui.controllers.system_controller import SystemController
         self.navigation_controller = NavigationController(self)
         self.download_controller = DownloadController(self)
@@ -274,7 +287,7 @@ class VideoDownloader(QWidget):
         if not os.path.exists(inc_file):
             return
         try:
-            with open(inc_file, 'r', encoding='utf-8') as f:
+            with open(inc_file, encoding='utf-8') as f:
                 incomplete = json.load(f)
 
             if not isinstance(incomplete, list):
@@ -467,7 +480,7 @@ class VideoDownloader(QWidget):
         return GlobalDownloadProgressController.update_global_progress_ui(self)
 
     def retranslate_app(self):
-        from utils.locales import set_current_language, resolve_lang, tr
+        from utils.locales import resolve_lang, set_current_language, tr
         lang = self.settings_manager.get("language", "system")
         set_current_language(lang)
 

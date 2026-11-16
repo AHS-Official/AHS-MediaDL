@@ -1,13 +1,13 @@
 """General application preferences section."""
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QComboBox
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from gui.components.buttons import ToggleSwitch
 from gui.components.settings.engine_tools import EngineToolsWidget
 from gui.components.settings.sections.base import SettingsSectionBase
 from gui.icons import get_colored_icon
-from utils.locales import tr, UI_LANGUAGE_OPTIONS
+from utils.locales import UI_LANGUAGE_OPTIONS, tr
 
 
 class GeneralSettingsSection(SettingsSectionBase):

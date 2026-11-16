@@ -9,6 +9,7 @@ try:
     from PyQt6.QtCore import QBuffer, QIODevice
     from PyQt6.QtGui import QColor, QImage
     from PyQt6.QtWidgets import QApplication
+
     from gui.components.cards import SearchResultCard
     PYQT6_AVAILABLE = True
 except ImportError:

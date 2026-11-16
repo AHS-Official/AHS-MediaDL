@@ -1,9 +1,9 @@
 """Tests for desktop integration that do not require a running Qt application."""
 
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from services import platform_integration

@@ -3,6 +3,7 @@ from unittest.mock import Mock, patch
 
 try:
     from PyQt6.QtWidgets import QApplication
+
     from gui.workers.yt_dlp_workers import InspectWorker, SingleInspectRunnable
     PYQT6_AVAILABLE = True
 except ImportError:

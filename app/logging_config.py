@@ -10,7 +10,6 @@ import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-
 _LOGGER_CONFIGURED_ATTRIBUTE = "_ahsd_logging_configured"
 _LOG_FILE_ATTRIBUTE = "_ahsd_log_file"
 _MANAGED_HANDLER_ATTRIBUTE = "_ahsd_managed_handler"

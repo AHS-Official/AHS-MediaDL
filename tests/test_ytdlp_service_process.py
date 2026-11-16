@@ -2,7 +2,7 @@ import os
 import signal
 import subprocess
 import unittest
-from unittest.mock import Mock, call, patch
+from unittest.mock import Mock, patch
 
 from services.yt_dlp_service import run_ytdlp_json
 

@@ -6,9 +6,10 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtCore import Qt, QSize
+    from PyQt6.QtCore import QSize, Qt
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import QApplication, QWidget
+
     from gui.components.buttons import SidebarNavButton
     from gui.components.common import EmptyStateWidget
     from gui.main_window import VideoDownloader

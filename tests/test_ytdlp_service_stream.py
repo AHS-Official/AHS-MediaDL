@@ -14,6 +14,7 @@ from services.yt_dlp_service import run_ytdlp_json_stream
 
 try:
     from PyQt6.QtWidgets import QApplication
+
     from gui.workers.yt_dlp_workers import InspectWorker
     PYQT6_AVAILABLE = True
 except ImportError:

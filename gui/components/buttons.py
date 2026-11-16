@@ -1,13 +1,22 @@
-from PyQt6.QtWidgets import (
-    QPushButton, QAbstractButton, QSizePolicy, QStyle, QStyleOptionButton,
-)
 from PyQt6.QtCore import (
-    Qt, QSize, QRect, QTimer, QRectF, QPropertyAnimation, pyqtProperty,
+    QPropertyAnimation,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    pyqtProperty,
 )
-from PyQt6.QtGui import QPainter, QBrush, QColor, QPen, QIcon
+from PyQt6.QtGui import QBrush, QColor, QIcon, QPainter, QPen
+from PyQt6.QtWidgets import (
+    QAbstractButton,
+    QPushButton,
+    QSizePolicy,
+    QStyle,
+    QStyleOptionButton,
+)
 
 from utils.settings_protocol import SettingsProvider
-from utils.locales import resolve_lang
 
 
 class SidebarNavButton(QPushButton):
@@ -203,7 +212,7 @@ class NotificationBellButton(QPushButton):
         self.setFlat(True)
         self.setObjectName("BellBtn")
         self.setStyleSheet("""
-            QPushButton#BellBtn { border-radius: 16px; border: none; background: transparent; } 
+            QPushButton#BellBtn { border-radius: 16px; border: none; background: transparent; }
             QPushButton#BellBtn:hover { background-color: rgba(128, 128, 128, 0.2); }
         """)
         self.has_notifications = False
@@ -269,7 +278,7 @@ class DownloadProgressButton(QPushButton):
         self.setFlat(True)
         self.setObjectName("DlProgressBtn")
         self.setStyleSheet("""
-            QPushButton#DlProgressBtn { border-radius: 16px; border: none; background: transparent; } 
+            QPushButton#DlProgressBtn { border-radius: 16px; border: none; background: transparent; }
             QPushButton#DlProgressBtn:hover { background-color: rgba(128, 128, 128, 0.2); }
         """)
         self.percentage = 0.0
@@ -324,7 +333,7 @@ class NetworkSpeedWidget(QPushButton):
     def update_style(self):
         from gui.icons import get_colored_icon
         accent_hex = self.theme_manager.get_accent_hex()
-        
+
         if self.is_connected:
             from utils.formatting import hex_to_rgba
             icon = get_colored_icon("assets/icons/wifi.svg", accent_hex)
@@ -370,7 +379,7 @@ class NetworkSpeedWidget(QPushButton):
             self.update_style()
         else:
             self.is_connected = is_connected
-        
+
         if not is_connected:
             self.setText(f" {tr('network_offline')}")
             self.setToolTip(tr("network_offline_tooltip"))

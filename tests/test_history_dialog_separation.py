@@ -1,9 +1,8 @@
 """Structural checks for history page/dialog responsibility boundaries."""
 
 import ast
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 HISTORY_PAGE = PROJECT_ROOT / "gui/pages/history_page.py"

@@ -4,9 +4,12 @@ import os
 import shutil
 import threading
 import time
+
 from PyQt6.QtCore import QObject, pyqtSignal
-from utils.paths import get_data_path
+
 from utils.logger import logger
+from utils.paths import get_data_path
+
 
 class SettingsManager(QObject):
     setting_changed = pyqtSignal(str, object)
@@ -67,7 +70,7 @@ class SettingsManager(QObject):
             if now - self._last_sync_check < 1.0:
                 return
             self._last_sync_check = now
-            
+
             try:
                 if os.path.exists(self.settings_file):
                     mtime = os.path.getmtime(self.settings_file)
@@ -83,11 +86,11 @@ class SettingsManager(QObject):
                 self.data = copy.deepcopy(self.defaults)
                 self.save_data(self.data)
                 return
-                
+
             max_retries = 3
             for attempt in range(max_retries):
                 try:
-                    with open(self.settings_file, 'r', encoding='utf-8') as f:
+                    with open(self.settings_file, encoding='utf-8') as f:
                         loaded_data = json.load(f)
                     self.data = copy.deepcopy(self.defaults)
                     if isinstance(loaded_data, dict):

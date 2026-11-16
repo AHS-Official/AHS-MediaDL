@@ -1,11 +1,12 @@
 import unittest
+
 from utils.formatting import (
     clean_and_shorten_title,
     clean_ansi,
     format_bytes,
+    get_video_resolution_label,
     parse_eta_seconds,
     parse_speed_to_bps,
-    get_video_resolution_label,
 )
 from utils.paths import get_app_root_dir, resource_path
 from utils.subtitles import resolve_best_subtitle

@@ -1,20 +1,19 @@
-import os
 import json
-import time
-import shutil
-import urllib.request
-import urllib.parse
-import subprocess
+import os
 import queue
-import threading
+import shutil
+import subprocess
 import tempfile
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+from services.binary_manager import BinaryManager
 from utils.locales import tr
 from utils.logger import logger
-from services.binary_manager import BinaryManager
 from utils.settings_protocol import SettingsProvider
 
-
-from typing import Any, Callable
 
 def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     """Generates standard CLI flags for cookies, JS runtimes, and extractor arguments."""

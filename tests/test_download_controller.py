@@ -1,7 +1,7 @@
 """Unit tests for the GUI download orchestration controller."""
 
-from types import ModuleType
 import unittest
+from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 from gui.controllers.download_controller import DownloadController

@@ -1,13 +1,12 @@
 """Tests for shared behavior extracted from media preview panels."""
 
 import ast
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from gui.components import media_panel_mixins
 from gui.components.media_panel_mixins import MediaPanelSharedMixin
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SHARED_METHODS = {

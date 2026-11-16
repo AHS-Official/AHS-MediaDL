@@ -1,7 +1,7 @@
 """Regression tests for direction-dependent sidebar styling on language changes."""
 
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 try:
     from gui.main_window import VideoDownloader

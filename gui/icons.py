@@ -14,8 +14,8 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     Reads an SVG icon file and dynamically recolors 'currentColor' to the given hex color.
     Uses caching to improve performance significantly.
     """
-    from PyQt6.QtGui import QIcon, QPixmap
     from PyQt6.QtCore import QByteArray
+    from PyQt6.QtGui import QIcon, QPixmap
 
     global _icon_cache
     cache_key = (relative_path, color_hex)
@@ -31,7 +31,7 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
         return QIcon()
 
     try:
-        with open(path, 'r', encoding='utf-8') as f:
+        with open(path, encoding='utf-8') as f:
             svg_content = f.read()
         colored_svg = svg_content.replace('currentColor', color_hex)
         ba = QByteArray(colored_svg.encode('utf-8'))
@@ -55,8 +55,8 @@ def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
     :param radius: Corner rounding radius in pixels.
     :return: High-DPI QPixmap with rounded corners.
     """
-    from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath
     from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QIcon, QPainter, QPainterPath, QPixmap
     ico_path = resource_path(os.path.join("assets", "icon.ico"))
     if not os.path.exists(ico_path):
         return QPixmap()

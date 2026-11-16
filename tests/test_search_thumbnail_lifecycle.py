@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PyQt6.QtWidgets import QApplication, QWidget
+
     from gui.controllers.search_results_controller import SearchResultsController
     PYQT6_AVAILABLE = True
 except ImportError:

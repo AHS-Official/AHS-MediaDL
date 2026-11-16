@@ -2,21 +2,30 @@
 
 import os
 
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QFont, QPixmap
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QCheckBox, QFrame,
-    QPushButton, QLineEdit, QFileDialog, QSizePolicy,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
-from PyQt6.QtGui import QPixmap, QFont
 
-from gui.components.common import ResponsiveImage, get_relative_time, format_views
+from gui.components.common import ResponsiveImage, format_views, get_relative_time
 from gui.components.format_preferences import FormatPreferencesMixin
 from gui.components.media_panel_mixins import MediaPanelSharedMixin
 from gui.components.quality_tiles import QualityGridWidget
 from gui.icons import get_colored_icon
 from utils.formatting import clean_and_shorten_title
-from utils.subtitles import get_full_language_name
 from utils.locales import tr
+from utils.subtitles import get_full_language_name
 
 
 class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
@@ -381,7 +390,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
     def _on_quality_tile_selected(self, global_idx, fmt_info):
         self._current_selected_format = fmt_info
-        from gui.components.quality_tiles import parse_format_title, parse_format_size
+        from gui.components.quality_tiles import parse_format_size, parse_format_title
         title_name = parse_format_title(fmt_info)
         size_str = parse_format_size(fmt_info)
         badge_prefix = tr('selected_quality_badge')

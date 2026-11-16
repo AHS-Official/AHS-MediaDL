@@ -1,7 +1,8 @@
 """Pure formatting and parsing helpers."""
 
 import re
-from typing import Any, Union
+from typing import Any
+
 
 def clean_and_shorten_title(title: str, limit: int = 150) -> str:
     """
@@ -20,7 +21,7 @@ def clean_ansi(text: Any) -> str:
     """Strips ANSI terminal escape codes from the provided text."""
     return re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', str(text)).strip()
 
-def format_bytes(bytes_size: Union[int, float], precision: int = 1) -> str:
+def format_bytes(bytes_size: int | float, precision: int = 1) -> str:
     """
     Formats byte size to a human-readable string (e.g. 512 B, 1.5 KB, 24.3 MB, 1.2 GB).
     """

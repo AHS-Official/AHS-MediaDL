@@ -1,7 +1,9 @@
-from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, Qt
+from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, Qt
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
-from utils.locales import tr
+
 from gui.icons import get_colored_icon
+from utils.locales import tr
+
 
 class NavigationController:
     def __init__(self, main_window):
@@ -110,18 +112,18 @@ class NavigationController:
     def run_sidebar_teaser_animation(self):
         start_width = self.mw.sidebar.width()
         target_width = start_width - 15
-        
+
         self.mw.teaser_anim1 = QPropertyAnimation(self.mw.sidebar, b"minimumWidth")
         self.mw.teaser_anim1.setDuration(200)
         self.mw.teaser_anim1.setStartValue(start_width)
         self.mw.teaser_anim1.setEndValue(target_width)
         self.mw.teaser_anim1.setEasingCurve(QEasingCurve.Type.OutQuad)
-        
+
         self.mw.teaser_anim2 = QPropertyAnimation(self.mw.sidebar, b"minimumWidth")
         self.mw.teaser_anim2.setDuration(400)
         self.mw.teaser_anim2.setStartValue(target_width)
         self.mw.teaser_anim2.setEndValue(start_width)
         self.mw.teaser_anim2.setEasingCurve(QEasingCurve.Type.OutElastic)
-        
+
         self.mw.teaser_anim1.finished.connect(self.mw.teaser_anim2.start)
         self.mw.teaser_anim1.start()

@@ -1,6 +1,6 @@
 """Welcome dashboard shown on the idle search page."""
 
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,

@@ -7,9 +7,10 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtCore import Qt, QRect
-    from PyQt6.QtGui import QImage, QPainter, QPixmap, QFont
+    from PyQt6.QtCore import QRect, Qt
+    from PyQt6.QtGui import QFont, QImage, QPainter, QPixmap
     from PyQt6.QtWidgets import QApplication, QStyleOptionViewItem
+
     from gui.components.playlist_widgets import PlaylistItemDelegate, PlaylistListModel
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -35,6 +36,16 @@ class TestPlaylistListModel(unittest.TestCase):
         self.assertEqual(model.selection_count(), 5000)
         self.assertEqual(len(model.selected_entries()), 5000)
         self.assertIs(model.entry_at(4999), entries[4999])
+
+    def test_set_entries_copies_the_caller_owned_list(self):
+        entries = [{"title": "First"}]
+        model = PlaylistListModel()
+
+        model.set_entries(entries)
+        entries.append({"title": "Added externally"})
+
+        self.assertEqual(model.rowCount(), 1)
+        self.assertEqual(model.selected_entries(), [{"title": "First"}])
 
     def test_toggle_changes_only_the_requested_entry(self):
         entries = [{"title": "First"}, {"title": "Second"}, {"title": "Third"}]

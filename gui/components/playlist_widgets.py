@@ -1,25 +1,26 @@
 """Qt model/view widgets used by the playlist preview panel."""
 
 from PyQt6.QtCore import (
-    Qt,
-    QSize,
-    QTimer,
-    pyqtSignal,
     QAbstractListModel,
     QModelIndex,
     QObject,
-    pyqtSlot,
     QRect,
+    QSize,
+    Qt,
+    QTimer,
+    pyqtSignal,
+    pyqtSlot,
 )
-from PyQt6.QtGui import QPixmap, QFont, QColor, QPen, QFontMetrics
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
-    QVBoxLayout,
+    QListView,
     QSizePolicy,
     QStyledItemDelegate,
-    QListView,
+    QVBoxLayout,
 )
+
 
 class PlaylistItemSkeleton(QFrame):
     """
@@ -194,7 +195,7 @@ class PlaylistListModel(QAbstractListModel):
 
     def set_entries(self, entries):
         self.beginResetModel()
-        self._entries = entries if isinstance(entries, list) else list(entries or [])
+        self._entries = list(entries or [])
         self._selected = [True] * len(self._entries)
         self._selected_count = len(self._selected)
         self.endResetModel()
@@ -224,7 +225,7 @@ class PlaylistListModel(QAbstractListModel):
         self.selection_changed.emit()
 
     def selected_entries(self):
-        return [entry for entry, selected in zip(self._entries, self._selected) if selected]
+        return [entry for entry, selected in zip(self._entries, self._selected, strict=True) if selected]
 
     def selection_count(self):
         return self._selected_count

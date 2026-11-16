@@ -6,17 +6,25 @@ Downloads and installs tools with live progress, or allows manual local import.
 """
 
 import os
-from PyQt6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QProgressBar, QFileDialog, QFrame, QMessageBox
-)
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+)
 
-from services.binary_manager import BinaryManager
 from gui.workers.binary_downloader import BinaryDownloaderWorker
-from utils.paths import resource_path
+from services.binary_manager import BinaryManager
 from utils.locales import tr
+from utils.paths import resource_path
 
 
 class SetupDialog(QDialog):
@@ -29,7 +37,7 @@ class SetupDialog(QDialog):
         self.setWindowTitle(tr("setup_title"))
         self.setMinimumSize(520, 310)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
-        
+
         icon_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))

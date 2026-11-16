@@ -4,8 +4,8 @@ import locale
 import os
 import sys
 
-from utils.locales.strings_en import STRINGS as EN_STRINGS
 from utils.locales.strings_ar import STRINGS as AR_STRINGS
+from utils.locales.strings_en import STRINGS as EN_STRINGS
 
 LANGUAGE_CATALOGS = {
     "en": EN_STRINGS,

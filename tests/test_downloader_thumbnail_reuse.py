@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PyQt6.QtWidgets import QApplication
+
     from gui.workers.download_worker import DownloadWorker
     PYQT6_AVAILABLE = True
 except ImportError:
@@ -103,8 +104,9 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         self.assertEqual(request.full_url, "https://img.example.test/video.jpg")
 
     def test_worker_receives_known_thumbnail_url_from_factory(self):
-        from gui.controllers.download_controller import DownloadController
         from unittest.mock import MagicMock
+
+        from gui.controllers.download_controller import DownloadController
 
         card = MagicMock()
         app = MagicMock()

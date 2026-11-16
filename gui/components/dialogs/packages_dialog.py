@@ -4,11 +4,24 @@ packages_dialog.py
 PackagesDialog — صندوق جمع الروابط المطور (Collected Links Box)
 """
 import re
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
-                             QPushButton, QListWidget, QListWidgetItem, QLineEdit,
-                             QCheckBox, QWidget, QMenu, QApplication)
-from PyQt6.QtCore import Qt, QSize, QUrl
-from PyQt6.QtGui import QDesktopServices, QAction
+
+from PyQt6.QtCore import QSize, Qt, QUrl
+from PyQt6.QtGui import QAction, QDesktopServices
+from PyQt6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
 from gui.icons import get_colored_icon
 from utils.locales import tr
 
@@ -103,33 +116,33 @@ class PackagesDialog(QDialog):
         text_color = "#f1f5f9" if is_dark else "#0f172a"
 
         self.setStyleSheet(f"""
-            QDialog {{ 
+            QDialog {{
                 background-color: {bg_color};
                 border: 1px solid {border_color};
                 border-radius: 14px;
-            }} 
-            QLineEdit {{ 
+            }}
+            QLineEdit {{
                 background-color: {bg_card};
                 border: 1px solid {border_color};
                 border-radius: 8px;
                 padding: 8px 12px;
                 color: {text_color};
-            }} 
-            QLineEdit:focus {{ 
+            }}
+            QLineEdit:focus {{
                 border: 1px solid {acc};
-            }} 
-            QListWidget {{ 
+            }}
+            QListWidget {{
                 background-color: {bg_card};
                 border: 1px solid {border_color};
                 border-radius: 10px;
                 color: {text_color};
                 padding: 5px;
-            }} 
-            QListWidget::item {{ 
+            }}
+            QListWidget::item {{
                 padding: 2px;
                 border-bottom: 1px solid {border_color}33;
-            }} 
-            QPushButton {{ 
+            }}
+            QPushButton {{
                 background-color: {bg_card};
                 border: 1px solid {border_color};
                 border-radius: 8px;
@@ -137,19 +150,19 @@ class PackagesDialog(QDialog):
                 color: {text_color};
                 font-weight: bold;
                 font-size: 12px;
-            }} 
-            QPushButton:hover {{ 
+            }}
+            QPushButton:hover {{
                 background-color: rgba(59, 130, 246, 0.1);
                 border: 1px solid {acc};
-            }} 
-            PushButton#btn_download_all {{ 
+            }}
+            PushButton#btn_download_all {{
                 background-color: {acc};
                 color: white;
                 border: none;
-            }} 
-            QPushButton#btn_download_all:hover {{ 
+            }}
+            QPushButton#btn_download_all:hover {{
                 background-color: {acc_hover};
-            }} 
+            }}
         """)
 
         layout = QVBoxLayout(self)
@@ -178,7 +191,7 @@ class PackagesDialog(QDialog):
             is_auto_collect = mgr.get("auto_collect_links", True)
             mgr.setting_changed.connect(self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection)
             self._settings_connected = True
-        
+
         self.auto_collect_sw = QCheckBox(tr("auto_collect_links_label"))
         self.auto_collect_sw.setToolTip(tr("auto_collect_links_tooltip"))
         self.auto_collect_sw.setChecked(is_auto_collect)
@@ -218,7 +231,7 @@ class PackagesDialog(QDialog):
 
         # Action Toolbar (Paste Clipboard Links + Copy All Links)
         action_bar = QHBoxLayout()
-        
+
         self.btn_paste_clip = QPushButton(tr("btn_paste_clipboard_links"))
         self.btn_paste_clip.setIcon(get_colored_icon("assets/icons/clipboard.svg", self.theme_manager.get_theme_color()))
         self.btn_paste_clip.setIconSize(QSize(14, 14))
@@ -433,4 +446,4 @@ class PackagesDialog(QDialog):
                 )
             except (TypeError, RuntimeError):
                 pass
-        super().closeEvent(event) 
+        super().closeEvent(event)

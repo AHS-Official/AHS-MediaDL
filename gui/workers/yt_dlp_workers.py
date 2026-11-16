@@ -2,10 +2,16 @@
 
 import urllib.parse
 import urllib.request
-from typing import Callable
+from collections.abc import Callable
 
 from PyQt6.QtCore import (
-    QMutex, QMutexLocker, QObject, QRunnable, QThread, QThreadPool, pyqtSignal,
+    QMutex,
+    QMutexLocker,
+    QObject,
+    QRunnable,
+    QThread,
+    QThreadPool,
+    pyqtSignal,
 )
 
 from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_json_stream
@@ -256,7 +262,8 @@ class InspectWorker(QThread):
 
             pool = QThreadPool()
             pool.setMaxThreadCount(8)
-            cancel_check = lambda: self._is_cancelled
+            def cancel_check() -> bool:
+                return self._is_cancelled
             for i, item_url in enumerate(self.url):
                 runnable = SingleInspectRunnable(
                     i, item_url, on_inspect_complete, cancel_check=cancel_check,

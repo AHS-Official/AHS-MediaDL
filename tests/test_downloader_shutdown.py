@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 try:
     from PyQt6.QtWidgets import QApplication
+
     from gui.workers.download_worker import DownloadWorker
     PYQT6_AVAILABLE = True
 except ImportError:

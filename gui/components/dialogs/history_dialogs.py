@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -13,7 +14,6 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
-from PyQt6.QtCore import Qt, QSize
 
 from gui.icons import get_colored_icon
 from utils.locales import tr
@@ -34,7 +34,6 @@ class DeleteConfirmDialog(QDialog):
         self.setFixedWidth(420)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Dialog)
 
-        acc = self.theme_manager.get_accent_hex()
         is_dark = self.theme_manager.is_dark()
 
         bg_color = "#17223a" if is_dark else "#ffffff"
@@ -249,7 +248,7 @@ class DetailsDialog(QDialog):
         thumb_lbl.setStyleSheet(f"border-radius: 6px; background-color: {bg_color}; border: none;")
         thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        from PyQt6.QtGui import QPixmap, QPainter, QColor
+        from PyQt6.QtGui import QColor, QPainter, QPixmap
         icon_file = "assets/icons/video.svg" if media_type == "video" else "assets/icons/music.svg"
         if thumb_path and os.path.exists(thumb_path):
             pix = QPixmap(thumb_path)

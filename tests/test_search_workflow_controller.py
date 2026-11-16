@@ -1,12 +1,11 @@
 """Behavioral tests for the search workflow controller without requiring Qt."""
 
 import importlib.util
-from pathlib import Path
 import sys
-from types import ModuleType
 import unittest
+from pathlib import Path
+from types import ModuleType
 from unittest.mock import Mock, patch
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

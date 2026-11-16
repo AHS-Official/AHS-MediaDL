@@ -5,16 +5,22 @@ quality_tiles.py
 المصممة خصيصاً لواجهة الفحص الحديثة لـ AHS-MediaDL.
 """
 
-from PyQt6.QtWidgets import (
-    QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel,
-    QGridLayout, QSizePolicy
-)
-from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
+import re
+
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from gui.icons import get_colored_icon
 from utils.locales import tr
-import re
 
 # ── Module-level parsers (shared by QualityTileWidget and SingleVideoPanel) ────
 

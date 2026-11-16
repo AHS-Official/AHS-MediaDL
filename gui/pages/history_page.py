@@ -1,8 +1,14 @@
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QScrollArea,
-    QLabel, QDialog, QFrame
-)
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 from gui.components.cards import HistoryCard
 from gui.components.dialogs.history_dialogs import DeleteConfirmDialog, DetailsDialog
@@ -79,7 +85,7 @@ class HistoryPage(QWidget):
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll_area.setStyleSheet("QScrollArea { border: none; background: transparent; }")
-        
+
         self.container = QWidget()
         self.cards_layout = QVBoxLayout(self.container)
         self.cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
@@ -156,7 +162,7 @@ class HistoryPage(QWidget):
 
         self.empty_state_widget.setVisible(False)
         self.scroll_area.setVisible(True)
-    
+
     def enter_selection_mode(self, target_card=None):
         self.selection_mode = True
         self.update_selection_bar_style()
@@ -200,7 +206,7 @@ class HistoryPage(QWidget):
     def toggle_select_all(self):
         selected_count = sum(1 for card in self.cards if card.is_selected())
         total_count = len(self.cards)
-        
+
         target_state = not (selected_count == total_count and total_count > 0)
         for card in self.cards:
             card.set_selected(target_state)
@@ -214,7 +220,7 @@ class HistoryPage(QWidget):
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.confirmed:
             entries_to_delete = [card.item_data for card in selected_cards]
             self.main_app.history_manager.remove_entries(
-                entries_to_delete, 
+                entries_to_delete,
                 delete_files=dlg.delete_files,
                 is_active_cb=self.main_app.download_manager.is_path_active
             )
@@ -224,7 +230,7 @@ class HistoryPage(QWidget):
         dlg = DeleteConfirmDialog(count=1, parent=self, theme_manager=self.main_app.theme_manager)
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.confirmed:
             self.main_app.history_manager.remove_entries(
-                [card.item_data], 
+                [card.item_data],
                 delete_files=dlg.delete_files,
                 is_active_cb=self.main_app.download_manager.is_path_active
             )
@@ -332,13 +338,13 @@ class HistoryPage(QWidget):
             self.btn_select_all.setText(tr("btn_select_all"))
         if hasattr(self, 'btn_cancel_selection'):
             self.btn_cancel_selection.setText(tr("btn_cancel_selection"))
-        
+
         if hasattr(self, 'empty_state_widget'):
             self.empty_state_widget.title_label.setText(tr("empty_history_title"))
             if hasattr(self.empty_state_widget, 'subtitle_label'):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
             if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
                 self.empty_state_widget._action_btn.setText(tr("btn_start_downloading"))
-            
+
         if hasattr(self, 'update_selection_bar_ui'):
             self.update_selection_bar_ui()

@@ -1,8 +1,8 @@
 """Tests for shared inspection-dialog lifecycle helpers."""
 
-from types import ModuleType, SimpleNamespace
 import sys
 import unittest
+from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from gui.components.inspection_lifecycle import (

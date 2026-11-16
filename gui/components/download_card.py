@@ -4,11 +4,16 @@ import os
 
 from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
 )
 
-from gui.components.common import ElidedLabel
 from core.downloads.state import DownloadState
+from gui.components.common import ElidedLabel
 from gui.icons import get_colored_icon
 from utils.locales import tr
 

@@ -1,11 +1,13 @@
-import os
 import json
+import os
 import sqlite3
-from typing import Any
-from datetime import datetime
 from contextlib import closing
-from utils.paths import get_data_path
+from datetime import datetime
+from typing import Any
+
 from utils.logger import logger
+from utils.paths import get_data_path
+
 
 class HistoryManager:
     def __init__(self) -> None:
@@ -71,18 +73,18 @@ class HistoryManager:
     def _migrate_from_json(self):
         if not os.path.exists(self.old_json_file):
             return
-            
+
         try:
-            with open(self.old_json_file, 'r', encoding='utf-8') as f:
+            with open(self.old_json_file, encoding='utf-8') as f:
                 data = json.load(f)
-                
+
             if isinstance(data, list) and data:
                 with closing(self._get_connection()) as conn:
                     with conn:
                         cursor = conn.cursor()
                         for entry in data:
                             cursor.execute('''
-                                INSERT OR REPLACE INTO downloads 
+                                INSERT OR REPLACE INTO downloads
                                 (url, title, duration, size, type, date, thumb_path, save_path)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                             ''', (
@@ -95,7 +97,7 @@ class HistoryManager:
                                 entry.get('thumb_path', ''),
                                 entry.get('save_path', '')
                             ))
-            
+
             bak_file = self.old_json_file + ".bak"
             if os.path.exists(bak_file):
                 try:
@@ -136,7 +138,7 @@ class HistoryManager:
                 with conn:
                     cursor = conn.cursor()
                     cursor.execute('''
-                        INSERT OR REPLACE INTO downloads 
+                        INSERT OR REPLACE INTO downloads
                         (url, title, duration, size, type, date, thumb_path, save_path)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     ''', (url, title, duration, size, media_type, date_str, thumb_path, save_path))
@@ -190,10 +192,10 @@ class HistoryManager:
             with closing(self._get_connection()) as conn:
                 with conn:
                     cursor = conn.cursor()
-                    
+
                     for item in entries_to_remove:
                         item_id = item.get('id') if isinstance(item, dict) else None
-                        
+
                         if item_id is not None:
                             cursor.execute('SELECT save_path, thumb_path FROM downloads WHERE id = ?', (item_id,))
                             row = cursor.fetchone()
@@ -208,7 +210,7 @@ class HistoryManager:
                                             os.remove(save_path)
                                         except OSError as e:
                                             logger.warning(f"Error deleting file {save_path}: {e}")
-                            
+
                             cursor.execute('DELETE FROM downloads WHERE id = ?', (item_id,))
                             self._cleanup_orphan_thumb(cursor, thumb_path)
                         elif isinstance(item, dict):

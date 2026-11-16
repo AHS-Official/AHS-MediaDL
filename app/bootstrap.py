@@ -6,15 +6,16 @@ to forward links or window-activation requests to an existing instance.
 
 import os
 import sys
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtNetwork import QLocalSocket, QLocalServer
+
 from PyQt6.QtCore import QTimer
+from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PyQt6.QtWidgets import QApplication
 
 from services.platform_integration import (
     create_linux_desktop_entry,
     register_protocol_handler,
-    set_app_user_model_id,
     register_start_menu_shortcut,
+    set_app_user_model_id,
 )
 
 SERVER_NAME = "AHS_MediaDL_SingleInstance_Server"
@@ -97,6 +98,7 @@ def run_main_app_mode() -> None:
     from services.binary_manager import BinaryManager
     if not BinaryManager.are_all_tools_available() and "--startup" not in sys.argv:
         from PyQt6.QtWidgets import QDialog
+
         from gui.components.dialogs.setup_dialog import SetupDialog
         setup = SetupDialog(theme_manager=theme_manager)
         if setup.exec() != QDialog.DialogCode.Accepted:

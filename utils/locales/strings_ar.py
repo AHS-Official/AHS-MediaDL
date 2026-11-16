@@ -6,7 +6,7 @@ STRINGS = {
     "nav_settings": "الإعدادات",
     "btn_back": "عودة",
     "download_date_lbl": "تم التحميل",
-    
+
     # صفحة الرئيسية (Home Page)
     "url_placeholder": "أدخل رابط الفيديو هنا...",
     "searching": "جاري البحث...",
@@ -19,7 +19,7 @@ STRINGS = {
     "btn_change_folder": "تغيير",
     "selected_quality_badge": "الجودة المختارة:",
     "size_prefix_simple": "الحجم:",
-    
+
     # الشاشة الترحيبية والسطب (Onboarding & Setup)
     "onboarding_title": "معالج الإعداد",
     "onboarding_welcome_title": "مرحباً بك في AHS-MediaDL",
@@ -29,14 +29,14 @@ STRINGS = {
     "onboarding_path_sub": "ستُحفظ جميع الفيديوهات وقوائم التشغيل المحملة هنا. يمكنك تغيير هذا في أي وقت.",
     "onboarding_features_title": "ضبط ميزات التطبيق",
     "btn_start": "ابدأ الآن",
-    
+
     # لوحة دليل الصفحة الفارغة (Empty State Guide Dashboard)
     "guide_welcome_title": "مرحباً بك في AHS-MediaDL",
     "guide_welcome_sub": "منزل تنزيل الوسائط السريع والمميز المفضل لديك",
     "quick_action_paste": "لصق وتنزيل",
     "quick_action_search": "البحث في يوتيوب",
     "quick_action_settings": "فتح الإعدادات",
-    
+
     # تعديل الاسم والروابط المكتشفة
     "rename_dialog_title": "إعادة تسمية الملف",
     "rename_dialog_prompt": "أدخل الاسم الجديد للملف:",
@@ -58,7 +58,7 @@ STRINGS = {
     "msg_cancel": "إلغاء",
     "dialog_select_playlist": "اختر مجلد حفظ قائمة التشغيل",
     "playlist_item_duration": "عنصر قائمة التشغيل",
-    
+
     # صفحة التنزيلات (Downloads Page)
     "btn_pause_all": "إيقاف مؤقت للكل",
     "btn_resume_all": "استئناف الكل",
@@ -68,7 +68,7 @@ STRINGS = {
     "all_downloads_title": "قائمة التنزيلات",
     "tooltip_play_file": "تشغيل الملف الآن",
     "clipboard_quick_download": "تحميل الرابط المنسوخ فوراً",
-    
+
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "في انتظار الدور...",
     "status_processing": "جاري المعالجة...",
@@ -83,14 +83,14 @@ STRINGS = {
     "status_sub_downloaded_prefix": "الترجمة: ",
     "status_sub_failed_suffix": "تعذر تحميل الترجمة",
     "status_sub_unavailable_suffix": "الترجمة غير متوفرة",
-    
+
     # صفحة السجل (History Page)
     "source_link": "رابط المصدر",
     "file_deleted_or_moved": "تم حذف الملف أو نقله",
     "unknown_title": "عنوان غير معروف",
     "size_lbl": "الحجم",
     "btn_restart": "إعادة التشغيل الآن",
-    
+
     # صفحة الإعدادات (Settings Page)
     "settings_title": "الإعدادات",
     "set_general": "عام",
@@ -110,34 +110,34 @@ STRINGS = {
     "engine_checking": "جاري التحقق من التحديثات...",
     "engine_update_success": "تم تحديث المحرك بنجاح إلى الإصدار {}!",
     "engine_update_fail": "فشل التحديث: {}",
-    
+
     "theme_label": "وضع الثيم:",
     "theme_system": "النظام (تلقائي)",
     "theme_light": "فاتح",
     "theme_dark": "داكن",
-    
+
     "accent_label": "اللون المميز:",
     "accent_orange": "برتقالي (افتراضي)",
     "accent_blue": "أزرق",
     "accent_purple": "بنفسجي",
     "accent_green": "أخضر",
-    
+
     "font_label": "نوع الخط:",
     "btn_select_font": "اختر الخط...",
     "scale_label": "مقياس الواجهة:",
     "scale_auto": "تلقائي",
     "size_label": "حجم الخط:",
-    
+
     "path_label": "مسار الحفظ:",
     "path_downloads": "الحفظ في مجلد التنزيلات",
     "path_always_ask": "السؤال دائماً عن مكان الحفظ",
     "path_custom": "تحديد مجلد مخصص...",
     "btn_browse": "تصفح...",
-    
+
     "speed_label": "سرعة التحميل القصوى:",
     "speed_unlimited": "غير محدودة (بأقصى سرعة)",
     "speed_custom": "تحديد سرعة مخصصة...",
-    
+
     "concurrent_label": "التحميلات المتزامنة:",
     "concurrent_custom": "تحديد عدد مخصص...",
     "mix_limit_lbl": "الحد الأقصى لفيديوهات الـ Mix:",
@@ -223,7 +223,7 @@ STRINGS = {
     "quality_fallback_tooltip": "إذا كانت الجودة المحددة غير متوفرة (مثل قوائم التشغيل)، فسيُسمح بتحميل أفضل جودة تالية متاحة بدلاً من إيقاف وفشل العملية.",
     "embed_subtitles_tooltip": "دمج مسار الترجمة مباشرة داخل ملف حاوية الفيديو.",
     "autoplay_subtitles_tooltip": "تهيئة مسار الترجمة للعمل والظهور تلقائياً عند فتح الفيديو.",
-    
+
     # التقارير وحالات الاتصال بالشبكة
     "status_error_conn": "انقطع الاتصال بالإنترنت! يرجى التحقق من الشبكة.",
     "run_in_background_label": "التشغيل في الخلفية",

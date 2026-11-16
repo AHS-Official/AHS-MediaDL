@@ -2,25 +2,38 @@
 
 import os
 
+from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QThreadPool, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QPainter, QPixmap
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QCheckBox, QFrame,
-    QStackedLayout, QPushButton, QLineEdit, QFileDialog, QSizePolicy,
-    QAbstractItemView, QListView,
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListView,
+    QPushButton,
+    QSizePolicy,
+    QStackedLayout,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt6.QtCore import Qt, QSize, QPoint, QRect, QThreadPool, pyqtSignal, QTimer
-from PyQt6.QtGui import QPixmap, QFont, QColor, QPainter
 
 from gui.components.common import ResponsiveImage
 from gui.components.format_preferences import FormatPreferencesMixin
 from gui.components.media_panel_mixins import MediaPanelSharedMixin
 from gui.components.playlist_widgets import (
-    PlaylistItemSkeleton, PlaylistListModel, PlaylistThumbnailCallback,
-    PlaylistItemDelegate, PlaylistListView,
+    PlaylistItemDelegate,
+    PlaylistItemSkeleton,
+    PlaylistListModel,
+    PlaylistListView,
+    PlaylistThumbnailCallback,
 )
 from gui.icons import get_colored_icon
 from utils.formatting import clean_and_shorten_title
 from utils.locales import tr
-
 
 PLAYLIST_FORMATS = [
     ("4K (2160p) - Ultra HD",               "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"),

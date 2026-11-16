@@ -28,7 +28,7 @@ def detect_system_theme() -> str:
                 import subprocess
                 res = subprocess.run(
                     ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1
+                    capture_output=True, text=True, timeout=1
                 )
                 if res.returncode == 0:
                     val = res.stdout.strip().strip("'").strip('"')
@@ -41,7 +41,7 @@ def detect_system_theme() -> str:
                 try:
                     res = subprocess.run(
                         ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1
+                        capture_output=True, text=True, timeout=1
                     )
                     if res.returncode == 0:
                         val = res.stdout.strip().strip("'").strip('"')
@@ -66,8 +66,7 @@ def detect_system_theme() -> str:
 
                 res = subprocess.run(
                     ["defaults", "read", "-g", "AppleInterfaceStyle"],
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
+                    capture_output=True,
                     text=True,
                     timeout=1,
                 )

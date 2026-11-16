@@ -1,14 +1,23 @@
 import os
-from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget,
-    QPushButton, QLabel, QComboBox, QFileDialog, QFrame
-)
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
-from gui.icons import get_colored_icon
-from utils.paths import resource_path
-from utils.locales import tr, set_current_language, resolve_lang, UI_LANGUAGE_OPTIONS
+from PyQt6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
 from gui.components.buttons import ToggleSwitch
+from utils.locales import UI_LANGUAGE_OPTIONS, resolve_lang, set_current_language, tr
+from utils.paths import resource_path
+
 
 class OnboardingPage(QWidget):
     def __init__(self, main_app):
@@ -29,7 +38,7 @@ class OnboardingPage(QWidget):
         self.header_title.setStyleSheet("font-weight: bold; font-size: 16px; opacity: 0.8;")
         header_layout.addWidget(self.header_title)
         header_layout.addStretch()
-        
+
         main_layout.addLayout(header_layout)
 
         # Stacked Widget for Slides (Full Page Area)
@@ -45,7 +54,7 @@ class OnboardingPage(QWidget):
         # Bottom Bar: dots indicators + Back + Next/Finish
         bottom_layout = QHBoxLayout()
         bottom_layout.setContentsMargins(0, 10, 0, 10)
-        
+
         self.btn_back = QPushButton(tr("btn_back"), self)
         self.btn_back.setFixedSize(100, 38)
         self.btn_back.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -59,7 +68,7 @@ class OnboardingPage(QWidget):
         self.dots_layout = QHBoxLayout()
         self.dots_layout.setSpacing(8)
         self.dots = []
-        for i in range(4):
+        for _ in range(4):
             dot = QFrame(self)
             dot.setFixedSize(10, 10)
             dot.setStyleSheet("background-color: #888888; border-radius: 5px;")
@@ -82,7 +91,7 @@ class OnboardingPage(QWidget):
         accent_hex = self.main_app.theme_manager.get_accent_hex()
         accent_hover = self.main_app.theme_manager.get_accent_hover_hex()
         is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
-        
+
         bg_color = "#0f172a" if is_dark else "#ffffff"
         border_color = "#334155" if is_dark else "#cbd5e1"
         text_color = "#f8fafc" if is_dark else "#0f172a"
@@ -126,7 +135,7 @@ class OnboardingPage(QWidget):
         }}
         """
         self.setStyleSheet(style)
-        
+
         # Primary Action button style
         self.btn_next.setStyleSheet(f"""
             QPushButton {{
@@ -200,15 +209,15 @@ class OnboardingPage(QWidget):
         self.lang_combo.setFixedWidth(180)
         for language_code, translation_key in UI_LANGUAGE_OPTIONS:
             self.lang_combo.addItem(tr(translation_key), language_code)
-        
+
         current_lang = self.main_app.settings_manager.get("language", "system")
         idx = self.lang_combo.findData(current_lang)
         if idx != -1:
             self.lang_combo.setCurrentIndex(idx)
-            
+
         self.lang_combo.currentIndexChanged.connect(self.on_lang_changed)
         lang_card_layout.addWidget(self.lang_combo)
-        
+
         layout.addWidget(lang_card)
         self.stack.addWidget(slide)
 
@@ -244,12 +253,12 @@ class OnboardingPage(QWidget):
         self.theme_combo.addItem(tr("theme_system"), "auto")
         self.theme_combo.addItem(tr("theme_light"), "light")
         self.theme_combo.addItem(tr("theme_dark"), "dark")
-        
+
         current_theme = self.main_app.settings_manager.get("theme", "auto")
         idx = self.theme_combo.findData(current_theme)
         if idx != -1:
             self.theme_combo.setCurrentIndex(idx)
-            
+
         self.theme_combo.currentIndexChanged.connect(self.on_theme_changed)
         theme_row.addWidget(self.theme_combo)
         theme_card_layout.addLayout(theme_row)
@@ -351,7 +360,7 @@ class OnboardingPage(QWidget):
             self.path_combo.setCurrentIndex(idx)
         self.path_combo.currentIndexChanged.connect(self.on_path_option_changed)
         self.on_path_option_changed()
-        
+
         layout.addWidget(path_card)
         self.stack.addWidget(slide)
 
@@ -431,9 +440,9 @@ class OnboardingPage(QWidget):
         lang = self.main_app.settings_manager.get("language", "system")
         actual_lang = resolve_lang(lang)
         is_rtl = (actual_lang == "ar")
-        
+
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight)
-        
+
         if hasattr(self, 'header_title'):
             self.header_title.setText(tr("onboarding_title"))
         if hasattr(self, 'btn_back'):
@@ -475,7 +484,7 @@ class OnboardingPage(QWidget):
             self.bg_label.setText(tr("run_bg_label"))
         if hasattr(self, 'clip_label'):
             self.clip_label.setText(tr("clipboard_monitor_label"))
-            
+
         if self.current_step == 3:
             self.btn_next.setText(tr("btn_start"))
         else:
@@ -540,9 +549,9 @@ class OnboardingPage(QWidget):
             else:
                 dot.setFixedSize(8, 8)
                 dot.setStyleSheet("background-color: #888888; border-radius: 4px;")
-        
+
         self.btn_back.setVisible(self.current_step > 0)
-        
+
         if self.current_step == 3:
             self.btn_next.setText(tr("btn_start"))
         else:

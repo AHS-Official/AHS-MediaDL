@@ -101,7 +101,7 @@ class SearchResultCard(QFrame):
                 m, s = divmod(sec, 60)
                 h, m = divmod(m, 60)
                 duration_str = f"{h:02d}:{m:02d}:{s:02d}" if h > 0 else f"{m:02d}:{s:02d}"
-            except:
+            except (TypeError, ValueError, OverflowError):
                 pass
 
         if duration_str:
@@ -124,7 +124,7 @@ class SearchResultCard(QFrame):
                         views_str = f"{vc/1_000:.1f}K views"
                     else:
                         views_str = f"{vc} views"
-                except:
+                except (TypeError, ValueError, OverflowError):
                     views_str = str(view_count)
 
         if views_str:

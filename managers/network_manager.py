@@ -1,9 +1,10 @@
 import logging
 import socket
 import time
-from PyQt6.QtCore import QObject, pyqtSignal, QTimer, QRunnable, QThreadPool
-from utils.settings_protocol import MutableSettingsProvider
 
+from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QTimer, pyqtSignal
+
+from utils.settings_protocol import MutableSettingsProvider
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class NetworkManager(QObject):
     connection_restored = pyqtSignal()
     connection_lost = pyqtSignal()
     status_changed = pyqtSignal(bool)
-    
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.is_connected = True
@@ -48,12 +49,12 @@ class NetworkManager(QObject):
         self._pending_check_callbacks = []
         self.polling_timer = QTimer(self)
         self.polling_timer.timeout.connect(self._check_connection_async)
-    
+
     def start_polling(self, interval_ms=3000):
         if not self.polling_timer.isActive():
             self.polling_timer.start(interval_ms)
         self._check_connection_async()
-        
+
     def stop_polling(self):
         self.polling_timer.stop()
 
@@ -69,7 +70,7 @@ class NetworkManager(QObject):
             except Exception:
                 pass
         return False
-            
+
     def check_connection_async(self, callback=None):
         """Check connectivity off the GUI thread and optionally report its result.
 
@@ -157,7 +158,7 @@ class NetworkTracker(QObject):
         else:
             dt = 0.5
         self.last_update_time = now
-        
+
         self.current_rx_speed = speed_bps
         added_bytes = int(speed_bps * dt)
         self.session_rx += added_bytes
@@ -168,7 +169,7 @@ class NetworkTracker(QObject):
         self.rx_history.append(self.current_rx_speed)
         if len(self.rx_history) > 60:
             self.rx_history.pop(0)
-            
+
         self.stats_updated.emit(self.get_stats())
 
     def _save_all_time_stats(self):

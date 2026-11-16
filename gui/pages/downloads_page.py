@@ -7,17 +7,24 @@ downloads_page.py
   - شاشة فارغة تفاعلية ذكية مع كشف الحافظة وزر التحميل السريع.
 """
 
+from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
-    QScrollArea, QLabel, QFrame, QApplication
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt6.QtCore import Qt, QSize, QTimer
+
 from gui.components.cards import DownloadCard
 from gui.components.common import EmptyStateWidget
-from utils.locales import tr
-from gui.icons import get_colored_icon
-from utils.theme import hex_to_rgb
 from gui.download_state import is_download_card_finished
+from gui.icons import get_colored_icon
+from utils.locales import tr
+from utils.theme import hex_to_rgb
 
 
 class DownloadsPage(QWidget):
@@ -307,7 +314,6 @@ class DownloadsPage(QWidget):
         bg_bar = "#1e293b" if is_dark else "#ffffff"
         border_bar = "rgba(51, 65, 85, 0.7)" if is_dark else "#e2e8f0"
         text_color = "#f8fafc" if is_dark else "#0f172a"
-        sub_text_color = "#94a3b8" if is_dark else "#64748b"
 
         if hasattr(self, 'top_toolbar'):
             self.top_toolbar.setStyleSheet(f"""
@@ -402,12 +408,12 @@ class DownloadsPage(QWidget):
             self.btn_cancel_all.setText(tr("btn_cancel_all"))
         if hasattr(self, 'btn_clear_all'):
             self.btn_clear_all.setText(tr("btn_clear_finished"))
-    
+
         if hasattr(self, 'empty_state_widget'):
             self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
             if hasattr(self.empty_state_widget, 'subtitle_label'):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
             if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
                 self.empty_state_widget._action_btn.setText(tr("btn_start_new_download"))
-    
+
         self.check_empty_state()

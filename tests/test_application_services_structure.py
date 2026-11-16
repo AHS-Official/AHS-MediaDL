@@ -1,12 +1,11 @@
 """Structural tests for the application's dependency composition root."""
 
 import ast
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 from app.application_services import ApplicationServices
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

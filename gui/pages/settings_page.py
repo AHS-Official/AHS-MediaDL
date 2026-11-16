@@ -1,8 +1,26 @@
 import os
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QFontDialog, QMessageBox, QFrame, QSplitter, QScrollArea, QFileDialog
-from PyQt6.QtCore import QTimer, Qt, QSize
-from utils.locales import tr, UI_LANGUAGE_OPTIONS
+
+from PyQt6.QtCore import QSize, Qt, QTimer
+from PyQt6.QtWidgets import (
+    QFileDialog,
+    QFontDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSplitter,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
 from gui.icons import get_colored_icon
+from utils.locales import UI_LANGUAGE_OPTIONS, tr
+
 
 class SettingsPage(QWidget):
 
@@ -208,14 +226,14 @@ class SettingsPage(QWidget):
         self.clipboard_monitor_cb.blockSignals(True)
         if hasattr(self, 'auto_collect_cb'):
             self.auto_collect_cb.blockSignals(True)
-        
+
         mgr = self.main_app.settings_manager
         if not hasattr(self, '_setting_signal_connected'):
             mgr.setting_changed.connect(self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection)
             self._setting_signal_connected = True
 
         lang = mgr.get("language", "system")
-        self.initial_lang = lang                              
+        self.initial_lang = lang
         idx = self.lang_combo.findData(lang)
         if idx != -1:
             self.lang_combo.setCurrentIndex(idx)
@@ -225,7 +243,7 @@ class SettingsPage(QWidget):
         self.clipboard_monitor_cb.setChecked(mgr.get("clipboard_monitor", True))
         if hasattr(self, 'auto_collect_cb'):
             self.auto_collect_cb.setChecked(mgr.get("auto_collect_links", True))
-        
+
         self.lang_combo.blockSignals(False)
         self.noti_cb.blockSignals(False)
         self.show_thumbnails_cb.blockSignals(False)
@@ -249,7 +267,7 @@ class SettingsPage(QWidget):
         mgr = self.main_app.settings_manager
         old_run_bg = mgr.get("run_in_background", False)
         run_bg = self.run_bg_cb.isChecked()
-        
+
         updates = {
             "language": self.lang_combo.currentData(),
             "notifications": self.noti_cb.isChecked(),
@@ -259,7 +277,7 @@ class SettingsPage(QWidget):
         }
         if hasattr(self, 'auto_collect_cb'):
             updates["auto_collect_links"] = self.auto_collect_cb.isChecked()
-            
+
         mgr.set_many(updates)
         self.check_restart_required()
         if old_run_bg != run_bg:
@@ -272,7 +290,7 @@ class SettingsPage(QWidget):
         if ok:
             self.selected_font_family = font.family()
             self.btn_select_font.setText(self.selected_font_family)
-            self.save_appearance_settings()                        
+            self.save_appearance_settings()
 
     def load_appearance_settings(self):
         """ قراءة الثيم، الخط، السكيل، والحجم من الـ JSON وتطبيقهم على الواجهة """
@@ -281,28 +299,32 @@ class SettingsPage(QWidget):
         self.font_combo.blockSignals(True)
         self.scale_combo.blockSignals(True)
         self.size_slider.blockSignals(True)
-        
+
         mgr = self.main_app.settings_manager
         theme = mgr.get("theme", "auto")
         idx_theme = self.theme_combo.findData(theme)
-        if idx_theme != -1: self.theme_combo.setCurrentIndex(idx_theme)
-        
+        if idx_theme != -1:
+            self.theme_combo.setCurrentIndex(idx_theme)
+
         accent = mgr.get("accent_theme", "orange")
         idx_accent = self.accent_combo.findData(accent)
-        if idx_accent != -1: self.accent_combo.setCurrentIndex(idx_accent)
-        
+        if idx_accent != -1:
+            self.accent_combo.setCurrentIndex(idx_accent)
+
         font_family = mgr.get("font_family", "System Default")
         idx_font = self.font_combo.findData(font_family)
-        if idx_font != -1: self.font_combo.setCurrentIndex(idx_font)
-        
+        if idx_font != -1:
+            self.font_combo.setCurrentIndex(idx_font)
+
         scale = mgr.get("scaling", "auto")
-        self.initial_scale = scale                                   
+        self.initial_scale = scale
         idx_scale = self.scale_combo.findData(scale)
-        if idx_scale != -1: self.scale_combo.setCurrentIndex(idx_scale)
-        
+        if idx_scale != -1:
+            self.scale_combo.setCurrentIndex(idx_scale)
+
         font_size = mgr.get("font_size", 12)
         self.size_slider.setValue(font_size)
-        
+
         self.theme_combo.blockSignals(False)
         self.accent_combo.blockSignals(False)
         self.font_combo.blockSignals(False)
@@ -349,7 +371,7 @@ class SettingsPage(QWidget):
         if folder:
             self.custom_selected_path = folder
             self._update_browse_button_labels()
-            self.save_downloads_settings()                          
+            self.save_downloads_settings()
 
     def toggle_speed_unit_action(self):
         """ التبديل اللحظي لعنوان زرار الوحدة بين KB و MB عند الضغط عليه """
@@ -360,7 +382,7 @@ class SettingsPage(QWidget):
     def smart_speed_conversion_check(self, value):
         """تحويل قيم الحجم تلقائيًا عند تغيير الوحدة."""
         if self.btn_speed_unit.text() == "KB" and value >= 1024:
-            self.speed_spin.blockSignals(True)                                      
+            self.speed_spin.blockSignals(True)
             self.speed_spin.setValue(value / 1024)
             self.btn_speed_unit.setText("MB")
             self.speed_spin.blockSignals(False)
@@ -376,20 +398,23 @@ class SettingsPage(QWidget):
         self.mix_combo.blockSignals(True)
         self.mix_custom_spin.blockSignals(True)
         self.cookies_src_combo.blockSignals(True)
-        
+
         mgr = self.main_app.settings_manager
         path_type = mgr.get("download_path_type", "downloads")
         idx = self.path_combo.findData(path_type)
-        if idx != -1: self.path_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.path_combo.setCurrentIndex(idx)
         self.custom_selected_path = mgr.get("custom_path", "")
         speed_type = mgr.get("speed_limit_type", "unlimited")
         idx = self.speed_combo.findData(speed_type)
-        if idx != -1: self.speed_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.speed_combo.setCurrentIndex(idx)
         self.speed_spin.setValue(mgr.get("custom_speed_value", 100))
         self.btn_speed_unit.setText(mgr.get("custom_speed_unit", "KB"))
         concurrent_type = mgr.get("concurrent_type", "3")
         idx = self.concurrent_combo.findData(concurrent_type)
-        if idx != -1: self.concurrent_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.concurrent_combo.setCurrentIndex(idx)
         self.concurrent_spin.setValue(mgr.get("custom_concurrent_value", 3))
         self.quality_fallback_cb.setChecked(mgr.get("quality_fallback", True))
         limit_val = mgr.get("mix_playlist_limit", 50)
@@ -405,10 +430,11 @@ class SettingsPage(QWidget):
                 self.mix_combo.setCurrentIndex(idx)
             self.mix_custom_spin.setValue(limit_val)
             self.mix_custom_spin.show()
-        
+
         cookies_type = mgr.get("cookies_type", "none")
         idx = self.cookies_src_combo.findData(cookies_type)
-        if idx != -1: self.cookies_src_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.cookies_src_combo.setCurrentIndex(idx)
         self.custom_cookies_selected_path = mgr.get("custom_cookies_path", "")
 
         self.path_combo.blockSignals(False)
@@ -510,7 +536,7 @@ class SettingsPage(QWidget):
             self.title_lbl.setText(tr("settings_title"))
         if hasattr(self, 'btn_restart'):
             self.btn_restart.setText(tr("btn_restart"))
-            
+
         if hasattr(self, 'item_general'):
             self.item_general.setText(tr("set_general"))
         if hasattr(self, 'item_appearance'):
@@ -577,33 +603,33 @@ class SettingsPage(QWidget):
             self.font_combo.setItemText(0, tr("font_system_default"))
         if hasattr(self, 'audio_sub_combo'):
             self.audio_sub_combo.setItemText(0, tr("lrc_format_label"))
-        
+
         if hasattr(self, 'theme_combo'):
             self.theme_combo.setItemText(0, tr("theme_system"))
             self.theme_combo.setItemText(1, tr("theme_light"))
             self.theme_combo.setItemText(2, tr("theme_dark"))
-        
+
         if hasattr(self, 'accent_combo'):
             self.accent_combo.setItemText(0, tr("accent_orange"))
             self.accent_combo.setItemText(1, tr("accent_blue"))
             self.accent_combo.setItemText(2, tr("accent_purple"))
             self.accent_combo.setItemText(3, tr("accent_green"))
-        
+
         if hasattr(self, 'scale_combo'):
             self.scale_combo.setItemText(0, tr("scale_auto"))
-        
+
         if hasattr(self, 'path_combo'):
             self.path_combo.setItemText(0, tr("path_downloads"))
             self.path_combo.setItemText(1, tr("path_always_ask"))
             self.path_combo.setItemText(2, tr("path_custom"))
-        
+
         if hasattr(self, 'speed_combo'):
             self.speed_combo.setItemText(0, tr("speed_unlimited"))
             self.speed_combo.setItemText(4, tr("speed_custom"))
-        
+
         if hasattr(self, 'mix_combo'):
             self.mix_combo.setItemText(5, tr("mix_custom"))
-        
+
         if hasattr(self, 'cookies_src_combo'):
             self.cookies_src_combo.setItemText(0, tr("cookies_none"))
             self.cookies_src_combo.setItemText(8, tr("cookies_custom"))
@@ -629,13 +655,13 @@ class SettingsPage(QWidget):
 
     def update_accent_colors(self):
         acc = self.main_app.theme_manager.get_accent_hex()
-        
+
         # تحديث زر إعادة التشغيل والإشعار
         if hasattr(self, 'toast_label'):
             self.toast_label.setStyleSheet(f"color: {acc}; font-weight: bold; margin-left: 15px;")
         if hasattr(self, 'btn_restart'):
             self.btn_restart.setStyleSheet(f"background-color: {acc}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;")
-        
+
         # الكود القديم بتاع عناوين المجموعات
         if hasattr(self, 'group_box_titles'):
             for title in self.group_box_titles:
@@ -649,7 +675,7 @@ class SettingsPage(QWidget):
         primary = mgr.get("primary_sub_lang", "ar")
         secondary = mgr.get("secondary_sub_lang", "en")
         fallback = mgr.get("download_any_sub_fallback", False)
-        
+
         self.sub_primary_combo.blockSignals(True)
         self.sub_secondary_combo.blockSignals(True)
         self.fallback_cb.blockSignals(True)
@@ -746,7 +772,7 @@ class SettingsPage(QWidget):
         external_sub_format = mgr.get("external_sub_format", "srt")
         audio_sub_format = mgr.get("audio_sub_format", "lrc")
         audio_container = mgr.get("audio_container", "mp3")
-        
+
         self.video_container_combo.blockSignals(True)
         self.embed_subtitles_cb.blockSignals(True)
         self.autoplay_subtitles_cb.blockSignals(True)
@@ -754,15 +780,19 @@ class SettingsPage(QWidget):
         self.audio_sub_combo.blockSignals(True)
         self.audio_container_combo.blockSignals(True)
         idx = self.video_container_combo.findData(video_container)
-        if idx != -1: self.video_container_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.video_container_combo.setCurrentIndex(idx)
         self.embed_subtitles_cb.setChecked(embed_subtitles)
         self.autoplay_subtitles_cb.setChecked(autoplay_subtitles)
         idx = self.external_sub_combo.findData(external_sub_format)
-        if idx != -1: self.external_sub_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.external_sub_combo.setCurrentIndex(idx)
         idx = self.audio_sub_combo.findData(audio_sub_format)
-        if idx != -1: self.audio_sub_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.audio_sub_combo.setCurrentIndex(idx)
         idx = self.audio_container_combo.findData(audio_container)
-        if idx != -1: self.audio_container_combo.setCurrentIndex(idx)
+        if idx != -1:
+            self.audio_container_combo.setCurrentIndex(idx)
         self.video_container_combo.blockSignals(False)
         self.embed_subtitles_cb.blockSignals(False)
         self.autoplay_subtitles_cb.blockSignals(False)
@@ -793,13 +823,13 @@ class SettingsPage(QWidget):
         if confirm == QMessageBox.StandardButton.Yes:
             self.main_app.settings_manager.reset_to_defaults()
             default_data = self.main_app.settings_manager.get_all()
-            
+
             self.load_general_settings()
             self.load_appearance_settings()
             self.load_downloads_settings()
             self.load_subtitles_settings()
             self.load_output_settings()
-            
+
             self.main_app.apply_appearance(default_data["theme"], default_data["font_family"], default_data["font_size"])
             self.main_app.update_app_download_rules(default_data)
             QMessageBox.information(self, tr("settings_title"), tr("toast_restart_required"))

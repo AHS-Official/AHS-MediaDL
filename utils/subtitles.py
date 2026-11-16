@@ -3,6 +3,7 @@
 import os
 import re
 
+
 def resolve_best_subtitle(
     subtitles_dict: dict[str, dict[str, str]],
     primary_lang: str = "ar",
@@ -135,7 +136,7 @@ def convert_to_lrc(subtitle_path: str, lrc_path: str) -> bool:
     if not os.path.exists(subtitle_path):
         return False
     try:
-        with open(subtitle_path, 'r', encoding='utf-8', errors='ignore') as f:
+        with open(subtitle_path, encoding='utf-8', errors='ignore') as f:
             lines = f.readlines()
         lrc_lines = []
         timestamp_regex = re.compile(r'(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{2,3})')

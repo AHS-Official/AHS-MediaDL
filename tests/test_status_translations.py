@@ -3,7 +3,6 @@ import re
 import unittest
 from pathlib import Path
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 STATUS_EMOJI_PATTERN = re.compile(r"[\u2300-\u23FF\u2600-\u27BF\U0001F000-\U0001FAFF]")
 LOCALE_FILES = ("strings_en.py", "strings_ar.py")

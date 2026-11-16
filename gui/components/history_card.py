@@ -4,12 +4,23 @@ import html
 import os
 
 from PyQt6.QtCore import (
-    QEasingCurve, QPoint, QPropertyAnimation, QSize, Qt, pyqtSignal,
+    QEasingCurve,
+    QPoint,
+    QPropertyAnimation,
+    QSize,
+    Qt,
+    pyqtSignal,
 )
 from PyQt6.QtGui import QAction, QColor, QPainter
 from PyQt6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu,
-    QPushButton, QVBoxLayout,
+    QApplication,
+    QCheckBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QVBoxLayout,
 )
 
 from gui.components.common import ElidedLabel
@@ -61,7 +72,6 @@ class HistoryCard(QFrame):
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.DefaultContextMenu)
 
         # 1. Background Action Frame (Holds revealed quick action buttons)
-        is_rtl = QApplication.isRightToLeft()
 
         self.bg_frame = QFrame(self)
         self.bg_frame.setStyleSheet("background-color: #0f172a; border-radius: 8px;")
@@ -170,7 +180,6 @@ class HistoryCard(QFrame):
             bullet_lbl.setStyleSheet("color: gray; font-size: 11px;")
             sub_layout.addWidget(bullet_lbl)
 
-        import html
         url_lbl = QLabel()
         safe_url = html.escape(url, quote=True)
         url_lbl.setText(f'<a href="{safe_url}" style="color: {self.theme_manager.get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>')

@@ -6,7 +6,7 @@ STRINGS = {
     "nav_settings": "Settings",
     "btn_back": "Back",
     "download_date_lbl": "Downloaded",
-    
+
     # صفحة الرئيسية (Home Page)
     "url_placeholder": "Enter video URL here...",
     "searching": "Searching...",
@@ -19,7 +19,7 @@ STRINGS = {
     "btn_change_folder": "Change",
     "selected_quality_badge": "Selected Quality:",
     "size_prefix_simple": "Size:",
-    
+
     # Onboarding & Setup
     "onboarding_title": "Setup Wizard",
     "onboarding_welcome_title": "Welcome to AHS-MediaDL",
@@ -29,14 +29,14 @@ STRINGS = {
     "onboarding_path_sub": "All videos and playlists downloaded will be saved here. You can change this anytime.",
     "onboarding_features_title": "Configure Features",
     "btn_start": "Get Started",
-    
+
     # Empty State Guide Dashboard
     "guide_welcome_title": "Welcome to AHS-MediaDL",
     "guide_welcome_sub": "The fast and premium media downloader of your choice",
     "quick_action_paste": "Paste & Download",
     "quick_action_search": "Search YouTube",
     "quick_action_settings": "Open Settings",
-    
+
     # Rename & Clipboard hints
     "rename_dialog_title": "Rename File",
     "rename_dialog_prompt": "Enter the new file name:",
@@ -58,7 +58,7 @@ STRINGS = {
     "msg_cancel": "Cancel",
     "dialog_select_playlist": "Select Folder for Playlist",
     "playlist_item_duration": "Playlist Item",
-    
+
     # صفحة التنزيلات (Downloads Page)
     "btn_pause_all": "Pause All",
     "btn_resume_all": "Resume All",
@@ -68,7 +68,7 @@ STRINGS = {
     "all_downloads_title": "Downloads Queue",
     "tooltip_play_file": "Play File Now",
     "clipboard_quick_download": "Download Copied Link Now",
-    
+
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "Waiting in queue...",
     "status_processing": "Processing...",
@@ -83,14 +83,14 @@ STRINGS = {
     "status_sub_downloaded_prefix": "Subtitle: ",
     "status_sub_failed_suffix": "Subtitle failed",
     "status_sub_unavailable_suffix": "Subtitle unavailable",
-    
+
     # صفحة السجل (History Page)
     "source_link": "Source Link",
     "file_deleted_or_moved": "File deleted or moved",
     "unknown_title": "Unknown Title",
     "size_lbl": "Size",
     "btn_restart": "Restart Now",
-    
+
     # صفحة الإعدادات (Settings Page)
     "settings_title": "Settings",
     "set_general": "General",
@@ -110,34 +110,34 @@ STRINGS = {
     "engine_checking": "Checking...",
     "engine_update_success": "Successfully updated to version {}!",
     "engine_update_fail": "Update failed: {}",
-    
+
     "theme_label": "Theme Mode:",
     "theme_system": "System",
     "theme_light": "Light",
     "theme_dark": "Dark",
-    
+
     "accent_label": "Accent Color:",
     "accent_orange": "Orange (Default)",
     "accent_blue": "Blue",
     "accent_purple": "Purple",
     "accent_green": "Green",
-    
+
     "font_label": "Font:",
     "btn_select_font": "Choose Font...",
     "scale_label": "Scaling:",
     "scale_auto": "Auto",
     "size_label": "Font Size:",
-    
+
     "path_label": "Save Path:",
     "path_downloads": "Save in Downloads",
     "path_always_ask": "Always Ask",
     "path_custom": "Custom",
     "btn_browse": "Browse...",
-    
+
     "speed_label": "Download Speed:",
     "speed_unlimited": "Unlimited",
     "speed_custom": "Custom",
-    
+
     "concurrent_label": "Concurrent Downloads:",
     "concurrent_custom": "Custom",
     "mix_limit_lbl": "Max videos from Mix/Auto Playlists:",
@@ -223,7 +223,7 @@ STRINGS = {
     "quality_fallback_tooltip": "Download the next best quality if the selected one is unavailable.",
     "embed_subtitles_tooltip": "Embed subtitle track into the video container.",
     "autoplay_subtitles_tooltip": "Set subtitle track to auto-play when opening the video.",
-    
+
     # Reports and network connection states
     "status_error_conn": "Connection lost! Check your internet connection.",
     "run_in_background_label": "Run in background",

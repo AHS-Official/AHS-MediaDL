@@ -9,17 +9,16 @@ Manages discovery, versioning, updating, and importing for:
 Compatible with Python development mode, PyInstaller, and Nuitka standalone.
 """
 
+import json
 import os
-import sys
 import shutil
 import subprocess
+import sys
 import urllib.request
-import json
-from typing import Optional, List, Tuple
 
-from utils.paths import get_app_root_dir, get_data_dir
 from utils.locales import tr
 from utils.logger import logger
+from utils.paths import get_app_root_dir, get_data_dir
 
 # Official Download Endpoints
 YT_DLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
@@ -59,7 +58,7 @@ class BinaryManager:
         return appdata_bin
 
     @classmethod
-    def get_binary_path(cls, binary_name: str) -> Optional[str]:
+    def get_binary_path(cls, binary_name: str) -> str | None:
         """
         Searches for a binary in order of priority:
         1. <app_root>/bin/
@@ -134,7 +133,7 @@ class BinaryManager:
         return cls.is_ffmpeg_available() and cls.is_yt_dlp_available()
 
     @classmethod
-    def get_missing_tools(cls) -> List[str]:
+    def get_missing_tools(cls) -> list[str]:
         """Returns a list of missing tool names."""
         missing = []
         if not cls.get_binary_path("ffmpeg"):
@@ -169,7 +168,7 @@ class BinaryManager:
         return tr("tools_version_unknown")
 
     @classmethod
-    def update_yt_dlp_binary(cls) -> Tuple[bool, str]:
+    def update_yt_dlp_binary(cls) -> tuple[bool, str]:
         """
         Updates yt-dlp ONLY in the app's own bin/ folder.
         - If yt-dlp exists in bin/: runs self-update (-U) on that copy.
@@ -216,7 +215,7 @@ class BinaryManager:
             return (False, str(e))
 
     @classmethod
-    def get_latest_yt_dlp_version(cls) -> Optional[str]:
+    def get_latest_yt_dlp_version(cls) -> str | None:
         """Fetches latest version tag of yt-dlp from GitHub releases."""
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
@@ -229,7 +228,7 @@ class BinaryManager:
             return None
 
     @classmethod
-    def get_latest_ffmpeg_version(cls) -> Optional[str]:
+    def get_latest_ffmpeg_version(cls) -> str | None:
         """Fetches latest version string of Gyan.dev FFmpeg release."""
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
@@ -241,7 +240,7 @@ class BinaryManager:
             return None
 
     @classmethod
-    def import_binaries_from_folder(cls, source_folder: str) -> Tuple[bool, List[str]]:
+    def import_binaries_from_folder(cls, source_folder: str) -> tuple[bool, list[str]]:
         """
         Copies any of ffmpeg.exe, ffprobe.exe, yt-dlp.exe found in source_folder
         into the preferred local bin directory.

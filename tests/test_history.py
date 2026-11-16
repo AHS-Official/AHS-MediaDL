@@ -1,7 +1,7 @@
-import os
-import unittest
 import tempfile
+import unittest
 from unittest.mock import patch
+
 from managers.history_manager import HistoryManager
 
 

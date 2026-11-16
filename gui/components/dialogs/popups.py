@@ -7,13 +7,20 @@ popups.py
   3. InteractiveToast   — إشعار تفاعلي عائم لروابط الحافظة
   4. NetworkStatsDialog — نافذة إحصائيات ورسم بياني للشبكة
 """
+from PyQt6.QtCore import QPropertyAnimation, Qt, QTimer
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
-    QFrame, QVBoxLayout, QHBoxLayout, QLabel,
-    QScrollArea, QProgressBar, QWidget, QPushButton,
-    QGraphicsDropShadowEffect, QApplication
+    QApplication,
+    QFrame,
+    QGraphicsDropShadowEffect,
+    QHBoxLayout,
+    QLabel,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation
-from PyQt6.QtGui import QPainter, QColor, QPen, QLinearGradient, QPainterPath
 
 from utils.locales import tr
 from utils.theme import hex_to_rgb
@@ -405,56 +412,56 @@ class NetworkChartWidget(QWidget):
         self.setFixedHeight(80)
         self.history = [0] * 60
         self.max_val = 1
-        
+
     def update_data(self, history):
         self.history = history
         self.max_val = max(max(history) if history else 1, 1024 * 10)
         self.update()
-        
+
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
+
         w = self.width()
         h = self.height()
-        
+
         painter.setPen(QPen(QColor(255, 255, 255, 20), 1, Qt.PenStyle.DashLine))
         painter.drawLine(0, h // 2, w, h // 2)
-        
+
         if not self.history:
             return
-            
+
         accent = QColor(self.theme_manager.get_accent_hex())
-        
+
         path = QPainterPath()
         fill_path = QPainterPath()
-        
+
         step_x = w / max(len(self.history) - 1, 1)
-        
+
         first_y = h - (self.history[0] / self.max_val) * h
         path.moveTo(0, first_y)
         fill_path.moveTo(0, h)
         fill_path.lineTo(0, first_y)
-        
+
         for i, val in enumerate(self.history):
             x = i * step_x
             y = h - (val / self.max_val) * h
             path.lineTo(x, y)
             fill_path.lineTo(x, y)
-            
+
         fill_path.lineTo(w, h)
         fill_path.closeSubpath()
-        
+
         gradient = QLinearGradient(0, 0, 0, h)
         accent_fill = QColor(accent)
         accent_fill.setAlpha(80)
         gradient.setColorAt(0.0, accent_fill)
         gradient.setColorAt(1.0, QColor(accent.red(), accent.green(), accent.blue(), 0))
-        
+
         painter.setBrush(gradient)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPath(fill_path)
-        
+
         pen = QPen(accent, 2)
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -471,20 +478,20 @@ class NetworkStatsDialog(QFrame):
         self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(300)
-        
+
         self._setup_ui()
-        
+
         self.update_timer = QTimer(self)
         self.update_timer.timeout.connect(self.refresh_stats)
-        
+
     def _setup_ui(self):
         accent_hex = self.theme_manager.get_accent_hex()
         is_dark = self.theme_manager.is_dark()
-        
+
         text_color = "white" if is_dark else "#0f172a"
         sub_text = "#94a3b8" if is_dark else "#64748b"
         line_color = "rgba(255, 255, 255, 0.1)" if is_dark else "rgba(0, 0, 0, 0.1)"
-        
+
         self.setStyleSheet(f"""
             QLabel {{
                 color: {text_color};
@@ -506,18 +513,18 @@ class NetworkStatsDialog(QFrame):
             }}
         """)
         self.setObjectName("NetworkStatsDialog")
-        
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(10)
-        
+
         header = QLabel(tr("network_stats_title"))
         header.setObjectName("Title")
         layout.addWidget(header)
-        
+
         self.chart = NetworkChartWidget(self, theme_manager=self.theme_manager)
         layout.addWidget(self.chart)
-        
+
         speeds_layout = QHBoxLayout()
         self.lbl_rx_speed = QLabel("↓ 0 KB/s")
         self.lbl_tx_speed = QLabel("↑ 0 KB/s")
@@ -528,12 +535,12 @@ class NetworkStatsDialog(QFrame):
         speeds_layout.addStretch()
         speeds_layout.addWidget(self.lbl_tx_speed)
         layout.addLayout(speeds_layout)
-        
+
         line = QFrame()
         line.setFixedHeight(1)
         line.setStyleSheet(f"background-color: {line_color}; border: none;")
         layout.addWidget(line)
-        
+
         session_layout = QHBoxLayout()
         lbl_sess = QLabel(tr("network_session"))
         lbl_sess.setObjectName("SubTitle")
@@ -543,7 +550,7 @@ class NetworkStatsDialog(QFrame):
         session_layout.addStretch()
         session_layout.addWidget(self.lbl_session_data)
         layout.addLayout(session_layout)
-        
+
         alltime_layout = QHBoxLayout()
         lbl_at = QLabel(tr("network_all_time"))
         lbl_at.setObjectName("SubTitle")
@@ -569,30 +576,30 @@ class NetworkStatsDialog(QFrame):
         self.chart.update_data(stats['rx_history'])
         self.lbl_rx_speed.setText(f"↓ {self.format_size(stats['rx_speed'])}/s")
         self.lbl_tx_speed.setText(f"↑ {self.format_size(stats['tx_speed'])}/s")
-        
+
         total_session = stats['session_rx'] + stats['session_tx']
         self.lbl_session_data.setText(self.format_size(total_session))
-        
+
         total_all_time = stats['all_time_rx'] + stats['all_time_tx']
         self.lbl_alltime_data.setText(self.format_size(total_all_time))
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        
+
         is_dark = self.theme_manager.is_dark()
-        
+
         if is_dark:
             bg_color = QColor(30, 41, 59, 250)
             border_color = QColor(255, 255, 255, 40)
         else:
             bg_color = QColor(248, 250, 252, 250)
             border_color = QColor(0, 0, 0, 40)
-            
+
         painter.setBrush(bg_color)
         painter.setPen(QPen(border_color, 1))
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 12, 12)
-    
+
     def showEvent(self, event):
         self.refresh_stats()
         self.update_timer.start(1000)

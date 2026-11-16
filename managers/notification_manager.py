@@ -1,6 +1,8 @@
-from utils.logger import logger
 import os
 from datetime import datetime
+
+from utils.logger import logger
+
 
 class NotificationManager:
     def __init__(self, settings_manager):
@@ -17,21 +19,22 @@ class NotificationManager:
             "read": False
         })
         self.has_unread_notifications = True
-        
+
         # Check if system tray notifications are enabled
         if self.settings.get("notifications", True) and tray_icon is not None:
             try:
-                from PyQt6.QtWidgets import QSystemTrayIcon
                 from PyQt6.QtGui import QIcon, QPixmap
+                from PyQt6.QtWidgets import QSystemTrayIcon
+
                 from utils.paths import resource_path
-                
+
                 qicon = None
                 if icon is not None:
                     if isinstance(icon, QPixmap) and not icon.isNull():
                         qicon = QIcon(icon)
                     elif isinstance(icon, QIcon) and not icon.isNull():
                         qicon = icon
-                
+
                 if qicon is None or qicon.isNull():
                     icon_path = resource_path(os.path.join('assets', 'icon.ico'))
                     if os.path.exists(icon_path):

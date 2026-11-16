@@ -1,9 +1,8 @@
 """Structural tests for the main-window controller extraction."""
 
 import ast
-from pathlib import Path
 import unittest
-
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MAIN_WINDOW_PATH = PROJECT_ROOT / "gui" / "main_window.py"

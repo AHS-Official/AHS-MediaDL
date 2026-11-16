@@ -3,6 +3,7 @@
 import os
 import sys
 
+
 def is_compiled() -> bool:
     """Returns True if the application is compiled (via Nuitka, PyInstaller, or frozen binary)."""
     return (

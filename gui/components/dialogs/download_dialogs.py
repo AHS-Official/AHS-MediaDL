@@ -5,20 +5,31 @@ QualitySelectionDialog  — dialog اختيار جودة تنزيل الفيدي
 PlaylistSelectionDialog — dialog اختيار مقاطع البلايليست للتنزيل
 """
 import os
-from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QLabel,
-                             QPushButton, QWidget,
-                             QFrame, QScrollArea, QProgressBar, QFileDialog, QMessageBox)
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
-from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
+from PyQt6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QFrame,
+    QLabel,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
 from gui.components.inspection_lifecycle import (
     cancel_inspection_worker,
     center_dialog_on_parent,
     show_inspection_error,
     start_inspection_worker,
 )
-from utils.locales import tr
+from gui.components.media_panels import PlaylistPanel, SingleVideoPanel
 from utils.file_filters import build_media_save_filters
+from utils.locales import tr
 
 
 class QualitySelectionDialog(QDialog):
@@ -57,10 +68,10 @@ class QualitySelectionDialog(QDialog):
         self.setLayoutDirection(self.main_app.layoutDirection())
 
         self.setStyleSheet(f"""
-            QDialog {{ 
+            QDialog {{
                 background-color: {bg_card};
-            }} 
-            QPushButton {{ 
+            }}
+            QPushButton {{
                 background-color: {bg_card};
                 border: 1px solid {border_color};
                 border-radius: 8px;
@@ -68,11 +79,11 @@ class QualitySelectionDialog(QDialog):
                 color: {text_color};
                 font-weight: bold;
                 font-size: 12px;
-            }} 
-            QPushButton:hover {{ 
+            }}
+            QPushButton:hover {{
                 background-color: rgba(59, 130, 246, 0.1);
                 border: 1px solid {accent};
-            }}  
+            }}
         """)
 
         self.main_layout = QVBoxLayout(self)
@@ -294,7 +305,7 @@ class QualitySelectionDialog(QDialog):
         if self.sub_cb.isVisible() and self.sub_cb.isChecked():
             sub_lang = self.sub_combo.currentData()
         thumb_pix = self.loaded_pixmap if self.loaded_pixmap else None
-        
+
         self.main_app.download_controller.create_download_card(
             url=self.url,
             title=self.title_label.toolTip(),
@@ -307,7 +318,7 @@ class QualitySelectionDialog(QDialog):
             thumbnail_pixmap=thumb_pix,
             thumbnail_url=getattr(self.preview_widget, "thumbnail_url", None)
         )
-        
+
         self.main_app.page_downloads.check_empty_state()
         self.main_app.download_manager.process_queue()
         self.accept()
@@ -494,7 +505,7 @@ class PlaylistSelectionDialog(QDialog):
     def on_inspect_success(self, title, image_data, entries):
         if len(entries) >= 200:
             reply = QMessageBox.warning(
-                self, 
+                self,
                 tr("warning"),
                 tr("playlist_large_warning").format(count=len(entries)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -609,7 +620,7 @@ class PlaylistSelectionDialog(QDialog):
             _sub_lang = None
             if is_playlist_sub:
                 _sub_lang = self.main_app.settings_manager.get("primary_sub_lang", "ar")
-                
+
             self.main_app.download_controller.create_download_card(
                 url=vid_url,
                 title=final_title,
@@ -622,7 +633,7 @@ class PlaylistSelectionDialog(QDialog):
                 thumbnail_pixmap=thumb_pixmap,
                 thumbnail_url=entry.get("thumbnail")
             )
-        
+
         # ── إصلاح A1: بدء التحميلات وإغلاق الـ dialog ──
         self.main_app.page_downloads.check_empty_state()
         self.main_app.download_manager.process_queue()
