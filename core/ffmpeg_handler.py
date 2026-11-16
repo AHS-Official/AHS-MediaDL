@@ -23,6 +23,7 @@ def get_binary_path(binary_name: str) -> str | None:
     3. إذا لم يجده، يبحث في متغيرات بيئة النظام (System PATH).
     """
     from services.binary_manager import BinaryManager
+
     return BinaryManager.get_binary_path(binary_name)
 
 
@@ -42,15 +43,19 @@ def get_media_duration_seconds(file_path: str) -> float:
     if not ffprobe or not file_path or not os.path.exists(file_path):
         return 0.0
     cmd = [
-        ffprobe, "-v", "error",
-        "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1",
+        ffprobe,
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
         file_path,
     ]
     try:
         run_kwargs = {}
-        if sys.platform == 'win32':
-            run_kwargs['creationflags'] = CREATE_NO_WINDOW
+        if sys.platform == "win32":
+            run_kwargs["creationflags"] = CREATE_NO_WINDOW
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, **run_kwargs)
         if res.returncode == 0 and res.stdout.strip():
             return float(res.stdout.strip())
@@ -163,29 +168,29 @@ def run_with_cancellation(
     """
     Runs a subprocess command in a non-blocking way, checking for cancellation and tracking FFmpeg progress.
     """
-    if 'stdout' not in kwargs:
-        kwargs['stdout'] = subprocess.DEVNULL
+    if "stdout" not in kwargs:
+        kwargs["stdout"] = subprocess.DEVNULL
 
     # Keep the FFmpeg stderr reader off the GUI/worker thread.
     if worker is not None and total_duration > 0:
-        if 'stderr' not in kwargs:
-            kwargs['stderr'] = subprocess.PIPE
+        if "stderr" not in kwargs:
+            kwargs["stderr"] = subprocess.PIPE
     else:
-        kwargs['stderr'] = subprocess.DEVNULL
+        kwargs["stderr"] = subprocess.DEVNULL
 
-    if 'text' not in kwargs and 'universal_newlines' not in kwargs:
-        kwargs['text'] = True
-    if sys.platform == 'win32' and 'creationflags' not in kwargs:
-        kwargs['creationflags'] = CREATE_NO_WINDOW
-    elif os.name != 'nt':
+    if "text" not in kwargs and "universal_newlines" not in kwargs:
+        kwargs["text"] = True
+    if sys.platform == "win32" and "creationflags" not in kwargs:
+        kwargs["creationflags"] = CREATE_NO_WINDOW
+    elif os.name != "nt":
         # Isolate each invocation so cancellation can also stop child processes.
-        kwargs['start_new_session'] = True
+        kwargs["start_new_session"] = True
 
     if cmd and "ffmpeg" in os.path.basename(cmd[0]).lower() and "-stats_period" not in cmd:
         cmd = [cmd[0], "-stats_period", "0.5"] + cmd[1:]
 
     process = subprocess.Popen(cmd, **kwargs)
-    time_pattern = re.compile(r'time=(\d+):(\d+):(\d+\.\d+|\d+)')
+    time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+|\d+)")
     last_pct = -1
     stderr_queue = queue.Queue() if worker is not None and total_duration > 0 else None
     stderr_thread = None
@@ -197,7 +202,7 @@ def run_with_cancellation(
                 if line in ("", b""):
                     break
                 if isinstance(line, bytes):
-                    line = line.decode('utf-8', errors='ignore')
+                    line = line.decode("utf-8", errors="ignore")
                 stderr_queue.put(line)
         except Exception:
             pass
@@ -219,7 +224,11 @@ def run_with_cancellation(
                         line = stderr_queue.get_nowait()
                         match = time_pattern.search(line)
                         if match:
-                            h, m, s = float(match.group(1)), float(match.group(2)), float(match.group(3))
+                            h, m, s = (
+                                float(match.group(1)),
+                                float(match.group(2)),
+                                float(match.group(3)),
+                            )
                             curr_sec = h * 3600 + m * 60 + s
                             pct = min(99, int((curr_sec / total_duration) * 100))
                             if pct != last_pct and pct >= 0:
@@ -260,6 +269,7 @@ def run_with_cancellation(
 
     return process
 
+
 def is_ffmpeg_available():
     """
     ترجع True إذا كان كل من ffmpeg و ffprobe متوفرين.
@@ -279,7 +289,7 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
                     continue
                 if entry.startswith(target_prefix):
                     ext = os.path.splitext(entry)[1].lower()
-                    if ext in ['.srt', '.vtt', '.ass']:
+                    if ext in [".srt", ".vtt", ".ass"]:
                         found_sub = full_path
                         break
         except Exception as e:
@@ -290,7 +300,7 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
             if found_sub != target_sub_path:
                 if os.path.exists(target_sub_path):
                     os.remove(target_sub_path)
-                if found_sub.endswith('.srt'):
+                if found_sub.endswith(".srt"):
                     os.rename(found_sub, target_sub_path)
                 else:
                     cmd = [ffmpeg_path, "-y", "-i", found_sub, target_sub_path]
@@ -300,16 +310,19 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
         except Exception as e:
             logger.error(f"Subtitle renaming/converting failed: {e}")
 
-def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check=None):
+
+def _convert_and_extract_audio(
+    worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check=None
+):
     actual_downloaded_file = None
-    for ext in ['.m4a', '.mp3', '.mka', '.aac', '.webm', '.ogg', '.wav']:
+    for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav"]:
         p_double = base_path + ext + ext
         if os.path.exists(p_double):
             actual_downloaded_file = p_double
             break
     if not actual_downloaded_file:
         if not os.path.exists(save_path):
-            for ext in ['.m4a', '.mp3', '.mka', '.aac', '.webm', '.ogg', '.wav']:
+            for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav"]:
                 p = base_path + ext
                 if os.path.exists(p):
                     actual_downloaded_file = p
@@ -320,7 +333,9 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
         target_ext = f".{audio_container}"
         final_audio_path = base_path + target_ext
         actual_ext = os.path.splitext(actual_downloaded_file)[1].lower()
-        is_same_format = actual_ext == target_ext or actual_downloaded_file.lower().endswith(target_ext.lower() + target_ext.lower())
+        is_same_format = actual_ext == target_ext or actual_downloaded_file.lower().endswith(
+            target_ext.lower() + target_ext.lower()
+        )
         if actual_downloaded_file != final_audio_path:
             if is_same_format:
                 try:
@@ -330,11 +345,25 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
                     save_path = final_audio_path
                 except Exception as e:
                     logger.error(f"Direct move failed, falling back to FFmpeg copy: {e}")
-                    cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "copy", final_audio_path]
+                    cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        actual_downloaded_file,
+                        "-c:a",
+                        "copy",
+                        final_audio_path,
+                    ]
                     try:
                         total_dur = get_media_duration_seconds(actual_downloaded_file)
                         status_prefix = tr("status_processing")
-                        res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                        res = run_with_cancellation(
+                            cmd,
+                            cancel_check=cancel_check,
+                            worker=worker,
+                            status_prefix=status_prefix,
+                            total_duration=total_dur,
+                        )
                         if res.returncode == 0 and os.path.exists(final_audio_path):
                             if os.path.exists(actual_downloaded_file):
                                 os.remove(actual_downloaded_file)
@@ -347,20 +376,66 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
                 if worker:
                     worker.status_signal.emit(status_prefix)
                 if audio_container == "mp3":
-                    cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "libmp3lame", "-q:a", "2", final_audio_path]
+                    cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        actual_downloaded_file,
+                        "-c:a",
+                        "libmp3lame",
+                        "-q:a",
+                        "2",
+                        final_audio_path,
+                    ]
                 elif audio_container == "m4a":
-                    cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "aac", final_audio_path]
+                    cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        actual_downloaded_file,
+                        "-c:a",
+                        "aac",
+                        final_audio_path,
+                    ]
                 else:
-                    cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "copy", final_audio_path]
+                    cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        actual_downloaded_file,
+                        "-c:a",
+                        "copy",
+                        final_audio_path,
+                    ]
                 try:
-                    res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                    res = run_with_cancellation(
+                        cmd,
+                        cancel_check=cancel_check,
+                        worker=worker,
+                        status_prefix=status_prefix,
+                        total_duration=total_dur,
+                    )
                     if res.returncode == 0 and os.path.exists(final_audio_path):
                         if os.path.exists(actual_downloaded_file):
                             os.remove(actual_downloaded_file)
                         save_path = final_audio_path
                     else:
-                        cmd = [ffmpeg_path, "-y", "-i", actual_downloaded_file, "-c:a", "copy", final_audio_path]
-                        res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                        cmd = [
+                            ffmpeg_path,
+                            "-y",
+                            "-i",
+                            actual_downloaded_file,
+                            "-c:a",
+                            "copy",
+                            final_audio_path,
+                        ]
+                        res = run_with_cancellation(
+                            cmd,
+                            cancel_check=cancel_check,
+                            worker=worker,
+                            status_prefix=status_prefix,
+                            total_duration=total_dur,
+                        )
                         if res.returncode == 0 and os.path.exists(final_audio_path):
                             if os.path.exists(actual_downloaded_file):
                                 os.remove(actual_downloaded_file)
@@ -369,7 +444,10 @@ def _convert_and_extract_audio(worker, base_path, save_path, audio_container, ff
                     logger.error(f"Audio container wrapping failed: {e}")
     return save_path
 
-def _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check=None):
+
+def _process_audio_subtitles(
+    worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check=None
+):
     total_dur = get_media_duration_seconds(save_path)
     status_prefix = tr("status_processing")
 
@@ -387,7 +465,13 @@ def _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audi
             preferred_sub_path = base_path + f".{audio_sub_format}"
             cmd = [ffmpeg_path, "-y", "-i", target_sub_path, preferred_sub_path]
             try:
-                res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                res = run_with_cancellation(
+                    cmd,
+                    cancel_check=cancel_check,
+                    worker=worker,
+                    status_prefix=status_prefix,
+                    total_duration=total_dur,
+                )
                 if res.returncode == 0 and os.path.exists(preferred_sub_path):
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
@@ -395,16 +479,23 @@ def _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audi
                 logger.error(f"Audio subtitle conversion failed: {e}")
     return save_path
 
+
 def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_check=None):
     if not os.path.exists(save_path):
-        for ext in ['.mp4', '.mkv', '.webm', '.flv']:
+        for ext in [".mp4", ".mkv", ".webm", ".flv"]:
             alt_path = base_path + ext
             if os.path.exists(alt_path):
                 total_dur = get_media_duration_seconds(alt_path)
                 status_prefix = tr("status_processing")
                 cmd = [ffmpeg_path, "-y", "-i", alt_path, "-c", "copy", save_path]
                 try:
-                    res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                    res = run_with_cancellation(
+                        cmd,
+                        cancel_check=cancel_check,
+                        worker=worker,
+                        status_prefix=status_prefix,
+                        total_duration=total_dur,
+                    )
                     if res.returncode == 0 and os.path.exists(save_path):
                         os.remove(alt_path)
                         break
@@ -412,30 +503,49 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
                     logger.error(f"Container copy conversion failed: {e}")
                 try:
                     import shutil
+
                     shutil.move(alt_path, save_path)
                     break
                 except Exception as e:
                     logger.error(f"Failed to move {alt_path} to {save_path}: {e}")
     return save_path
 
-def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, embed_subtitles, autoplay_subtitles, external_sub_format, ffmpeg_path, cancel_check=None):
+
+def _embed_subtitles_to_video(
+    worker,
+    base_path,
+    save_path,
+    target_sub_path,
+    embed_subtitles,
+    autoplay_subtitles,
+    external_sub_format,
+    ffmpeg_path,
+    cancel_check=None,
+):
     total_dur = get_media_duration_seconds(save_path)
     status_prefix = tr("status_processing")
     if embed_subtitles:
         if worker:
             worker.status_signal.emit(status_prefix)
-        ext = os.path.splitext(save_path)[1].lower().replace('.', '')
+        ext = os.path.splitext(save_path)[1].lower().replace(".", "")
         temp_output = save_path + ".temp" + os.path.splitext(save_path)[1]
         cmd = [
-            ffmpeg_path, "-y",
-            "-i", save_path,
-            "-i", target_sub_path,
-            "-map", "0", "-map", "1:s?",
-            "-c", "copy"
+            ffmpeg_path,
+            "-y",
+            "-i",
+            save_path,
+            "-i",
+            target_sub_path,
+            "-map",
+            "0",
+            "-map",
+            "1:s?",
+            "-c",
+            "copy",
         ]
-        if ext in ['mp4', 'mov']:
+        if ext in ["mp4", "mov"]:
             cmd += ["-c:s", "mov_text"]
-        elif ext == 'webm':
+        elif ext == "webm":
             cmd += ["-c:s", "webvtt"]
         else:
             cmd += ["-c:s", "srt"]
@@ -443,7 +553,13 @@ def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, emb
             cmd += ["-disposition:s:0", "default"]
         cmd.append(temp_output)
         try:
-            res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+            res = run_with_cancellation(
+                cmd,
+                cancel_check=cancel_check,
+                worker=worker,
+                status_prefix=status_prefix,
+                total_duration=total_dur,
+            )
             if res.returncode == 0 and os.path.exists(temp_output):
                 if os.path.exists(save_path):
                     os.remove(save_path)
@@ -463,7 +579,13 @@ def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, emb
             preferred_sub_path = base_path + f".{external_sub_format}"
             cmd = [ffmpeg_path, "-y", "-i", target_sub_path, preferred_sub_path]
             try:
-                res = run_with_cancellation(cmd, cancel_check=cancel_check, worker=worker, status_prefix=status_prefix, total_duration=total_dur)
+                res = run_with_cancellation(
+                    cmd,
+                    cancel_check=cancel_check,
+                    worker=worker,
+                    status_prefix=status_prefix,
+                    total_duration=total_dur,
+                )
                 if res.returncode == 0 and os.path.exists(preferred_sub_path):
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
@@ -471,7 +593,10 @@ def _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, emb
                 logger.error(f"Video subtitle conversion failed: {e}")
     return save_path
 
-def process_download_post_processing(worker, save_path, sub_lang, format_code, *, settings: SettingsProvider, cancel_check=None):
+
+def process_download_post_processing(
+    worker, save_path, sub_lang, format_code, *, settings: SettingsProvider, cancel_check=None
+):
     """
     يقوم بمعالجة ودمج ملفات الترجمة وتحويل الصيغ للصوت والفيديو باستخدام FFmpeg بعد اكتمال التنزيل.
     يقوم بتحديث واجهة المستخدم عبر إرسال إشارات الحالة من خلال الـ worker الممرر.
@@ -490,8 +615,9 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
         if worker:
             if os.path.exists(target_sub_path):
                 worker.subtitle_status = "downloaded"
-                if not hasattr(worker, 'downloaded_sub_lang'):
+                if not hasattr(worker, "downloaded_sub_lang"):
                     from utils.subtitles import get_full_language_name
+
                     worker.downloaded_sub_lang = get_full_language_name(sub_lang)
             else:
                 worker.subtitle_status = "failed"
@@ -503,12 +629,34 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
     audio_container = settings.get("audio_container", "mp3")
 
     if format_code.startswith("audio:"):
-        save_path = _convert_and_extract_audio(worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check)
+        save_path = _convert_and_extract_audio(
+            worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check
+        )
         if sub_lang and os.path.exists(target_sub_path):
-            save_path = _process_audio_subtitles(worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check)
+            save_path = _process_audio_subtitles(
+                worker,
+                base_path,
+                save_path,
+                target_sub_path,
+                audio_sub_format,
+                ffmpeg_path,
+                cancel_check,
+            )
     else:
-        save_path = _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_check)
+        save_path = _convert_video_container(
+            worker, base_path, save_path, ffmpeg_path, cancel_check
+        )
         if sub_lang and os.path.exists(target_sub_path):
-            save_path = _embed_subtitles_to_video(worker, base_path, save_path, target_sub_path, embed_subtitles, autoplay_subtitles, external_sub_format, ffmpeg_path, cancel_check)
+            save_path = _embed_subtitles_to_video(
+                worker,
+                base_path,
+                save_path,
+                target_sub_path,
+                embed_subtitles,
+                autoplay_subtitles,
+                external_sub_format,
+                ffmpeg_path,
+                cancel_check,
+            )
 
     return save_path

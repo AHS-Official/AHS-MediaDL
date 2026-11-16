@@ -21,9 +21,7 @@ _BACKUP_COUNT = 2
 def _get_application_data_directory() -> Path:
     """Return the same writable data directory used by the application."""
     is_compiled = (
-        getattr(sys, "frozen", False)
-        or hasattr(sys, "__compiled__")
-        or "__compiled__" in globals()
+        getattr(sys, "frozen", False) or hasattr(sys, "__compiled__") or "__compiled__" in globals()
     )
     if not is_compiled:
         return Path(__file__).resolve().parents[1]

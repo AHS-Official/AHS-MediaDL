@@ -34,9 +34,7 @@ class SidebarNavButton(QPushButton):
 
     def _contents_rect(self):
         """Use the full button width, inset only by our explicit horizontal padding."""
-        contents = self.rect().adjusted(
-            self.CONTENT_PADDING, 0, -self.CONTENT_PADDING, 0
-        )
+        contents = self.rect().adjusted(self.CONTENT_PADDING, 0, -self.CONTENT_PADDING, 0)
         return contents if not contents.isEmpty() else self.rect()
 
     def _content_geometry(self, contents_rect: QRect):
@@ -65,16 +63,20 @@ class SidebarNavButton(QPushButton):
             text_left = contents_rect.left()
             text_right = icon_x - self.CONTENT_GAP - 1
             text_rect = QRect(
-                text_left, contents_rect.top(),
-                max(0, text_right - text_left + 1), contents_rect.height(),
+                text_left,
+                contents_rect.top(),
+                max(0, text_right - text_left + 1),
+                contents_rect.height(),
             )
         else:
             icon_x = contents_rect.left()
             text_left = icon_x + icon_width + self.CONTENT_GAP
             text_right = contents_rect.right()
             text_rect = QRect(
-                text_left, contents_rect.top(),
-                max(0, text_right - text_left + 1), contents_rect.height(),
+                text_left,
+                contents_rect.top(),
+                max(0, text_right - text_left + 1),
+                contents_rect.height(),
             )
 
         return QRect(icon_x, icon_y, icon_width, icon_height), text_rect
@@ -87,9 +89,7 @@ class SidebarNavButton(QPushButton):
         painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
 
         # Keep the native/QSS button surface, hover, pressed, and checked states.
-        self.style().drawControl(
-            QStyle.ControlElement.CE_PushButtonBevel, option, painter, self
-        )
+        self.style().drawControl(QStyle.ControlElement.CE_PushButtonBevel, option, painter, self)
 
         # Do not use SE_PushButtonContents here: some platform styles return a
         # content rect sized around the default icon/text group rather than the
@@ -109,8 +109,7 @@ class SidebarNavButton(QPushButton):
             painter.setFont(self.font())
             painter.setPen(self.palette().color(self.foregroundRole()))
             painter.setLayoutDirection(
-                Qt.LayoutDirection.RightToLeft if is_rtl
-                else Qt.LayoutDirection.LeftToRight
+                Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
             )
 
             # Avoid AlignRight/AlignLeft flags here. Some Qt platform styles
@@ -131,17 +130,11 @@ class SidebarNavButton(QPushButton):
         if available_width <= 0:
             return text_rect.left(), text_rect.top(), ""
 
-        elide_mode = (
-            Qt.TextElideMode.ElideLeft if is_rtl
-            else Qt.TextElideMode.ElideRight
-        )
+        elide_mode = Qt.TextElideMode.ElideLeft if is_rtl else Qt.TextElideMode.ElideRight
         display_text = font_metrics.elidedText(text, elide_mode, available_width)
         text_width = min(font_metrics.horizontalAdvance(display_text), available_width)
 
-        text_x = (
-            text_rect.right() - text_width + 1 if is_rtl
-            else text_rect.left()
-        )
+        text_x = text_rect.right() - text_width + 1 if is_rtl else text_rect.left()
         text_baseline = (
             text_rect.top()
             + (text_rect.height() - font_metrics.height()) // 2
@@ -151,7 +144,6 @@ class SidebarNavButton(QPushButton):
 
 
 class ToggleSwitch(QAbstractButton):
-
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -172,11 +164,10 @@ class ToggleSwitch(QAbstractButton):
             self.update()
 
     @pyqtProperty(float)
-
     def thumb_position(self):
         return self._thumb_position
-    @thumb_position.setter
 
+    @thumb_position.setter
     def thumb_position(self, pos):
         self._thumb_position = pos
         self.update()
@@ -192,7 +183,9 @@ class ToggleSwitch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         _off_color = "#475569" if self.theme_manager.is_dark() else "#cbd5e1"
-        track_color = QColor(self.theme_manager.get_accent_hex()) if self.isChecked() else QColor(_off_color)
+        track_color = (
+            QColor(self.theme_manager.get_accent_hex()) if self.isChecked() else QColor(_off_color)
+        )
         if not self.isEnabled():
             track_color = QColor(128, 128, 128, 60)
         painter.setBrush(QBrush(track_color))
@@ -204,8 +197,8 @@ class ToggleSwitch(QAbstractButton):
         painter.setBrush(QBrush(thumb_color))
         painter.drawEllipse(int(self._thumb_position), 3, 16, 16)
 
-class NotificationBellButton(QPushButton):
 
+class NotificationBellButton(QPushButton):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(32, 32)
@@ -253,7 +246,14 @@ class NotificationBellButton(QPushButton):
             painter.setPen(Qt.PenStyle.NoPen)
             center_x = self.width() - 6.5
             center_y = 5.5
-            painter.drawEllipse(QRectF(center_x - self.pulse_radius, center_y - self.pulse_radius, self.pulse_radius * 2, self.pulse_radius * 2))
+            painter.drawEllipse(
+                QRectF(
+                    center_x - self.pulse_radius,
+                    center_y - self.pulse_radius,
+                    self.pulse_radius * 2,
+                    self.pulse_radius * 2,
+                )
+            )
             dot_color = QColor("#ef4444")
             painter.setBrush(QBrush(dot_color))
             painter.drawEllipse(QRectF(center_x - 3.0, center_y - 3.0, 6.0, 6.0))
@@ -267,8 +267,8 @@ class NotificationBellButton(QPushButton):
         super().hideEvent(event)
         self.pulse_timer.stop()
 
-class DownloadProgressButton(QPushButton):
 
+class DownloadProgressButton(QPushButton):
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -303,13 +303,16 @@ class DownloadProgressButton(QPushButton):
             span_angle = -int(self.percentage * 3.6 * 16)
             painter.drawArc(2, 2, 28, 28, 90 * 16, span_angle)
 
+
 class NetworkSpeedWidget(QPushButton):
     """
     مكون ذكي في الشريط العلوي يعرض حالة شبكة الإنترنت (Wi-Fi / Wi-Fi Off)
     وقراءة السرعة الحية للمستهلك الإجمالي للتطبيق (0 KB/s, 1.5 MB/s, Offline).
     """
 
-    def __init__(self, parent=None, settings_provider: SettingsProvider | None = None, theme_manager=None):
+    def __init__(
+        self, parent=None, settings_provider: SettingsProvider | None = None, theme_manager=None
+    ):
         super().__init__(parent)
         self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
         if theme_manager is None:
@@ -320,7 +323,10 @@ class NetworkSpeedWidget(QPushButton):
         self.setFixedHeight(30)
         self.setFlat(True)
         from utils.locales import resolve_lang
-        language = self.settings_provider.get("language", "system") if self.settings_provider else "system"
+
+        language = (
+            self.settings_provider.get("language", "system") if self.settings_provider else "system"
+        )
         _lang = resolve_lang(language)
         if _lang == "ar":
             self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
@@ -332,10 +338,12 @@ class NetworkSpeedWidget(QPushButton):
 
     def update_style(self):
         from gui.icons import get_colored_icon
+
         accent_hex = self.theme_manager.get_accent_hex()
 
         if self.is_connected:
             from utils.formatting import hex_to_rgba
+
             icon = get_colored_icon("assets/icons/wifi.svg", accent_hex)
             self.setStyleSheet(f"""
                 QPushButton#NetworkSpeedWidget {{
@@ -373,7 +381,8 @@ class NetworkSpeedWidget(QPushButton):
 
     def update_speed(self, is_connected, speed_bytes_per_sec):
         from utils.locales import tr
-        if getattr(self, '_last_connected', None) != is_connected:
+
+        if getattr(self, "_last_connected", None) != is_connected:
             self._last_connected = is_connected
             self.is_connected = is_connected
             self.update_style()
@@ -388,7 +397,7 @@ class NetworkSpeedWidget(QPushButton):
         if speed_bytes_per_sec <= 0:
             self.current_speed_str = ""
             self.setText("")
-            self.setToolTip(tr('network_online_tooltip'))
+            self.setToolTip(tr("network_online_tooltip"))
         else:
             kb = speed_bytes_per_sec / 1024
             mb = kb / 1024

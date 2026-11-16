@@ -102,6 +102,7 @@ def format_views(view_count):
     except Exception:
         return str(view_count)
 
+
 class LoadingSpinner(QWidget):
     def __init__(self, size=24, color="#3b82f6", parent=None):
         super().__init__(parent)
@@ -141,8 +142,8 @@ class LoadingSpinner(QWidget):
             painter.drawLine(0, int(self.width() / 4), 0, int(self.width() / 2) - 2)
             painter.rotate(30)
 
-class ResponsiveImage(QLabel):
 
+class ResponsiveImage(QLabel):
     def __init__(self, min_height=120, spinner_size=28, theme_manager=None):
         super().__init__()
         if theme_manager is None:
@@ -156,7 +157,9 @@ class ResponsiveImage(QLabel):
         _dark = self.theme_manager.is_dark()
         _bg = "#1e293b" if _dark else "#e2e8f0"
         _border = "#334155" if _dark else "#cbd5e1"
-        self.setStyleSheet(f"background-color: {_bg}; border-radius: 8px; border: 1px solid {_border};")
+        self.setStyleSheet(
+            f"background-color: {_bg}; border-radius: 8px; border: 1px solid {_border};"
+        )
 
         self.spinner = LoadingSpinner(size=spinner_size, color="#3b82f6", parent=self)
         self.spinner.hide()
@@ -171,7 +174,7 @@ class ResponsiveImage(QLabel):
 
     def paintEvent(self, event):
         super().paintEvent(event)
-        if hasattr(self, '_duration_text') and self._duration_text:
+        if hasattr(self, "_duration_text") and self._duration_text:
             from PyQt6.QtCore import QRect
             from PyQt6.QtGui import QColor, QPainter
 
@@ -179,7 +182,9 @@ class ResponsiveImage(QLabel):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
             if self._pixmap and not self._pixmap.isNull() and not self.size().isEmpty():
-                scaled_size = self._pixmap.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio).size()
+                scaled_size = self._pixmap.scaled(
+                    self.size(), Qt.AspectRatioMode.KeepAspectRatio
+                ).size()
                 x = (self.width() - scaled_size.width()) // 2
                 y = (self.height() - scaled_size.height()) // 2
                 w = scaled_size.width()
@@ -246,11 +251,15 @@ class ResponsiveImage(QLabel):
 
     def update_image(self):
         if self._pixmap and not self._pixmap.isNull() and not self.size().isEmpty():
-            scaled = self._pixmap.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            scaled = self._pixmap.scaled(
+                self.size(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
             super().setPixmap(scaled)
 
-class ElidedLabel(QLabel):
 
+class ElidedLabel(QLabel):
     def __init__(self, text="", parent=None):
         super().__init__(text, parent)
         self._full_text = text
@@ -277,8 +286,10 @@ class ElidedLabel(QLabel):
         elided = metrics.elidedText(self._full_text, Qt.TextElideMode.ElideRight, self.width())
         painter.drawText(self.rect(), self.alignment(), elided)
 
+
 class PulsingGlowRing(QWidget):
     """حلقة glow متحركة بهدوء حول الأيقونة بلون الأكسنت."""
+
     def __init__(self, size=96, accent="#3b82f6", parent=None):
         super().__init__(parent)
         self.setFixedSize(size, size)
@@ -307,6 +318,7 @@ class PulsingGlowRing(QWidget):
 
     def paintEvent(self, event):
         from PyQt6.QtGui import QColor, QPainter, QPen
+
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QColor(self._accent)
@@ -321,7 +333,12 @@ class PulsingGlowRing(QWidget):
         c2.setAlpha(self._alpha // 4)
         painter.setBrush(c2)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawEllipse(margin + 4, margin + 4, self.width() - 2 * (margin + 4), self.height() - 2 * (margin + 4))
+        painter.drawEllipse(
+            margin + 4,
+            margin + 4,
+            self.width() - 2 * (margin + 4),
+            self.height() - 2 * (margin + 4),
+        )
 
     def showEvent(self, event):
         if not self._timer.isActive():
@@ -333,9 +350,11 @@ class PulsingGlowRing(QWidget):
             self._timer.stop()
         super().hideEvent(event)
 
-class EmptyStateWidget(QWidget):
 
-    def __init__(self, icon_path, title, subtitle="", parent=None, image_path=None, theme_manager=None):
+class EmptyStateWidget(QWidget):
+    def __init__(
+        self, icon_path, title, subtitle="", parent=None, image_path=None, theme_manager=None
+    ):
         super().__init__(parent)
         if theme_manager is None:
             raise ValueError("EmptyStateWidget requires a theme manager")
@@ -376,7 +395,9 @@ class EmptyStateWidget(QWidget):
         self.icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.icon_label.setFixedSize(96, 96)
         self.icon_label.setStyleSheet("background: transparent;")
-        pixmap = get_colored_icon(icon_path, self.theme_manager.get_theme_color()).pixmap(QSize(52, 52))
+        pixmap = get_colored_icon(icon_path, self.theme_manager.get_theme_color()).pixmap(
+            QSize(52, 52)
+        )
         self.icon_label.setPixmap(pixmap)
 
         container_layout.addWidget(self.icon_stack, 0, Qt.AlignmentFlag.AlignCenter)
@@ -388,7 +409,9 @@ class EmptyStateWidget(QWidget):
         title_font.setBold(True)
         title_font.setPointSize(title_font.pointSize() + 4)
         self.title_label.setFont(title_font)
-        self.title_label.setStyleSheet(f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;")
+        self.title_label.setStyleSheet(
+            f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;"
+        )
         container_layout.addWidget(self.title_label)
 
         # ── Subtitle ─────────────────────────────────────────────────────────
@@ -396,7 +419,9 @@ class EmptyStateWidget(QWidget):
             self.subtitle_label = QLabel(subtitle)
             self.subtitle_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.subtitle_label.setWordWrap(True)
-            self.subtitle_label.setStyleSheet("color: #64748b; background: transparent; font-size: 12px; line-height: 1.5;")
+            self.subtitle_label.setStyleSheet(
+                "color: #64748b; background: transparent; font-size: 12px; line-height: 1.5;"
+            )
             container_layout.addWidget(self.subtitle_label)
 
         # ── Action button placeholder (added via set_action) ─────────────────
@@ -427,7 +452,9 @@ class EmptyStateWidget(QWidget):
         if hint_text:
             self._hint_lbl = QLabel(hint_text)
             self._hint_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self._hint_lbl.setStyleSheet("color: #475569; background: transparent; font-size: 11px;")
+            self._hint_lbl.setStyleSheet(
+                "color: #475569; background: transparent; font-size: 11px;"
+            )
             self._btn_area.addWidget(self._hint_lbl, 0, Qt.AlignmentFlag.AlignCenter)
 
     def _update_action_button_style(self):
@@ -457,9 +484,9 @@ class EmptyStateWidget(QWidget):
     def show_loading(self, loading_title=""):
         if loading_title:
             self.title_label.setText(loading_title)
-        if hasattr(self, 'subtitle_label'):
+        if hasattr(self, "subtitle_label"):
             self.subtitle_label.hide()
-        if hasattr(self, 'icon_stack'):
+        if hasattr(self, "icon_stack"):
             self.icon_stack.hide()
         self.icon_label.hide()
         self.glow_ring.hide()
@@ -469,33 +496,39 @@ class EmptyStateWidget(QWidget):
     def hide_loading(self):
         self.spinner.stop()
         self.spinner.hide()
-        if hasattr(self, 'icon_stack'):
+        if hasattr(self, "icon_stack"):
             self.icon_stack.show()
         self.icon_label.show()
         self.glow_ring.show()
-        pixmap = get_colored_icon(self.icon_path, self.theme_manager.get_theme_color()).pixmap(QSize(52, 52))
+        pixmap = get_colored_icon(self.icon_path, self.theme_manager.get_theme_color()).pixmap(
+            QSize(52, 52)
+        )
         self.icon_label.setPixmap(pixmap)
-        if hasattr(self, 'original_title'):
+        if hasattr(self, "original_title"):
             self.title_label.setText(self.original_title)
-        if hasattr(self, 'original_subtitle') and hasattr(self, 'subtitle_label'):
+        if hasattr(self, "original_subtitle") and hasattr(self, "subtitle_label"):
             self.subtitle_label.setText(self.original_subtitle)
             self.subtitle_label.show()
 
     def update_icon_color(self, icon_path, icon_color):
         self.icon_path = icon_path
-        if hasattr(self, 'icon_label') and self.icon_label is not None:
+        if hasattr(self, "icon_label") and self.icon_label is not None:
             pixmap = get_colored_icon(icon_path, icon_color).pixmap(QSize(52, 52))
             self.icon_label.setPixmap(pixmap)
 
     def update_accent_color(self):
         acc = self.theme_manager.get_accent_hex()
         self.spinner.color = acc
-        self.title_label.setStyleSheet(f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;")
+        self.title_label.setStyleSheet(
+            f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;"
+        )
         self.glow_ring.set_accent(acc)
         self._update_action_button_style()
 
+
 class MultiLineElidedLabel(QLabel):
     """Label يعرض نصاً يلتف حتى سطرين كحد أقصى، ويضع نقاط الحذف (...) في النهاية."""
+
     def __init__(self, text="", parent=None):
         super().__init__(text, parent)
         self._full_text = text
@@ -550,7 +583,7 @@ class MultiLineElidedLabel(QLabel):
                 elided = metrics.elidedText(remaining_text, Qt.TextElideMode.ElideRight, width)
                 rendered.append(elided)
             else:
-                rendered.append(self._full_text[start:start+length])
+                rendered.append(self._full_text[start : start + length])
 
         self._cache_key = current_key
         self._cached_lines = rendered
@@ -565,7 +598,6 @@ class MultiLineElidedLabel(QLabel):
     def minimumSizeHint(self):
         metrics = self.fontMetrics()
         return QSize(50, metrics.lineSpacing())
-
 
     def paintEvent(self, event):
         painter = QPainter(self)

@@ -57,7 +57,7 @@ def run_main_app_mode() -> None:
     register_protocol_handler()
     create_linux_desktop_entry()
     register_start_menu_shortcut()
-    set_app_user_model_id('AHS-MediaDL')
+    set_app_user_model_id("AHS-MediaDL")
 
     from app.application_services import (
         create_application_services,
@@ -69,6 +69,7 @@ def run_main_app_mode() -> None:
     settings_manager, theme_manager = create_bootstrap_services()
 
     from utils.locales import set_current_language
+
     set_current_language(settings_manager.get("language", "system"))
 
     # Import GUI modules only after the saved language is activated.
@@ -86,7 +87,9 @@ def run_main_app_mode() -> None:
                 cli_arg = arg
                 break
 
-    ipc_payload = cli_arg.encode('utf-8') if cli_arg else (b"PING" if "--startup" in sys.argv else b"RESTORE")
+    ipc_payload = (
+        cli_arg.encode("utf-8") if cli_arg else (b"PING" if "--startup" in sys.argv else b"RESTORE")
+    )
     if send_ipc_message(SERVER_NAME, ipc_payload, timeout=300):
         sys.exit(0)
 
@@ -96,10 +99,12 @@ def run_main_app_mode() -> None:
 
     # Check and setup essential binaries (FFmpeg, ffprobe, yt-dlp) if missing
     from services.binary_manager import BinaryManager
+
     if not BinaryManager.are_all_tools_available() and "--startup" not in sys.argv:
         from PyQt6.QtWidgets import QDialog
 
         from gui.components.dialogs.setup_dialog import SetupDialog
+
         setup = SetupDialog(theme_manager=theme_manager)
         if setup.exec() != QDialog.DialogCode.Accepted:
             if not BinaryManager.are_all_tools_available():
@@ -111,7 +116,7 @@ def run_main_app_mode() -> None:
     def on_new_connection() -> None:
         client_socket = server.nextPendingConnection()
         if client_socket and client_socket.waitForReadyRead(300):
-            data = client_socket.readAll().data().decode('utf-8', errors='replace').strip()
+            data = client_socket.readAll().data().decode("utf-8", errors="replace").strip()
             if data == "TOGGLE":
                 ex.toggle_window_visibility()
             elif data == "RESTORE":
@@ -134,6 +139,7 @@ def run_main_app_mode() -> None:
         ex.show()
     else:
         from utils.platform import trim_working_set_memory
+
         QTimer.singleShot(1000, trim_working_set_memory)
 
     sys.exit(app.exec())
