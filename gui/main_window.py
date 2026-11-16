@@ -12,7 +12,7 @@ from gui.components.buttons import (
     DownloadProgressButton, NotificationBellButton, NetworkSpeedWidget,
     SidebarNavButton,
 )
-from gui.components.dialogs import NotificationsPopup, DownloadsPopup, InteractiveToast
+from gui.components.dialogs import NotificationsPopup, DownloadsPopup
 from gui.controllers.window_tray_controller import WindowTrayController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
@@ -284,7 +284,7 @@ class VideoDownloader(QWidget):
                 os.remove(inc_file)
                 return
 
-            from utils.download_recovery import should_restore_manual_pause
+            from core.downloads.recovery import should_restore_manual_pause
 
             self.navigation_controller.change_page(1)
 

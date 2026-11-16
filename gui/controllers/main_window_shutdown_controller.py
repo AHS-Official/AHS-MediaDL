@@ -91,7 +91,7 @@ class MainWindowShutdownController:
         # Save truly incomplete downloads before cancellation changes their state.
         incomplete = []
         from gui.components.cards import DownloadCard
-        from utils.download_recovery import get_persisted_pause_reason
+        from core.downloads.recovery import get_persisted_pause_reason
         for i in range(window.cards_layout.count()):
             item = window.cards_layout.itemAt(i)
             if item:

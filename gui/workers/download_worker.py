@@ -7,7 +7,7 @@ import threading
 from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
-from utils.download_state import DownloadState
+from core.downloads.state import DownloadState
 from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
 from utils.subtitles import get_full_language_name, resolve_best_subtitle
 from utils.logger import logger

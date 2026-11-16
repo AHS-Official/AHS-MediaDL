@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from utils.download_recovery import (
+from core.downloads.recovery import (
     get_persisted_pause_reason,
     should_restore_manual_pause,
 )

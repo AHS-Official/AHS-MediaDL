@@ -1,4 +1,4 @@
-"""Helpers for preserving download state across application restarts."""
+"""Pure recovery rules for interrupted downloads."""
 
 from typing import Any
 

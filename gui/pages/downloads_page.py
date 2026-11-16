@@ -7,7 +7,6 @@ downloads_page.py
   - شاشة فارغة تفاعلية ذكية مع كشف الحافظة وزر التحميل السريع.
 """
 
-import os
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QScrollArea, QLabel, QFrame, QApplication
@@ -18,7 +17,7 @@ from gui.components.common import EmptyStateWidget
 from utils.locales import tr
 from gui.icons import get_colored_icon
 from utils.theme import hex_to_rgb
-from utils.download_state import is_download_card_finished
+from gui.download_state import is_download_card_finished
 
 
 class DownloadsPage(QWidget):

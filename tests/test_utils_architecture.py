@@ -34,6 +34,41 @@ class TestUtilsArchitecture(unittest.TestCase):
 
         self.assertEqual(violations, [], "Utility layer has outward dependencies:\n" + "\n".join(violations))
 
+    def test_download_domain_logic_is_not_kept_in_utils(self):
+        misplaced_modules = (
+            "download_queue.py",
+            "download_state.py",
+            "download_recovery.py",
+        )
+        for filename in misplaced_modules:
+            with self.subTest(filename=filename):
+                self.assertFalse((ROOT / "utils" / filename).exists())
+
+        expected_modules = (
+            ROOT / "core" / "downloads" / "state.py",
+            ROOT / "core" / "downloads" / "recovery.py",
+            ROOT / "managers" / "download_queue.py",
+            ROOT / "gui" / "download_state.py",
+        )
+        for module_path in expected_modules:
+            with self.subTest(module=module_path.relative_to(ROOT)):
+                self.assertTrue(module_path.is_file())
+
+    def test_download_domain_core_remains_qt_free(self):
+        for path in (ROOT / "core" / "downloads").rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    modules = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    modules = [node.module]
+                else:
+                    continue
+                self.assertFalse(
+                    any(name == "PyQt6" or name.startswith("PyQt6.") for name in modules),
+                    f"{path.relative_to(ROOT)} imports Qt directly",
+                )
+
     def test_mixed_helpers_module_has_been_removed(self):
         self.assertFalse((ROOT / "utils/helpers.py").exists())
         legacy_module = "utils" + "." + "helpers"

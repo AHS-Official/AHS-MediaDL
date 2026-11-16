@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.components.common import ElidedLabel
-from utils.download_state import DownloadState
+from core.downloads.state import DownloadState
 from gui.icons import get_colored_icon
 from utils.locales import tr
 

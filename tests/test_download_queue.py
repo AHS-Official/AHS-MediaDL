@@ -1,6 +1,6 @@
 import unittest
 
-from utils.download_queue import get_worker_queue_action, take_next_startable_worker
+from managers.download_queue import get_worker_queue_action, take_next_startable_worker
 
 
 class FakeWorker:

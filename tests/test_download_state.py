@@ -1,6 +1,7 @@
 import unittest
 
-from utils.download_state import DownloadState, is_download_card_finished
+from core.downloads.state import DownloadState
+from gui.download_state import is_download_card_finished
 
 
 class TestDownloadCardFinishedState(unittest.TestCase):

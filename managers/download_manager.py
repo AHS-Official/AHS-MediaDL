@@ -1,7 +1,7 @@
 import os
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6 import sip
-from utils.download_queue import take_next_startable_worker
+from managers.download_queue import take_next_startable_worker
 
 class DownloadManager(QObject):
     queue_updated = pyqtSignal()
