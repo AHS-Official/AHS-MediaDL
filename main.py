@@ -1,38 +1,13 @@
 """AHS-MediaDL - Main entry point."""
-import sys
 import logging
-from pathlib import Path
+import sys
+
+from app.logging_config import configure_logging
 
 
 def _setup_early_logging() -> None:
-    """Sets up logging before any application code runs."""
-    try:
-        from utils.helpers import get_data_path
-        log_dir = Path(get_data_path("logs"))
-    except Exception:
-        log_dir = Path(__file__).parent / "logs"
-
-    try:
-        log_dir.mkdir(parents=True, exist_ok=True)
-    except Exception:
-        pass
-
-    log_file = log_dir / "app_errors.log"
-
-    handlers = [logging.StreamHandler()]
-    try:
-        from logging.handlers import RotatingFileHandler
-        handlers.append(
-            RotatingFileHandler(log_file, maxBytes=5 * 1024 * 1024, backupCount=2, encoding="utf-8")
-        )
-    except Exception:
-        pass
-
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        handlers=handlers,
-    )
+    """Configure the application's single logging pipeline before startup."""
+    configure_logging()
 
 
 def _install_excepthook() -> None:
