@@ -35,10 +35,16 @@ def test_ytdlp_cli_args_uses_injected_cookie_settings():
 
     settings = SettingsStub({"cookies_type": "chrome"})
     with (
-        patch("core.ffmpeg_handler.get_binary_path", return_value=None),
+        patch(
+            "services.yt_dlp_service.BinaryManager.get_binary_path",
+            return_value=None,
+        ) as binary_lookup,
         patch("services.yt_dlp_service.shutil.which", return_value=None),
     ):
         args = get_ytdlp_cli_args(settings)
+
+    for runtime in ("deno", "node", "bun", "quickjs"):
+        binary_lookup.assert_any_call(runtime)
 
     assert args[0:2] == ["--no-colors", "--no-warnings"]
     assert args[2:4] == ["--cookies-from-browser", "chrome"]

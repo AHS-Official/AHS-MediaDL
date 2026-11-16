@@ -20,7 +20,6 @@ from typing import Any, Callable
 
 def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     """Generates standard CLI flags for cookies, JS runtimes, and extractor arguments."""
-    from core.ffmpeg_handler import get_binary_path
 
     args = ["--no-colors", "--no-warnings"]
     cookies_type = settings.get("cookies_type", "none")
@@ -33,7 +32,7 @@ def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
 
     # Auto-detect available JS runtime (Deno, Node, Bun, QuickJS)
     for rt in ["deno", "node", "bun", "quickjs"]:
-        rt_path = get_binary_path(rt) or shutil.which(rt)
+        rt_path = BinaryManager.get_binary_path(rt) or shutil.which(rt)
         if rt_path:
             args += ["--js-runtimes", f"{rt}:{rt_path}"]
 

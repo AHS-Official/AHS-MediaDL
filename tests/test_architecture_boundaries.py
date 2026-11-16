@@ -77,6 +77,14 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertIn("PyQt6.QtCore", worker_imports)
         self.assertIn("services.binary_manager", worker_imports)
 
+    def test_services_do_not_import_core_modules(self):
+        for path in (ROOT / "services").rglob("*.py"):
+            modules = imported_modules(path)
+            self.assertFalse(
+                any(name == "core" or name.startswith("core.") for name in modules),
+                f"{path.relative_to(ROOT)} imports the Core layer",
+            )
+
     def test_binary_manager_imports_use_service_layer(self):
         for layer in (ROOT / "core", ROOT / "services", ROOT / "app"):
             for path in layer.rglob("*.py"):
