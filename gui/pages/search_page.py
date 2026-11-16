@@ -21,9 +21,8 @@ from gui.components.quality_tiles import SkeletonVideoCard
 from gui.components.search_guide import SearchGuideWidget
 from gui.controllers.search_results_controller import SearchResultsController
 from gui.controllers.search_workflow_controller import SearchWorkflowController
-from utils.helpers import (
-    clean_and_shorten_title, get_colored_icon, hex_to_rgba
-)
+from gui.icons import get_colored_icon
+from utils.formatting import clean_and_shorten_title, hex_to_rgba
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
 

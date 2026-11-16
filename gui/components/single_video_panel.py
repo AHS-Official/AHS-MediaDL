@@ -12,9 +12,9 @@ from PyQt6.QtGui import QPixmap, QFont
 from gui.components.common import ResponsiveImage, get_relative_time, format_views
 from gui.components.format_preferences import FormatPreferencesMixin
 from gui.components.quality_tiles import QualityGridWidget
-from utils.helpers import (
-    get_colored_icon, get_full_language_name, clean_and_shorten_title,
-)
+from gui.icons import get_colored_icon
+from utils.formatting import clean_and_shorten_title
+from utils.subtitles import get_full_language_name
 from utils.locales import tr
 
 

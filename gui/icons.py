@@ -1,0 +1,83 @@
+"""Qt icon loading, recoloring, and application-icon rendering."""
+
+import os
+import threading
+from typing import Any
+
+from utils.paths import resource_path
+
+_icon_cache = {}
+_icon_cache_lock = threading.Lock()
+
+def get_colored_icon(relative_path: str, color_hex: str) -> Any:
+    """
+    Reads an SVG icon file and dynamically recolors 'currentColor' to the given hex color.
+    Uses caching to improve performance significantly.
+    """
+    from PyQt6.QtGui import QIcon, QPixmap
+    from PyQt6.QtCore import QByteArray
+
+    global _icon_cache
+    cache_key = (relative_path, color_hex)
+
+    # لو الأيقونة موجودة في الكاش، رجعها فوراً
+    with _icon_cache_lock:
+        if cache_key in _icon_cache:
+            return QIcon(_icon_cache[cache_key])
+
+    # تحديد المسار
+    path = resource_path(relative_path)
+    if not os.path.exists(path):
+        return QIcon()
+
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            svg_content = f.read()
+        colored_svg = svg_content.replace('currentColor', color_hex)
+        ba = QByteArray(colored_svg.encode('utf-8'))
+        pixmap = QPixmap()
+        if pixmap.loadFromData(ba, 'SVG'):
+            # احفظ الأيقونة في الكاش عشان المرة الجاية
+            with _icon_cache_lock:
+                _icon_cache[cache_key] = pixmap
+            return QIcon(pixmap)
+    except Exception as e:
+        from utils.logger import logger
+        logger.warning(f"Error coloring icon {relative_path}: {e}")
+
+    return QIcon(path)
+
+def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
+    """
+    Loads application icon (icon.ico) and masks it with smooth anti-aliased rounded corners.
+
+    :param size: Target display width/height in pixels.
+    :param radius: Corner rounding radius in pixels.
+    :return: High-DPI QPixmap with rounded corners.
+    """
+    from PyQt6.QtGui import QIcon, QPixmap, QPainter, QPainterPath
+    from PyQt6.QtCore import Qt
+    ico_path = resource_path(os.path.join("assets", "icon.ico"))
+    if not os.path.exists(ico_path):
+        return QPixmap()
+    scale_factor = 4
+    render_size = size * scale_factor
+    render_radius = radius * scale_factor
+
+    original_pixmap = QIcon(ico_path).pixmap(render_size, render_size)
+    if original_pixmap.isNull():
+        return original_pixmap
+
+    rounded = QPixmap(render_size, render_size)
+    rounded.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(rounded)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    path = QPainterPath()
+    path.addRoundedRect(0, 0, render_size, render_size, render_radius, render_radius)
+    painter.setClipPath(path)
+    painter.drawPixmap(0, 0, original_pixmap)
+    painter.end()
+
+    rounded.setDevicePixelRatio(scale_factor)
+    return rounded

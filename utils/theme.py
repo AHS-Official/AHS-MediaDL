@@ -105,7 +105,7 @@ def hex_to_rgb(hex_str):
 
 def get_style_sheet(theme_mode, font_family="System Default", font_size=12, is_rtl=False, accent_theme="orange"):
     if theme_mode == "auto":
-        from utils.helpers import detect_system_theme
+        from utils.platform import detect_system_theme
         theme_mode = detect_system_theme()
 
     acc = ACCENTS.get(accent_theme, ACCENTS["orange"])

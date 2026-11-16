@@ -6,7 +6,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QSize
 from PyQt6.QtGui import QIcon, QPixmap
-from utils.helpers import get_colored_icon, resource_path
+from gui.icons import get_colored_icon
+from utils.paths import resource_path
 from utils.locales import tr, set_current_language, resolve_lang, UI_LANGUAGE_OPTIONS
 from gui.components.buttons import ToggleSwitch
 
@@ -145,7 +146,7 @@ class OnboardingPage(QWidget):
         # Style restart button with accent
         if hasattr(self, 'btn_restart'):
             self.btn_restart.setStyleSheet(f"background-color: {accent_hex}; color: #ffffff; font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
-            from utils.helpers import get_colored_icon
+            from gui.icons import get_colored_icon
             self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
 
         # Style accent chooser buttons

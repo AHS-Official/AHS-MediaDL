@@ -9,7 +9,7 @@ from PyQt6.QtCore import (
 )
 
 from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_json_stream
-from utils.helpers import format_bytes, get_video_resolution_label
+from utils.formatting import format_bytes, get_video_resolution_label
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider

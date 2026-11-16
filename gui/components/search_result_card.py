@@ -4,7 +4,7 @@ from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from gui.components.common import ElidedLabel, ResponsiveImage
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 
 

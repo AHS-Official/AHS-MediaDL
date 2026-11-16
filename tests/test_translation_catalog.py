@@ -86,29 +86,31 @@ class TestTranslationCatalog(unittest.TestCase):
         self.assertEqual(unused, set(), "Unreferenced translation keys:\n" + "\n".join(sorted(unused)))
 
     def test_binary_setup_statuses_are_localized(self):
-        source = (PROJECT_ROOT / "managers" / "binary_manager.py").read_text(encoding="utf-8")
-        keys = {
-            "setup_downloading_ytdlp",
-            "setup_downloading_ffmpeg",
-            "setup_extracting_ffmpeg",
-            "setup_download_progress",
-            "setup_cancelled",
-            "tools_version_not_installed",
-            "tools_version_unknown",
-        }
+        service_source = (PROJECT_ROOT / "services" / "binary_manager.py").read_text(encoding="utf-8")
+        worker_source = (PROJECT_ROOT / "gui" / "workers" / "binary_downloader.py").read_text(encoding="utf-8")
         english = load_catalog("strings_en.py")
         arabic = load_catalog("strings_ar.py")
-        for key in keys:
+
+        localized_sources = {
+            "setup_downloading_ytdlp": worker_source,
+            "setup_downloading_ffmpeg": worker_source,
+            "setup_extracting_ffmpeg": worker_source,
+            "setup_download_progress": worker_source,
+            "setup_cancelled": worker_source,
+            "tools_version_not_installed": service_source,
+            "tools_version_unknown": service_source,
+        }
+        for key, source in localized_sources.items():
             with self.subTest(key=key):
                 self.assertIn(key, english)
                 self.assertIn(key, arabic)
                 self.assertIn(f'tr("{key}")', source)
 
-        self.assertNotIn("Downloading yt-dlp.exe...", source)
-        self.assertNotIn("Downloading FFmpeg package...", source)
-        self.assertNotIn("Extracting FFmpeg & FFprobe...", source)
-        self.assertNotIn('return "Not Installed"', source)
-        self.assertNotIn('return "Unknown"', source)
+        self.assertNotIn("Downloading yt-dlp.exe...", worker_source)
+        self.assertNotIn("Downloading FFmpeg package...", worker_source)
+        self.assertNotIn("Extracting FFmpeg & FFprobe...", worker_source)
+        self.assertNotIn('return "Not Installed"', service_source)
+        self.assertNotIn('return "Unknown"', service_source)
 
     def test_translation_format_placeholders_match_between_locales(self):
         from string import Formatter

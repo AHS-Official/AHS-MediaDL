@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QComb
 from gui.components.buttons import ToggleSwitch
 from gui.components.settings.engine_tools import EngineToolsWidget
 from gui.components.settings.sections.base import SettingsSectionBase
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr, UI_LANGUAGE_OPTIONS
 
 

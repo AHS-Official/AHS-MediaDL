@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 
 from gui.components.common import ElidedLabel
 from utils.download_state import DownloadState
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 from utils.logger import logger
 
@@ -223,7 +223,7 @@ class DownloadCard(QFrame):
             size_mb = size_bytes / (1024 * 1024)
             size_str = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
 
-            from utils.helpers import get_data_path
+            from utils.paths import get_data_path
             import hashlib
 
             thumbnail_dir = get_data_path(os.path.join("data", "thumbnails"))
@@ -313,7 +313,7 @@ class DownloadCard(QFrame):
                 self.worker.resume()
 
     def action_play_file(self):
-        from utils.helpers import open_file_or_folder
+        from utils.platform import open_file_or_folder
         path = os.path.normpath(self.save_path)
         if os.path.exists(path):
             open_file_or_folder(path, select_file=False)
@@ -348,7 +348,7 @@ class DownloadCard(QFrame):
         super().mouseDoubleClickEvent(event)
 
     def action_open_folder(self):
-        from utils.helpers import open_file_or_folder
+        from utils.platform import open_file_or_folder
         path = os.path.normpath(self.save_path)
         if os.path.exists(path):
             open_file_or_folder(path, select_file=True)

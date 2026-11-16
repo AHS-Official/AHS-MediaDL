@@ -322,11 +322,11 @@ class NetworkSpeedWidget(QPushButton):
         self.setText("")
 
     def update_style(self):
-        from utils.helpers import get_colored_icon
+        from gui.icons import get_colored_icon
         accent_hex = self.theme_manager.get_accent_hex()
         
         if self.is_connected:
-            from utils.helpers import hex_to_rgba
+            from utils.formatting import hex_to_rgba
             icon = get_colored_icon("assets/icons/wifi.svg", accent_hex)
             self.setStyleSheet(f"""
                 QPushButton#NetworkSpeedWidget {{

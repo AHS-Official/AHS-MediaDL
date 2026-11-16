@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
 )
 
 from gui.components.common import ElidedLabel
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 
 
@@ -461,7 +461,7 @@ class HistoryCard(QFrame):
 
     def action_open_file(self):
         if self.save_path and os.path.exists(self.save_path):
-            from utils.helpers import open_file_or_folder
+            from utils.platform import open_file_or_folder
             open_file_or_folder(self.save_path)
 
     def action_redownload(self):

@@ -17,7 +17,8 @@ from gui.controllers.window_tray_controller import WindowTrayController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
-from utils.helpers import resource_path, get_colored_icon, get_data_path, get_masked_app_icon
+from gui.icons import get_colored_icon, get_masked_app_icon
+from utils.paths import resource_path, get_data_path
 from utils.locales import tr
 
 class VideoDownloader(QWidget):

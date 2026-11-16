@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QCheckBox, QWidget, QMenu, QApplication)
 from PyQt6.QtCore import Qt, QSize, QUrl
 from PyQt6.QtGui import QDesktopServices, QAction
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 
 

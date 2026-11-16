@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
 from PyQt6.QtCore import Qt, QSize, QThreadPool
 from PyQt6.QtGui import QPixmap
 from gui.components.media_panels import SingleVideoPanel, PlaylistPanel
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 from utils.file_filters import build_media_save_filters
 
@@ -609,7 +609,7 @@ class PlaylistSelectionDialog(QDialog):
 
     def start_download(self):
         self.btn_dl.setEnabled(False)
-        from utils.helpers import clean_and_shorten_title
+        from utils.formatting import clean_and_shorten_title
         mgr = self.main_app.settings_manager
         video_container = mgr.get("video_container", "mp4")
         audio_container = mgr.get("audio_container", "mp3")

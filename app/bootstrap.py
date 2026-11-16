@@ -53,8 +53,6 @@ def init_qt_app(settings_manager, app_name: str = "AHS-MediaDL") -> QApplication
 
 def run_main_app_mode() -> None:
     """Runs the application in standard GUI mode."""
-    from gui.main_window import VideoDownloader
-
     register_protocol_handler()
     create_linux_desktop_entry()
     register_start_menu_shortcut()
@@ -68,6 +66,13 @@ def run_main_app_mode() -> None:
     # Create settings before QApplication to apply scaling, then reuse the same
     # instances throughout the application lifetime.
     settings_manager, theme_manager = create_bootstrap_services()
+
+    from utils.locales import set_current_language
+    set_current_language(settings_manager.get("language", "system"))
+
+    # Import GUI modules only after the saved language is activated.
+    from gui.main_window import VideoDownloader
+
     app = init_qt_app(settings_manager)
     app.setQuitOnLastWindowClosed(False)
 
@@ -126,7 +131,7 @@ def run_main_app_mode() -> None:
     if "--startup" not in sys.argv:
         ex.show()
     else:
-        from utils.helpers import trim_working_set_memory
+        from utils.platform import trim_working_set_memory
         QTimer.singleShot(1000, trim_working_set_memory)
 
     sys.exit(app.exec())

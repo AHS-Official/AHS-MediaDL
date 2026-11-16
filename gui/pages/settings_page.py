@@ -2,7 +2,7 @@ import os
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QListWidget, QListWidgetItem, QStackedWidget, QLabel, QFontDialog, QMessageBox, QFrame, QSplitter, QScrollArea, QFileDialog
 from PyQt6.QtCore import QTimer, Qt, QSize
 from utils.locales import tr, UI_LANGUAGE_OPTIONS
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 
 class SettingsPage(QWidget):
 

@@ -2,7 +2,7 @@
 
 from utils.settings_protocol import SettingsProvider
 from utils.theme import ACCENTS, DARK, LIGHT, get_style_sheet
-from utils.helpers import detect_system_theme
+from utils.platform import detect_system_theme
 
 
 class ThemeManager:

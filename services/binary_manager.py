@@ -17,7 +17,7 @@ import urllib.request
 import json
 from typing import Optional, List, Tuple
 
-from utils.helpers import get_app_root_dir, get_data_dir
+from utils.paths import get_app_root_dir, get_data_dir
 from utils.locales import tr
 from utils.logger import logger
 

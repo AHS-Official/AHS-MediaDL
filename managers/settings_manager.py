@@ -5,7 +5,7 @@ import shutil
 import threading
 import time
 from PyQt6.QtCore import QObject, pyqtSignal
-from utils.helpers import get_data_path
+from utils.paths import get_data_path
 from utils.logger import logger
 
 class SettingsManager(QObject):

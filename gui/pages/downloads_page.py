@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt, QSize, QTimer
 from gui.components.cards import DownloadCard
 from gui.components.common import EmptyStateWidget
 from utils.locales import tr
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.theme import hex_to_rgb
 from utils.download_state import is_download_card_finished
 

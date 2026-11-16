@@ -4,7 +4,7 @@ import sqlite3
 from typing import Any
 from datetime import datetime
 from contextlib import closing
-from utils.helpers import get_data_path
+from utils.paths import get_data_path
 from utils.logger import logger
 
 class HistoryManager:

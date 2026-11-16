@@ -1,15 +1,14 @@
 import unittest
-from utils.helpers import (
+from utils.formatting import (
     clean_and_shorten_title,
-    get_app_root_dir,
-    resource_path,
     clean_ansi,
     format_bytes,
     parse_eta_seconds,
     parse_speed_to_bps,
     get_video_resolution_label,
-    resolve_best_subtitle,
 )
+from utils.paths import get_app_root_dir, resource_path
+from utils.subtitles import resolve_best_subtitle
 
 
 class TestHelpers(unittest.TestCase):

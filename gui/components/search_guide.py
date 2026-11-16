@@ -12,7 +12,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from utils.helpers import get_colored_icon, hex_to_rgba
+from gui.icons import get_colored_icon
+from utils.formatting import hex_to_rgba
 from utils.locales import tr
 
 

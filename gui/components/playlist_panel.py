@@ -16,7 +16,8 @@ from gui.components.playlist_widgets import (
     PlaylistItemSkeleton, PlaylistListModel, PlaylistThumbnailCallback,
     PlaylistItemDelegate, PlaylistListView,
 )
-from utils.helpers import get_colored_icon, clean_and_shorten_title
+from gui.icons import get_colored_icon
+from utils.formatting import clean_and_shorten_title
 from utils.locales import tr
 
 

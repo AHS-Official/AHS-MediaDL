@@ -6,7 +6,7 @@ import os
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtCore import QTimer
 
-from utils.helpers import get_data_path
+from utils.paths import get_data_path
 from utils.logger import logger
 from utils.locales import tr
 
@@ -62,7 +62,7 @@ class MainWindowShutdownController:
         if run_in_background and not getattr(window, 'bypass_close_event', False):
             event.ignore()
             window.hide()
-            from utils.helpers import trim_working_set_memory
+            from utils.platform import trim_working_set_memory
             trim_working_set_memory()
             return
 

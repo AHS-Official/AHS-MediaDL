@@ -23,7 +23,7 @@ class NotificationManager:
             try:
                 from PyQt6.QtWidgets import QSystemTrayIcon
                 from PyQt6.QtGui import QIcon, QPixmap
-                from utils.helpers import resource_path
+                from utils.paths import resource_path
                 
                 qicon = None
                 if icon is not None:

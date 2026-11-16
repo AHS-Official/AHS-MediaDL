@@ -183,7 +183,7 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertIn("utils.settings_protocol", manager_imports)
         self.assertNotIn("managers.settings_manager", manager_imports)
 
-        for relative_path in ("utils/theme.py", "utils/helpers.py"):
+        for relative_path in ("utils/theme.py", "utils/platform.py", "utils/formatting.py"):
             modules = imported_modules(ROOT / relative_path)
             self.assertNotIn(
                 "managers.settings_manager", modules,
@@ -193,9 +193,10 @@ class TestArchitectureBoundaries(unittest.TestCase):
         theme_source = (ROOT / "utils/theme.py").read_text(encoding="utf-8")
         self.assertNotIn("def load_accent_theme", theme_source)
         self.assertNotIn("def get_accent_hex", theme_source)
-        helper_source = (ROOT / "utils/helpers.py").read_text(encoding="utf-8")
-        self.assertNotIn("def is_dark_theme", helper_source)
-        self.assertNotIn("def get_current_theme_color", helper_source)
+        platform_source = (ROOT / "utils/platform.py").read_text(encoding="utf-8")
+        self.assertNotIn("def is_dark_theme", platform_source)
+        self.assertNotIn("def get_current_theme_color", platform_source)
+        self.assertFalse((ROOT / "utils/helpers.py").exists())
 
         self.assertNotIn(
             "get_current_theme_color",

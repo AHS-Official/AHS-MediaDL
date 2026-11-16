@@ -8,13 +8,8 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from utils.locales import tr
 from utils.download_state import DownloadState
-from utils.helpers import (
-    clean_ansi,
-    get_full_language_name,
-    parse_eta_seconds,
-    parse_speed_to_bps,
-    resolve_best_subtitle,
-)
+from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
+from utils.subtitles import get_full_language_name, resolve_best_subtitle
 from utils.logger import logger
 from services.binary_manager import BinaryManager
 from services.yt_dlp_service import run_ytdlp_json, get_ytdlp_cli_args
@@ -835,7 +830,7 @@ class DownloadWorker(QThread):
 
         if getattr(self, 'sub_lang', None) and sub_status != "failed":
             sub_status = "downloaded"
-            from utils.helpers import get_full_language_name
+            from utils.subtitles import get_full_language_name
             self.downloaded_sub_lang = get_full_language_name(self.sub_lang)
 
         if sub_status == "downloaded":

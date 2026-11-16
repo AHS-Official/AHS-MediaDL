@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QSize
 from gui.components.cards import HistoryCard
 from utils.locales import tr
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.theme import hex_to_rgb
 
 class DeleteConfirmDialog(QDialog):

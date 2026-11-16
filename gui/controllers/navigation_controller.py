@@ -1,7 +1,7 @@
 from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, Qt
 from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from utils.locales import tr
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 
 class NavigationController:
     def __init__(self, main_window):

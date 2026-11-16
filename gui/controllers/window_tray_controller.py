@@ -62,7 +62,7 @@ class WindowTrayController:
     def toggle_window_visibility(window):
         if window.isVisible() and not window.isMinimized():
             window.hide()
-            from utils.helpers import trim_working_set_memory
+            from utils.platform import trim_working_set_memory
             trim_working_set_memory()
         else:
             window.restore_window()

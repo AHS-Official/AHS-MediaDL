@@ -15,7 +15,8 @@ from PyQt6.QtGui import QIcon, QPixmap
 
 from services.binary_manager import BinaryManager
 from gui.workers.binary_downloader import BinaryDownloaderWorker
-from utils.helpers import resource_path, get_colored_icon
+from gui.icons import get_colored_icon
+from utils.paths import resource_path
 from utils.locales import tr
 from utils.logger import logger
 

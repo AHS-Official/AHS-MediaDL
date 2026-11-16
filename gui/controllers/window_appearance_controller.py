@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QApplication
 
-from utils.helpers import get_colored_icon, get_masked_app_icon
+from gui.icons import get_colored_icon, get_masked_app_icon
 from utils.logger import logger
 
 

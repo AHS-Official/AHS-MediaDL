@@ -9,7 +9,8 @@ import re
 import threading
 import queue
 from utils.locales import tr
-from utils.helpers import get_data_path, convert_to_lrc
+from utils.paths import get_data_path
+from utils.subtitles import convert_to_lrc
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
 
@@ -492,7 +493,7 @@ def process_download_post_processing(worker, save_path, sub_lang, format_code, *
             if os.path.exists(target_sub_path):
                 worker.subtitle_status = "downloaded"
                 if not hasattr(worker, 'downloaded_sub_lang'):
-                    from utils.helpers import get_full_language_name
+                    from utils.subtitles import get_full_language_name
                     worker.downloaded_sub_lang = get_full_language_name(sub_lang)
             else:
                 worker.subtitle_status = "failed"

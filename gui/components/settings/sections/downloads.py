@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (
 
 from gui.components.buttons import ToggleSwitch
 from gui.components.settings.sections.base import SettingsSectionBase
-from utils.helpers import get_colored_icon
+from gui.icons import get_colored_icon
 from utils.locales import tr
 
 
