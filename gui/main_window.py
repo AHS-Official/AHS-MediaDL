@@ -1,10 +1,9 @@
 from utils.logger import logger
 import os
-import sys
 import json
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QStackedWidget, QApplication, QSystemTrayIcon, QMenu
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel, QStackedWidget, QApplication
 from PyQt6.QtCore import Qt, QSize, QTimer
-from PyQt6.QtGui import QIcon, QFont
+from PyQt6.QtGui import QIcon
 from gui.pages.search_page import SearchPage
 from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
@@ -14,8 +13,12 @@ from gui.components.buttons import (
     SidebarNavButton,
 )
 from gui.components.dialogs import NotificationsPopup, DownloadsPopup, InteractiveToast
+from gui.controllers.window_tray_controller import WindowTrayController
+from gui.controllers.window_appearance_controller import MainWindowAppearanceController
+from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
+from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from utils.helpers import resource_path, get_colored_icon, get_data_path, get_masked_app_icon
-from utils.locales import tr                                 
+from utils.locales import tr
 from managers.theme_manager import ThemeManager
 
 class VideoDownloader(QWidget):
@@ -37,7 +40,7 @@ class VideoDownloader(QWidget):
         self.notification_manager = NotificationManager(self.settings_manager)
         self.download_manager = DownloadManager(self.settings_manager, self.network_manager)
         self.download_manager.worker_added.connect(self._on_global_worker_added)
-        
+
         from managers.ui_manager import UIManager
         from gui.controllers.download_controller import DownloadController
         from gui.controllers.system_controller import SystemController
@@ -62,24 +65,10 @@ class VideoDownloader(QWidget):
         icon_path = resource_path(os.path.join('assets', 'icon.ico'))
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
-        self.resize(1000, 720) 
+        self.resize(1000, 720)
         self.setMinimumSize(880, 580)
 
-        self.tray_icon = QSystemTrayIcon(self)
-        if os.path.exists(icon_path):
-            self.tray_icon.setIcon(QIcon(icon_path))
-        self.tray_icon.setToolTip('AHS-MediaDL')
-
-        from PyQt6.QtWidgets import QMenu
-        self.tray_menu = QMenu(self)
-        self.action_restore = self.tray_menu.addAction(tr("tray_restore"))
-        self.action_restore.triggered.connect(self.restore_window)
-        self.tray_menu.addSeparator()
-        self.action_exit = self.tray_menu.addAction(tr("tray_exit"))
-        self.action_exit.triggered.connect(self.quit_application)
-        self.tray_icon.setContextMenu(self.tray_menu)
-        self.tray_icon.activated.connect(self.on_tray_activated)
-        self.tray_icon.show()
+        WindowTrayController.setup(self, icon_path)
 
         window_layout = QVBoxLayout(self)
         window_layout.setContentsMargins(0, 0, 0, 0)
@@ -102,7 +91,7 @@ class VideoDownloader(QWidget):
         self.header_layout = QHBoxLayout(self.header_widget)
         self.header_layout.setContentsMargins(2, 2, 2, 2)
         self.header_layout.setSpacing(8)
-        
+
         self.lbl_logo = QLabel()
         self.lbl_logo.setFixedSize(34, 34)
         self.lbl_logo.setScaledContents(True)
@@ -112,7 +101,7 @@ class VideoDownloader(QWidget):
         self.lbl_logo.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_logo.mousePressEvent = lambda e: self.logo_clicked()
         self.header_layout.addWidget(self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        
+
         self.logo_text = QLabel("AHS-MediaDL")
         self.logo_text.setStyleSheet(f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
         self.header_layout.addWidget(self.logo_text)
@@ -223,34 +212,25 @@ class VideoDownloader(QWidget):
         self.pages_stack.addWidget(self.page_history)
         from gui.pages.onboarding_page import OnboardingPage
         self.page_onboarding = OnboardingPage(self)
-        self.main_stack.addWidget(self.main_app_widget)                                      
+        self.main_stack.addWidget(self.main_app_widget)
         self.main_stack.addWidget(self.page_settings)
         self.main_stack.addWidget(self.page_onboarding)
-        
+
         theme_mode = self.settings_manager.get("theme", "auto")
         font_family = self.settings_manager.get("font_family", "System Default")
         font_size = self.settings_manager.get("font_size", 12)
         self.apply_appearance(theme_mode, font_family, font_size)
-        self.ui_manager.change_page(0, animate=False) 
-        self.global_progress_timer = QTimer(self)
-        self.global_progress_timer.timeout.connect(self.update_global_progress_ui)
-        self.global_progress_timer.setInterval(500)
-        self.download_manager.download_started.connect(self._on_global_download_activity_changed)
-        self.download_manager.download_finished.connect(self._on_global_download_activity_changed)
-        self._global_state_refresh_timer = QTimer(self)
-        self._global_state_refresh_timer.setSingleShot(True)
-        self._global_state_refresh_timer.setInterval(50)
-        self._global_state_refresh_timer.timeout.connect(self._flush_global_download_state)
-        self._on_network_status_changed(self.network_manager.is_connected)
-        
+        self.ui_manager.change_page(0, animate=False)
+        GlobalDownloadProgressController.install(self)
+
         first_launch = self.settings_manager.get("first_launch", True)
         if first_launch:
             self.main_stack.setCurrentWidget(self.page_onboarding)
         else:
             self.main_stack.setCurrentWidget(self.main_app_widget)
-            
+
         QTimer.singleShot(200, self.load_incomplete_downloads)
-        
+
         # Clipboard monitoring for foreground app
         self.last_monitored_url = ""
         clipboard = QApplication.clipboard()
@@ -263,13 +243,13 @@ class VideoDownloader(QWidget):
         if not hasattr(self, 'network_stats_dialog'):
             from gui.components.dialogs import NetworkStatsDialog
             self.network_stats_dialog = NetworkStatsDialog(self, settings_provider=self.settings_manager, theme_manager=self.theme_manager)
-        
+
         from PyQt6.QtCore import QPoint
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))
         dialog_x = btn_pos.x() - self.network_stats_dialog.width() + self.btn_network_speed.width()
         dialog_y = btn_pos.y() + 5
         self.network_stats_dialog.move(dialog_x, dialog_y)
-        
+
         if self.network_stats_dialog.isVisible():
             self.network_stats_dialog.hide()
         else:
@@ -282,18 +262,8 @@ class VideoDownloader(QWidget):
 
 
     def _refresh_nav_icons(self):
-        """يلوّن أيقونات الـ sidebar: الـ active بالأكسنت والباقي بلون الثيم."""
-        icon_color = self.theme_manager.get_theme_color()
-        accent_color = self.theme_manager.get_accent_hex()
-        nav_map = [
-            (self.btn_nav_home,      "assets/icons/search-lens.svg"),
-            (self.btn_nav_downloads, "assets/icons/download.svg"),
-            (self.btn_nav_history,   "assets/icons/history.svg"),
-            (self.btn_nav_settings,  "assets/icons/settings.svg"),
-        ]
-        for btn, icon_path in nav_map:
-            color = accent_color if btn.isChecked() else icon_color
-            btn.setIcon(get_colored_icon(icon_path, color))
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowAppearanceController._refresh_nav_icons(self)
 
     def load_incomplete_downloads(self):
         inc_file = get_data_path(os.path.join('data', 'incomplete_downloads.json'))
@@ -323,7 +293,7 @@ class VideoDownloader(QWidget):
                 title = item.get('title', 'Video')
                 media_type = item.get('media_type', 'video')
                 duration = item.get('duration', '00:00')
-                
+
                 card, _worker = self.download_controller.create_download_card(
                     url=url,
                     title=title,
@@ -356,42 +326,20 @@ class VideoDownloader(QWidget):
         self.settings_manager.set("last_save_dir", path)
 
     def restore_window(self):
-        self.showNormal()
-        self.activateWindow()
-        self.raise_()
-        if sys.platform == 'win32':
-            try:
-                import ctypes
-                from ctypes import wintypes
-                user32 = ctypes.windll.user32
-                hwnd = wintypes.HWND(int(self.winId()))
-                user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-                user32.ShowWindow.restype = wintypes.BOOL
-                user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-                user32.SetForegroundWindow.restype = wintypes.BOOL
-                user32.ShowWindow(hwnd, 9)  # 9 = SW_RESTORE
-                user32.SetForegroundWindow(hwnd)
-            except Exception:
-                pass
+        """Compatibility delegate to the dedicated main-window controller."""
+        return WindowTrayController.restore_window(self)
 
     def toggle_window_visibility(self):
-        if self.isVisible() and not self.isMinimized():
-            self.hide()
-            from utils.helpers import trim_working_set_memory
-            trim_working_set_memory()
-        else:
-            self.restore_window()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return WindowTrayController.toggle_window_visibility(self)
 
     def on_tray_activated(self, reason):
-        from PyQt6.QtWidgets import QSystemTrayIcon
-        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
-            self.toggle_window_visibility()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return WindowTrayController.on_tray_activated(self, reason)
 
     def quit_application(self):
-        # Explicit tray-menu exit bypasses the "run in background" close action.
-        self.bypass_close_event = True
-        self.close()
-
+        """Compatibility delegate to the dedicated main-window controller."""
+        return WindowTrayController.quit_application(self)
 
 
     def handle_incoming_url(self, url):
@@ -405,105 +353,16 @@ class VideoDownloader(QWidget):
             self.btn_bell.set_has_notifications(self.notification_manager.has_unread())
 
     def _apply_layout_direction(self, is_rtl):
-        """Apply the selected language direction to the window and sidebar controls."""
-        direction = (
-            Qt.LayoutDirection.RightToLeft
-            if is_rtl else Qt.LayoutDirection.LeftToRight
-        )
-        self.setLayoutDirection(direction)
-        app = QApplication.instance()
-        if app is not None:
-            app.setLayoutDirection(direction)
-
-        # Explicitly set direction on the sidebar subtree. Some styles/platforms
-        # keep QPushButton icon/text placement from the widget creation direction.
-        for name in (
-            "main_app_widget", "sidebar", "btn_nav_home",
-            "btn_nav_downloads", "btn_nav_history", "btn_nav_settings",
-        ):
-            widget = getattr(self, name, None)
-            if widget is not None:
-                widget.setLayoutDirection(direction)
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowAppearanceController._apply_layout_direction(self, is_rtl)
 
     def _refresh_directional_stylesheet(self, is_rtl):
-        """Rebuild direction-dependent QSS after the application language changes."""
-        font_family = self.settings_manager.get("font_family", "System Default")
-        font_size = self.settings_manager.get("font_size", 12)
-        try:
-            stylesheet = self.theme_manager.get_style(
-                font_family, font_size, is_rtl=is_rtl
-            )
-            self.setStyleSheet(stylesheet)
-        except Exception as exc:
-            logger.warning("Failed to refresh language-dependent styles: %s", exc)
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowAppearanceController._refresh_directional_stylesheet(self, is_rtl)
 
     def apply_appearance(self, theme_name, font_family="System Default", font_size=12):
-        """ تطبيق الثيم ونوع وحجم الخط فوراً ديناميكياً من ملف بايثون الثيمات """
-        from PyQt6.QtWidgets import QApplication
-        from PyQt6.QtGui import QFont
-        if font_family == "System Default":
-            font = QApplication.font()
-            font.setPointSize(font_size)
-        else:
-            font = QFont(font_family, font_size)
-        QApplication.setFont(font)
-        lang = self.settings_manager.get("language", "system")
-        from utils.locales import resolve_lang
-        lang = resolve_lang(lang)
-        is_rtl = (lang == "ar")
-        self._apply_layout_direction(is_rtl)
-        if hasattr(self, 'theme_manager'):
-            self.theme_manager.set_theme_mode(theme_name)
-        try:
-            qss_content = self.theme_manager.get_style(font_family, font_size, is_rtl=is_rtl)
-            self.setStyleSheet(qss_content)
-        except Exception:
-            pass
-        icon_color = self.theme_manager.get_theme_color()
-        # Refresh nav icons with accent for active button
-        self._refresh_nav_icons()
-        menu_icon = "assets/icons/collapse.svg" if self.sidebar_expanded else "assets/icons/expand.svg"
-        self.btn_menu.setIcon(get_colored_icon(menu_icon, icon_color))
-        if hasattr(self, 'btn_dl_progress') and self.btn_dl_progress:
-            self.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
-        if hasattr(self, 'btn_bell') and self.btn_bell:
-            self.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", icon_color))
-        if hasattr(self, 'btn_network_speed') and self.btn_network_speed:
-            self.btn_network_speed.update_style()
-        if hasattr(self, 'lbl_logo') and self.lbl_logo:
-            self.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
-        if hasattr(self, 'logo_text') and self.logo_text:
-            self.logo_text.setStyleSheet(f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
-        if hasattr(self, 'page_search') and hasattr(self.page_search, 'update_icon_colors'):
-            self.page_search.update_icon_colors(icon_color)
-        if hasattr(self, 'page_downloads') and hasattr(self.page_downloads, 'update_icon_colors'):
-            self.page_downloads.update_icon_colors(icon_color)
-        if hasattr(self, 'page_history') and hasattr(self.page_history, 'update_icon_colors'):
-            self.page_history.update_icon_colors(icon_color)
-        if hasattr(self, 'page_settings') and hasattr(self.page_settings, 'update_icon_colors'):
-            self.page_settings.update_icon_colors(icon_color)
-            
-        # Update accent colors
-        if hasattr(self, 'page_search') and hasattr(self.page_search, 'update_accent_colors'):
-            self.page_search.update_accent_colors()
-        if hasattr(self, 'page_downloads') and hasattr(self.page_downloads, 'update_accent_colors'):
-            self.page_downloads.update_accent_colors()
-        if hasattr(self, 'page_history') and hasattr(self.page_history, 'update_accent_colors'):
-            self.page_history.update_accent_colors()
-        if hasattr(self, 'page_settings') and hasattr(self.page_settings, 'update_accent_colors'):
-            self.page_settings.update_accent_colors()
-
-        if hasattr(self, 'cards_layout') and self.cards_layout:
-            for i in range(self.cards_layout.count()):
-                widget = self.cards_layout.itemAt(i).widget()
-                if widget and hasattr(widget, 'update_icon_colors'):
-                    widget.update_icon_colors(icon_color)
-        if hasattr(self, 'page_history') and hasattr(self.page_history, 'cards_layout') and self.page_history.cards_layout:
-            layout = self.page_history.cards_layout
-            for i in range(layout.count()):
-                widget = layout.itemAt(i).widget()
-                if widget and hasattr(widget, 'update_icon_colors'):
-                    widget.update_icon_colors(icon_color)
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowAppearanceController.apply_appearance(self, theme_name, font_family, font_size)
 
     def update_app_download_rules(self, data):
         """ تحديث القواعد والحد الأقصى للتحميلات المتزامنة فوراً عند الضغط على حفظ """
@@ -568,123 +427,52 @@ class VideoDownloader(QWidget):
         self.downloads_popup.show()
 
     def _get_live_active_workers(self):
-        """Return only live, unpaused workers currently downloading."""
-        from PyQt6 import sip
-
-        active = []
-        for worker in list(getattr(self.download_manager, "active_workers", ())):
-            try:
-                if sip.isdeleted(worker) or not worker.isRunning():
-                    continue
-                if getattr(worker, "is_paused", False) or getattr(worker, "is_cancelled", False):
-                    continue
-                active.append(worker)
-            except (AttributeError, RuntimeError, TypeError):
-                continue
-        return active
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._get_live_active_workers(self)
 
     def _sync_global_progress_timer(self):
-        """Poll global progress only while at least one download is running."""
-        timer = getattr(self, "global_progress_timer", None)
-        if timer is None:
-            return
-
-        has_active_downloads = bool(self._get_live_active_workers())
-        if has_active_downloads:
-            if not timer.isActive():
-                timer.start(500)
-        elif timer.isActive():
-            timer.stop()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._sync_global_progress_timer(self)
 
     def _on_global_worker_added(self, worker):
-        """Observe pause/resume/cancel events, including queued workers."""
-        state_signal = getattr(worker, "state_changed", None)
-        if state_signal is None:
-            return
-
-        try:
-            state_signal.disconnect(self._on_global_worker_state_changed)
-        except (TypeError, RuntimeError):
-            pass
-        try:
-            state_signal.connect(self._on_global_worker_state_changed)
-        except (TypeError, RuntimeError):
-            pass
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._on_global_worker_added(self, worker)
 
     def _schedule_global_download_state_refresh(self):
-        """Coalesce bursts of worker state changes into one UI refresh."""
-        timer = getattr(self, "_global_state_refresh_timer", None)
-        if timer is None:
-            self._flush_global_download_state()
-        elif not timer.isActive():
-            timer.start()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._schedule_global_download_state_refresh(self)
 
     def _on_global_worker_state_changed(self):
-        """Schedule a refresh after a worker pause, resume or cancellation."""
-        self._schedule_global_download_state_refresh()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._on_global_worker_state_changed(self)
 
     def _on_global_download_activity_changed(self, _worker=None):
-        """Schedule a refresh when a download starts or finishes."""
-        self._schedule_global_download_state_refresh()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._on_global_download_activity_changed(self, _worker)
 
     def _flush_global_download_state(self):
-        """Apply coalesced queue, speed-limit and global-indicator updates."""
-        if hasattr(self, "page_downloads"):
-            self.page_downloads.check_empty_state()
-        self.update_active_speed_limits()
-        self._sync_global_progress_timer()
-        self.update_global_progress_ui()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._flush_global_download_state(self)
 
     def _on_network_status_changed(self, _is_connected):
-        """Update the network indicator when connectivity changes."""
-        self._sync_global_progress_timer()
-        self.update_global_progress_ui()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController._on_network_status_changed(self, _is_connected)
 
     def update_global_progress_ui(self):
-        if not hasattr(self, "btn_dl_progress") or not hasattr(self, "download_manager"):
-            return
-
-        active_workers = self._get_live_active_workers()
-        progress_values = []
-        for worker in active_workers:
-            try:
-                percent = int(getattr(worker, "last_percent", 0) or 0)
-            except (TypeError, ValueError):
-                percent = 0
-            if percent < 100:
-                progress_values.append(max(0, percent))
-
-        if progress_values:
-            avg_progress = sum(progress_values) / len(progress_values)
-            self.btn_dl_progress.set_progress(avg_progress, is_active=True)
-        else:
-            self.btn_dl_progress.set_progress(0.0, is_active=False)
-
-        if hasattr(self, "btn_network_speed"):
-            is_connected = self.network_manager.is_connected
-            total_speed_bps = sum(
-                float(getattr(worker, "current_speed_bps", 0) or 0)
-                for worker in active_workers
-            ) if is_connected else 0.0
-
-            from managers.network_manager import NetworkTracker
-            tracker = NetworkTracker(self.settings_manager)
-            tracker.set_current_speed(total_speed_bps)
-            stats = tracker.get_stats()
-            self.btn_network_speed.update_speed(is_connected, stats.get("rx_speed", 0))
-
+        """Compatibility delegate to the dedicated main-window controller."""
+        return GlobalDownloadProgressController.update_global_progress_ui(self)
 
     def retranslate_app(self):
         from utils.locales import set_current_language, resolve_lang, tr
         lang = self.settings_manager.get("language", "system")
         set_current_language(lang)
-        
+
         actual_lang = resolve_lang(lang)
         is_rtl = (actual_lang == "ar")
         self._apply_layout_direction(is_rtl)
         # Refresh QSS too: its sidebar text alignment and border side depend on RTL/LTR.
         self._refresh_directional_stylesheet(is_rtl)
-        
+
         if self.sidebar_expanded:
             self.btn_nav_home.setText(tr("nav_home"))
             self.btn_nav_downloads.setText(tr("nav_downloads"))
@@ -695,16 +483,13 @@ class VideoDownloader(QWidget):
             self.btn_nav_downloads.setText("")
             self.btn_nav_history.setText("")
             self.btn_nav_settings.setText("")
-            
+
         self.btn_nav_home.setToolTip(tr("nav_home"))
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
         self.btn_nav_history.setToolTip(tr("nav_history"))
         self.btn_nav_settings.setToolTip(tr("nav_settings"))
-        
-        if hasattr(self, 'action_restore') and self.action_restore:
-            self.action_restore.setText(tr("tray_restore"))
-        if hasattr(self, 'action_exit') and self.action_exit:
-            self.action_exit.setText(tr("tray_exit"))
+
+        WindowTrayController.retranslate(self)
 
         pages = [
             getattr(self, 'page_search', None),
@@ -725,177 +510,21 @@ class VideoDownloader(QWidget):
         self.main_stack.setCurrentWidget(self.main_app_widget)
 
     def _has_pending_downloads(self):
-        manager = getattr(self, "download_manager", None)
-        if manager is None:
-            return False
-
-        from PyQt6 import sip
-        for worker in list(manager.active_workers) + list(manager.waiting_workers):
-            try:
-                if not sip.isdeleted(worker) and not getattr(worker, "is_cancelled", False):
-                    return True
-            except (RuntimeError, TypeError):
-                continue
-        return False
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowShutdownController._has_pending_downloads(self)
 
     def _confirm_exit_with_downloads(self):
-        if not self._has_pending_downloads():
-            return True
-
-        from PyQt6.QtWidgets import QMessageBox
-        dialog = QMessageBox(self)
-        dialog.setWindowTitle(tr("confirm_exit_downloads_title"))
-        dialog.setText(
-            tr(
-                "confirm_exit_downloads_message",
-            )
-        )
-        dialog.setIcon(QMessageBox.Icon.Warning)
-        exit_button = dialog.addButton(
-            tr("btn_exit_save_downloads"),
-            QMessageBox.ButtonRole.AcceptRole,
-        )
-        cancel_button = dialog.addButton(
-            tr("btn_cancel"),
-            QMessageBox.ButtonRole.RejectRole,
-        )
-        dialog.setDefaultButton(cancel_button)
-        dialog.setEscapeButton(cancel_button)
-        dialog.exec()
-        return dialog.clickedButton() == exit_button
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowShutdownController._confirm_exit_with_downloads(self)
 
     def closeEvent(self, event):
-        run_in_background = self.settings_manager.get("run_in_background", False)
-        if run_in_background and not getattr(self, 'bypass_close_event', False):
-            event.ignore()
-            self.hide()
-            from utils.helpers import trim_working_set_memory
-            trim_working_set_memory()
-            return
-
-        if self._shutdown_complete:
-            event.accept()
-            QApplication.quit()
-            return
-
-        # Keep the window and Qt event loop alive until all download threads stop.
-        event.ignore()
-        if self.is_exiting:
-            return
-
-        if not self._confirm_exit_with_downloads():
-            # The tray Exit action bypasses run-in-background; reset it when the
-            # user cancels the confirmation so the next close behaves normally.
-            self.bypass_close_event = False
-            return
-
-        self.is_exiting = True
-        self._begin_graceful_shutdown()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowShutdownController.closeEvent(self, event)
 
     def _begin_graceful_shutdown(self):
-        """Persist resumable work, request cancellation and poll thread status."""
-        # Save truly incomplete downloads before cancellation changes their state.
-        incomplete = []
-        from gui.components.cards import DownloadCard
-        from utils.download_recovery import get_persisted_pause_reason
-        for i in range(self.cards_layout.count()):
-            item = self.cards_layout.itemAt(i)
-            if item:
-                widget = item.widget()
-                if isinstance(widget, DownloadCard):
-                    worker = getattr(widget, 'worker', None)
-                    is_cancelled = getattr(worker, 'is_cancelled', False) if worker else False
-                    is_finished_or_failed = (
-                        not widget.btn_open.isHidden() or
-                        not widget.btn_reload.isHidden() or
-                        is_cancelled
-                    )
-                    if not is_finished_or_failed:
-                        incomplete.append({
-                            'title': widget.title_label._full_text,
-                            'url': widget.url,
-                            'format_code': widget.format_code,
-                            'save_path': widget.save_path,
-                            'sub_lang': widget.sub_lang,
-                            'is_playlist_sub': widget.is_playlist_sub,
-                            'media_type': getattr(widget, 'media_type', 'video'),
-                            'duration': getattr(widget, 'duration', '00:00'),
-                            'thumbnail_url': getattr(widget, 'thumbnail_url', None),
-                            'pause_reason': get_persisted_pause_reason(worker),
-                        })
-
-        inc_file = get_data_path(os.path.join('data', 'incomplete_downloads.json'))
-        try:
-            if incomplete:
-                os.makedirs(os.path.dirname(inc_file), exist_ok=True)
-                temp_file = inc_file + ".tmp"
-                with open(temp_file, 'w', encoding='utf-8') as f:
-                    json.dump(incomplete, f, ensure_ascii=False, indent=4)
-                    f.flush()
-                    os.fsync(f.fileno())
-                os.replace(temp_file, inc_file)
-            elif os.path.exists(inc_file):
-                os.remove(inc_file)
-        except Exception as e:
-            logger.warning(f"Error saving incomplete downloads: {e}")
-            temp_file = locals().get("temp_file")
-            if temp_file and os.path.exists(temp_file):
-                try:
-                    os.remove(temp_file)
-                except OSError:
-                    pass
-
-            from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.critical(
-                self,
-                tr("recovery_save_failed_title"),
-                tr(
-                    "recovery_save_failed_message",
-                ).format(error=e),
-            )
-            self.is_exiting = False
-            self.bypass_close_event = False
-            return
-
-        # Stop sources that could enqueue more work during shutdown.
-        if hasattr(self, 'network_manager'):
-            self.network_manager.stop_polling()
-        if hasattr(self, 'global_progress_timer') and self.global_progress_timer.isActive():
-            self.global_progress_timer.stop()
-        if hasattr(self, '_global_state_refresh_timer') and self._global_state_refresh_timer.isActive():
-            self._global_state_refresh_timer.stop()
-        if hasattr(self, '_ipc_server'):
-            self._ipc_server.close()
-        if hasattr(self, 'tray_icon'):
-            self.tray_icon.hide()
-
-        if hasattr(self, 'download_manager'):
-            self.download_manager.cancel_all(preserve_partial_files=True)
-
-        self._shutdown_timer = QTimer(self)
-        self._shutdown_timer.setInterval(100)
-        self._shutdown_timer.timeout.connect(self._poll_graceful_shutdown)
-        self._shutdown_timer.start()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowShutdownController._begin_graceful_shutdown(self)
 
     def _poll_graceful_shutdown(self):
-        manager = getattr(self, 'download_manager', None)
-        if manager is not None and manager.has_running_workers():
-            return
-
-        if self._shutdown_timer is not None:
-            self._shutdown_timer.stop()
-
-        # Flush deferred network-usage statistics after downloads have stopped.
-        from managers.network_manager import NetworkTracker
-        tracker = getattr(NetworkTracker, "_instance", None)
-        if tracker is not None:
-            try:
-                if not tracker.flush_pending_stats():
-                    logger.warning("Failed to flush pending network-usage statistics during shutdown")
-            except Exception:
-                logger.exception("Unexpected error while flushing network-usage statistics")
-            finally:
-                tracker.save_timer.stop()
-
-        self._shutdown_complete = True
-        self.close()
+        """Compatibility delegate to the dedicated main-window controller."""
+        return MainWindowShutdownController._poll_graceful_shutdown(self)
