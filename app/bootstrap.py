@@ -35,11 +35,10 @@ def send_ipc_message(server_name: str, data: bytes, timeout: int = 300) -> bool:
     return False
 
 
-def init_qt_app(app_name: str = "AHS-MediaDL") -> QApplication:
-    """Initializes and returns the QApplication instance with standard metadata."""
+def init_qt_app(settings_manager, app_name: str = "AHS-MediaDL") -> QApplication:
+    """Initialize Qt using the single settings instance created by bootstrap."""
     try:
-        from managers.settings_manager import SettingsManager
-        scale = SettingsManager().get("scaling", "auto")
+        scale = settings_manager.get("scaling", "auto")
         if scale and scale != "auto":
             os.environ["QT_SCALE_FACTOR"] = str(scale)
     except Exception:
@@ -61,11 +60,15 @@ def run_main_app_mode() -> None:
     register_start_menu_shortcut()
     set_app_user_model_id('AHS-MediaDL')
 
-    app = init_qt_app()
-    from managers.settings_manager import SettingsManager
-    from managers.theme_manager import ThemeManager
-    settings_manager = SettingsManager()
-    theme_manager = ThemeManager(settings_manager)
+    from app.application_services import (
+        create_application_services,
+        create_bootstrap_services,
+    )
+
+    # Create settings before QApplication to apply scaling, then reuse the same
+    # instances throughout the application lifetime.
+    settings_manager, theme_manager = create_bootstrap_services()
+    app = init_qt_app(settings_manager)
     app.setQuitOnLastWindowClosed(False)
 
     cli_arg = ""
@@ -95,7 +98,8 @@ def run_main_app_mode() -> None:
             if not BinaryManager.are_all_tools_available():
                 sys.exit(0)
 
-    ex = VideoDownloader(settings_manager=settings_manager, theme_manager=theme_manager)
+    application_services = create_application_services(settings_manager, theme_manager)
+    ex = VideoDownloader(application_services=application_services)
 
     def on_new_connection() -> None:
         client_socket = server.nextPendingConnection()

@@ -180,8 +180,7 @@ class MainWindowShutdownController:
             window._shutdown_timer.stop()
 
         # Flush deferred network-usage statistics after downloads have stopped.
-        from managers.network_manager import NetworkTracker
-        tracker = getattr(NetworkTracker, "_instance", None)
+        tracker = getattr(window, "network_tracker", None)
         if tracker is not None:
             try:
                 if not tracker.flush_pending_stats():

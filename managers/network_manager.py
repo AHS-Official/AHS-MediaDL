@@ -125,31 +125,14 @@ class NetworkManager(QObject):
 
 
 class NetworkTracker(QObject):
-    """
-    Singleton manager to track total app network usage (RX speed)
-    by polling active downloads. 100% thread-safe and stable.
-    """
-    _instance = None
-    _initialized = False
+    """Track application network usage using an injected settings provider."""
 
     stats_updated = pyqtSignal(dict)
-
-    def __new__(cls, *args, **kwargs):
-        if not cls._instance:
-            cls._instance = super(NetworkTracker, cls).__new__(cls)
-        return cls._instance
 
     def __init__(self, settings: MutableSettingsProvider):
         if settings is None:
             raise ValueError("NetworkTracker requires a settings provider")
-        if self.__class__._initialized:
-            if self.settings is not settings:
-                raise RuntimeError(
-                    "NetworkTracker is already initialized with another settings provider"
-                )
-            return
         super().__init__()
-        self.__class__._initialized = True
 
         self.settings = settings
         self.session_rx = 0

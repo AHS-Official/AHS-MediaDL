@@ -112,6 +112,72 @@ class TestArchitectureBoundaries(unittest.TestCase):
         )
         self.assertEqual(initializer.args.args[1].arg, "settings")
 
+    def test_shared_managers_are_not_singletons(self):
+        for relative_path, class_name in (
+            ("managers/settings_manager.py", "SettingsManager"),
+            ("managers/network_manager.py", "NetworkTracker"),
+        ):
+            tree = ast.parse((ROOT / relative_path).read_text(encoding="utf-8"))
+            manager = next(
+                node for node in tree.body
+                if isinstance(node, ast.ClassDef) and node.name == class_name
+            )
+            members = {node.name for node in manager.body if isinstance(node, ast.FunctionDef)}
+            class_attributes = {
+                node.targets[0].id
+                for node in manager.body
+                if isinstance(node, ast.Assign)
+                and node.targets
+                and isinstance(node.targets[0], ast.Name)
+            }
+            self.assertNotIn("__new__", members, relative_path)
+            self.assertNotIn("_instance", class_attributes, relative_path)
+            self.assertNotIn("_initialized", class_attributes, relative_path)
+
+    def test_application_services_is_the_manager_composition_root(self):
+        path = ROOT / "app/application_services.py"
+        self.assertTrue(path.is_file())
+        modules = imported_modules(path)
+        self.assertFalse(any(name.startswith("gui.pages") for name in modules))
+        self.assertNotIn("managers.settings_manager", imported_modules(ROOT / "app/bootstrap.py"))
+        self.assertNotIn("managers.theme_manager", imported_modules(ROOT / "app/bootstrap.py"))
+
+        for relative_path in (
+            "gui/controllers/global_download_progress_controller.py",
+            "gui/controllers/main_window_shutdown_controller.py",
+            "gui/components/dialogs/popups.py",
+        ):
+            self.assertNotIn(
+                "managers.network_manager",
+                imported_modules(ROOT / relative_path),
+                f"{relative_path} should use the injected NetworkTracker",
+            )
+
+    def test_shared_manager_construction_is_confined_to_application_services(self):
+        manager_names = {
+            "SettingsManager",
+            "ThemeManager",
+            "RuntimeThemeManager",
+            "NetworkManager",
+            "NetworkTracker",
+            "HistoryManager",
+            "NotificationManager",
+            "DownloadManager",
+        }
+        for layer in ("app", "core", "gui", "managers", "services", "utils"):
+            for path in (ROOT / layer).rglob("*.py"):
+                if path == ROOT / "app/application_services.py":
+                    continue
+                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                constructed = {
+                    node.func.id for node in ast.walk(tree)
+                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                }
+                self.assertFalse(
+                    manager_names & constructed,
+                    f"{path.relative_to(ROOT)} constructs shared managers outside the composition root",
+                )
+
     def test_theme_manager_owns_settings_backed_theme_state(self):
         manager_imports = imported_modules(ROOT / "managers/theme_manager.py")
         self.assertIn("utils.settings_protocol", manager_imports)
@@ -239,9 +305,9 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertTrue(callable(ffmpeg_handler.get_ffmpeg_path))
 
     def test_application_injects_the_download_worker_factory(self):
-        main_window_source = (ROOT / "gui/main_window.py").read_text(encoding="utf-8")
-        self.assertIn("from gui.workers.download_worker import DownloadWorker", main_window_source)
-        self.assertIn("worker_factory=DownloadWorker", main_window_source)
+        composition_source = (ROOT / "app/application_services.py").read_text(encoding="utf-8")
+        self.assertIn("from gui.workers.download_worker import DownloadWorker", composition_source)
+        self.assertIn("worker_factory=DownloadWorker", composition_source)
 
         controller_source = (ROOT / "gui/controllers/download_controller.py").read_text(encoding="utf-8")
         self.assertIn("from gui.workers.download_worker import DownloadWorker", controller_source)

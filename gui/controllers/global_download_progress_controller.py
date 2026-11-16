@@ -134,8 +134,7 @@ class GlobalDownloadProgressController:
                 for worker in active_workers
             ) if is_connected else 0.0
 
-            from managers.network_manager import NetworkTracker
-            tracker = NetworkTracker(window.settings_manager)
+            tracker = window.network_tracker
             tracker.set_current_speed(total_speed_bps)
             stats = tracker.get_stats()
             window.btn_network_speed.update_speed(is_connected, stats.get("rx_speed", 0))

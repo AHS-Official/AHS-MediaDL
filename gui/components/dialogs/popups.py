@@ -17,8 +17,6 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QLinearGradient, QPainterPath
 
 from utils.locales import tr
 from utils.theme import hex_to_rgb
-from managers.network_manager import NetworkTracker
-from utils.settings_protocol import MutableSettingsProvider
 
 
 class NotificationsPopup(QFrame):
@@ -464,17 +462,16 @@ class NetworkChartWidget(QWidget):
 
 
 class NetworkStatsDialog(QFrame):
-    def __init__(self, parent=None, settings_provider: MutableSettingsProvider | None = None, theme_manager=None):
+    def __init__(self, parent=None, network_tracker=None, theme_manager=None):
         super().__init__(parent)
-        self.settings_provider = settings_provider or getattr(parent, "settings_manager", None)
+        self.tracker = network_tracker or getattr(parent, "network_tracker", None)
         self.theme_manager = theme_manager or getattr(parent, "theme_manager", None)
-        if self.settings_provider is None or self.theme_manager is None:
-            raise ValueError("NetworkStatsDialog requires settings and theme providers")
+        if self.tracker is None or self.theme_manager is None:
+            raise ValueError("NetworkStatsDialog requires network tracker and theme providers")
         self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(300)
         
-        self.tracker = NetworkTracker(self.settings_provider)
         self._setup_ui()
         
         self.update_timer = QTimer(self)

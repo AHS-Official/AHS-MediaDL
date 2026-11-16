@@ -1,7 +1,7 @@
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 try:
     from PyQt6.QtWidgets import QApplication
@@ -19,15 +19,6 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
-        previous = NetworkTracker._instance
-        if previous is not None:
-            try:
-                previous.save_timer.stop()
-            except RuntimeError:
-                pass
-
-        NetworkTracker._instance = None
-        NetworkTracker._initialized = False
         self.settings = Mock()
         self.settings.get.return_value = 4096
         self.settings.save.return_value = True
@@ -37,12 +28,21 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
 
     def tearDown(self):
         self.tracker.save_timer.stop()
-        NetworkTracker._instance = None
-        NetworkTracker._initialized = False
 
     def _record_download_bytes(self, speed_bps=1024):
         self.tracker.last_update_time = time.time() - 1.0
         self.tracker.set_current_speed(speed_bps)
+
+    def test_each_tracker_has_an_independent_lifecycle(self):
+        another_settings = Mock()
+        another_settings.get.return_value = 0
+        another_tracker = NetworkTracker(another_settings)
+        try:
+            self.assertIsNot(self.tracker, another_tracker)
+            self.assertIs(self.tracker.settings, self.settings)
+            self.assertIs(another_tracker.settings, another_settings)
+        finally:
+            another_tracker.save_timer.stop()
 
     def test_persistence_timer_uses_longer_interval(self):
         self.assertEqual(self.tracker.save_timer.interval(), 60_000)
@@ -86,16 +86,13 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
         )
         fake_window = SimpleNamespace(
             download_manager=SimpleNamespace(has_running_workers=Mock(return_value=False)),
+            network_tracker=fake_tracker,
             _shutdown_timer=SimpleNamespace(stop=Mock()),
             _shutdown_complete=False,
             close=Mock(),
         )
 
-        class TrackerProxy:
-            _instance = fake_tracker
-
-        with patch("managers.network_manager.NetworkTracker", TrackerProxy):
-            VideoDownloader._poll_graceful_shutdown(fake_window)
+        VideoDownloader._poll_graceful_shutdown(fake_window)
 
         fake_tracker.flush_pending_stats.assert_called_once_with()
         fake_tracker.save_timer.stop.assert_called_once_with()
@@ -109,16 +106,13 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
         )
         fake_window = SimpleNamespace(
             download_manager=SimpleNamespace(has_running_workers=Mock(return_value=True)),
+            network_tracker=fake_tracker,
             _shutdown_timer=SimpleNamespace(stop=Mock()),
             _shutdown_complete=False,
             close=Mock(),
         )
 
-        class TrackerProxy:
-            _instance = fake_tracker
-
-        with patch("managers.network_manager.NetworkTracker", TrackerProxy):
-            VideoDownloader._poll_graceful_shutdown(fake_window)
+        VideoDownloader._poll_graceful_shutdown(fake_window)
 
         fake_tracker.flush_pending_stats.assert_not_called()
         fake_tracker.save_timer.stop.assert_not_called()

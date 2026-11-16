@@ -19,29 +19,25 @@ from gui.controllers.global_download_progress_controller import GlobalDownloadPr
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from utils.helpers import resource_path, get_colored_icon, get_data_path, get_masked_app_icon
 from utils.locales import tr
-from managers.theme_manager import ThemeManager
 
 class VideoDownloader(QWidget):
 
-    def __init__(self, settings_manager=None, theme_manager=None):
+    def __init__(self, application_services):
         super().__init__()
-        from managers.settings_manager import SettingsManager
-        from managers.history_manager import HistoryManager
-        from managers.notification_manager import NotificationManager
-        from managers.download_manager import DownloadManager
-        from gui.workers.download_worker import DownloadWorker
-        from managers.network_manager import NetworkManager
+        if application_services is None:
+            raise ValueError("VideoDownloader requires application services")
 
-        self.settings_manager = settings_manager or SettingsManager()
-        self.theme_manager = theme_manager or ThemeManager(self.settings_manager)
-        self.network_manager = NetworkManager(self)
+        self.application_services = application_services
+        self.application_services.attach_to(self)
+        self.settings_manager = application_services.settings_manager
+        self.theme_manager = application_services.theme_manager
+        self.network_manager = application_services.network_manager
+        self.network_tracker = application_services.network_tracker
+        self.history_manager = application_services.history_manager
+        self.notification_manager = application_services.notification_manager
+        self.download_manager = application_services.download_manager
         self.network_manager.status_changed.connect(self._on_network_status_changed)
         self.network_manager.start_polling(3000)
-        self.history_manager = HistoryManager()
-        self.notification_manager = NotificationManager(self.settings_manager)
-        self.download_manager = DownloadManager(
-            self.settings_manager, self.network_manager, worker_factory=DownloadWorker
-        )
         self.download_manager.worker_added.connect(self._on_global_worker_added)
 
         from gui.controllers.navigation_controller import NavigationController
@@ -245,7 +241,11 @@ class VideoDownloader(QWidget):
     def show_network_stats_dialog(self):
         if not hasattr(self, 'network_stats_dialog'):
             from gui.components.dialogs import NetworkStatsDialog
-            self.network_stats_dialog = NetworkStatsDialog(self, settings_provider=self.settings_manager, theme_manager=self.theme_manager)
+            self.network_stats_dialog = NetworkStatsDialog(
+                self,
+                network_tracker=self.network_tracker,
+                theme_manager=self.theme_manager,
+            )
 
         from PyQt6.QtCore import QPoint
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))

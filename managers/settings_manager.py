@@ -1,28 +1,18 @@
-import os
+import copy
 import json
-import time
+import os
 import shutil
 import threading
+import time
 from PyQt6.QtCore import QObject, pyqtSignal
 from utils.helpers import get_data_path
 from utils.logger import logger
 
 class SettingsManager(QObject):
-    _instance = None
-    _initialized = False
-
     setting_changed = pyqtSignal(str, object)
 
-    def __new__(cls, *args, **kwargs):
-        if cls._instance is None:
-            cls._instance = super(SettingsManager, cls).__new__(cls)
-        return cls._instance
-
     def __init__(self, parent=None):
-        if self.__class__._initialized:
-            return
         super().__init__(parent)
-        self.__class__._initialized = True
 
         self._lock = threading.RLock()
         self.settings_file = get_data_path(os.path.join('data', 'settings.json'))
@@ -90,7 +80,7 @@ class SettingsManager(QObject):
         with self._lock:
             os.makedirs(os.path.dirname(self.settings_file), exist_ok=True)
             if not os.path.exists(self.settings_file):
-                self.data = dict(self.defaults)
+                self.data = copy.deepcopy(self.defaults)
                 self.save_data(self.data)
                 return
                 
@@ -99,7 +89,7 @@ class SettingsManager(QObject):
                 try:
                     with open(self.settings_file, 'r', encoding='utf-8') as f:
                         loaded_data = json.load(f)
-                    self.data = dict(self.defaults)
+                    self.data = copy.deepcopy(self.defaults)
                     if isinstance(loaded_data, dict):
                         self.data.update(loaded_data)
                     self._last_mtime = os.path.getmtime(self.settings_file)
@@ -111,7 +101,7 @@ class SettingsManager(QObject):
                         shutil.copy2(self.settings_file, bak_file)
                     except Exception:
                         pass
-                    self.data = dict(self.defaults)
+                    self.data = copy.deepcopy(self.defaults)
                     return
                 except PermissionError as e:
                     if attempt < max_retries - 1:
@@ -119,12 +109,12 @@ class SettingsManager(QObject):
                     else:
                         logger.error(f"Permission denied reading settings after retries: {e}")
                         if not self.data:
-                            self.data = dict(self.defaults)
+                            self.data = copy.deepcopy(self.defaults)
                         return
                 except Exception as e:
                     logger.error(f"Error loading settings: {e}")
                     if not self.data:
-                        self.data = dict(self.defaults)
+                        self.data = copy.deepcopy(self.defaults)
                     return
 
     def get(self, key, default=None):
@@ -211,5 +201,5 @@ class SettingsManager(QObject):
 
     def reset_to_defaults(self):
         with self._lock:
-            self.data = dict(self.defaults)
+            self.data = copy.deepcopy(self.defaults)
             self.save()
