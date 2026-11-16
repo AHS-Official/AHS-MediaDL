@@ -428,7 +428,7 @@ class SearchPage(QWidget):
         self.url_input.selectAll()
 
     def quick_settings_action(self):
-        self.main_app.ui_manager.change_page(3)
+        self.main_app.navigation_controller.change_page(3)
 
     def cancel_active_workers(self):
         self.search_workflow_controller.cancel_active_workers()

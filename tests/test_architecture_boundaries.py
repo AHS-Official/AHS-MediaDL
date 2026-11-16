@@ -153,6 +153,36 @@ class TestArchitectureBoundaries(unittest.TestCase):
                 f"{path.relative_to(ROOT)} creates settings dependencies directly",
             )
 
+    def test_navigation_controller_lives_in_gui_layer(self):
+        controller_path = ROOT / "gui/controllers/navigation_controller.py"
+        self.assertTrue(controller_path.is_file())
+        self.assertFalse((ROOT / "managers/ui_manager.py").exists())
+        controller_imports = imported_modules(controller_path)
+        self.assertFalse(
+            any(name == "managers" or name.startswith("managers.") for name in controller_imports)
+        )
+        source = controller_path.read_text(encoding="utf-8")
+        self.assertIn("class NavigationController", source)
+
+    def test_download_manager_does_not_manage_download_cards(self):
+        manager_path = ROOT / "managers/download_manager.py"
+        source = manager_path.read_text(encoding="utf-8")
+        tree = ast.parse(source, filename=str(manager_path))
+        manager = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "DownloadManager"
+        )
+        method_names = {
+            node.name for node in manager.body if isinstance(node, ast.FunctionDef)
+        }
+        self.assertIn("restart_download", method_names)
+        self.assertNotIn("reload_download", method_names)
+        self.assertNotIn("utils.locales", imported_modules(manager_path))
+        self.assertFalse(
+            any(name == "gui" or name.startswith("gui.") for name in imported_modules(manager_path))
+        )
+        self.assertNotIn("card", {node.id for node in ast.walk(manager) if isinstance(node, ast.Name)})
+
 
 if __name__ == "__main__":
     unittest.main()

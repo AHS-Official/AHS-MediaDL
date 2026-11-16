@@ -474,8 +474,8 @@ class HistoryPage(QWidget):
 
     def _go_to_search(self):
         """ينقل لصفحة البحث لبدء تحميل جديد."""
-        if hasattr(self.main_app, 'ui_manager'):
-            self.main_app.ui_manager.change_page(0)
+        if hasattr(self.main_app, 'navigation_controller'):
+            self.main_app.navigation_controller.change_page(0)
 
     def _create_history_card(self, item):
         card = HistoryCard(

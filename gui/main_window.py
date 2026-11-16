@@ -41,10 +41,10 @@ class VideoDownloader(QWidget):
         self.download_manager = DownloadManager(self.settings_manager, self.network_manager)
         self.download_manager.worker_added.connect(self._on_global_worker_added)
 
-        from managers.ui_manager import UIManager
+        from gui.controllers.navigation_controller import NavigationController
         from gui.controllers.download_controller import DownloadController
         from gui.controllers.system_controller import SystemController
-        self.ui_manager = UIManager(self)
+        self.navigation_controller = NavigationController(self)
         self.download_controller = DownloadController(self)
         self.system_controller = SystemController(self)
 
@@ -115,7 +115,7 @@ class VideoDownloader(QWidget):
         self.btn_menu.setIcon(get_colored_icon("assets/icons/collapse.svg", self.theme_manager.get_theme_color()))
         self.btn_menu.setIconSize(QSize(16, 16))
         self.btn_menu.setFixedSize(28, 28)
-        self.btn_menu.clicked.connect(self.ui_manager.toggle_sidebar)
+        self.btn_menu.clicked.connect(self.navigation_controller.toggle_sidebar)
         self.header_layout.addWidget(self.btn_menu)
         sidebar_layout.addWidget(self.header_widget)
         sidebar_layout.addSpacing(10)
@@ -128,21 +128,21 @@ class VideoDownloader(QWidget):
         self.btn_nav_home.setCheckable(True)
         self.btn_nav_home.setChecked(True)
         self.btn_nav_home.setToolTip(tr("nav_home"))
-        self.btn_nav_home.clicked.connect(lambda: self.ui_manager.change_page(0))
+        self.btn_nav_home.clicked.connect(lambda: self.navigation_controller.change_page(0))
         self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads"))
         self.btn_nav_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_nav_downloads.setIconSize(QSize(20, 20))
         self.btn_nav_downloads.setFixedHeight(42)
         self.btn_nav_downloads.setCheckable(True)
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
-        self.btn_nav_downloads.clicked.connect(lambda: self.ui_manager.change_page(1))
+        self.btn_nav_downloads.clicked.connect(lambda: self.navigation_controller.change_page(1))
         self.btn_nav_history = SidebarNavButton(tr("nav_history"))
         self.btn_nav_history.setIcon(get_colored_icon("assets/icons/history.svg", icon_color))
         self.btn_nav_history.setIconSize(QSize(20, 20))
         self.btn_nav_history.setFixedHeight(42)
         self.btn_nav_history.setCheckable(True)
         self.btn_nav_history.setToolTip(tr("nav_history"))
-        self.btn_nav_history.clicked.connect(lambda: self.ui_manager.change_page(2))
+        self.btn_nav_history.clicked.connect(lambda: self.navigation_controller.change_page(2))
         sidebar_layout.addWidget(self.btn_nav_home)
         sidebar_layout.addWidget(self.btn_nav_downloads)
         sidebar_layout.addWidget(self.btn_nav_history)
@@ -153,7 +153,7 @@ class VideoDownloader(QWidget):
         self.btn_nav_settings.setFixedHeight(42)
         self.btn_nav_settings.setCheckable(True)
         self.btn_nav_settings.setToolTip(tr("nav_settings"))
-        self.btn_nav_settings.clicked.connect(lambda: self.ui_manager.change_page(3))
+        self.btn_nav_settings.clicked.connect(lambda: self.navigation_controller.change_page(3))
         sidebar_layout.addWidget(self.btn_nav_settings)
         sidebar_layout.addSpacing(10)
         app_layout.addWidget(self.sidebar)
@@ -220,7 +220,7 @@ class VideoDownloader(QWidget):
         font_family = self.settings_manager.get("font_family", "System Default")
         font_size = self.settings_manager.get("font_size", 12)
         self.apply_appearance(theme_mode, font_family, font_size)
-        self.ui_manager.change_page(0, animate=False)
+        self.navigation_controller.change_page(0, animate=False)
         GlobalDownloadProgressController.install(self)
 
         first_launch = self.settings_manager.get("first_launch", True)
@@ -258,7 +258,7 @@ class VideoDownloader(QWidget):
             self.network_stats_dialog.activateWindow()
 
     def logo_clicked(self):
-        self.ui_manager.toggle_sidebar()
+        self.navigation_controller.toggle_sidebar()
 
 
     def _refresh_nav_icons(self):
@@ -282,7 +282,7 @@ class VideoDownloader(QWidget):
 
             from utils.download_recovery import should_restore_manual_pause
 
-            self.ui_manager.change_page(1)
+            self.navigation_controller.change_page(1)
 
             for item in incomplete:
                 url = item.get('url')

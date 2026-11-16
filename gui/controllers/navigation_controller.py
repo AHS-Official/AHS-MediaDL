@@ -3,13 +3,12 @@ from PyQt6.QtWidgets import QGraphicsOpacityEffect
 from utils.locales import tr
 from utils.helpers import get_colored_icon
 
-class UIManager:
+class NavigationController:
     def __init__(self, main_window):
         self.mw = main_window
 
     def toggle_sidebar(self):
         icon_color = self.mw.theme_manager.get_theme_color()
-        accent_color = self.mw.theme_manager.get_accent_hex()
         is_rtl = (self.mw.layoutDirection() == Qt.LayoutDirection.RightToLeft)
 
         target_width = 60 if self.mw.sidebar_expanded else 215

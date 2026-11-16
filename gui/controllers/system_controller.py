@@ -31,8 +31,8 @@ class SystemController:
 
     def handle_incoming_url(self, url):
         self.mw.restore_window()
-        if hasattr(self.mw, "ui_manager"):
-            self.mw.ui_manager.change_page(0)
+        if hasattr(self.mw, "navigation_controller"):
+            self.mw.navigation_controller.change_page(0)
         else:
             self.mw.change_page(0)
         self.mw.page_search.url_input.setText(url)

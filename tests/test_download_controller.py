@@ -32,6 +32,9 @@ class FakeDownloadCard:
     def attach_worker(self, worker):
         self.worker = worker
 
+    def reset_for_retry(self):
+        self.reset_called = True
+
     def update_status(self, status):
         self.status = status
 
@@ -69,6 +72,18 @@ class TestDownloadController(unittest.TestCase):
         app.cards_layout.insertWidget.assert_called_once_with(0, card)
         app.download_manager.add_worker.assert_called_once_with(worker)
         self.assertIsNotNone(card.btn_reload.clicked.callback)
+        card.btn_reload.clicked.callback(False)
+        self.assertTrue(card.reset_called)
+        app.download_manager.restart_download.assert_called_once_with(
+            worker,
+            "https://example.test/video",
+            "best",
+            "/tmp/example.mp4",
+            None,
+            False,
+            "https://example.test/thumb.jpg",
+        )
+        self.assertIs(card.worker, app.download_manager.restart_download.return_value)
         downloader_module.DownloadWorker.assert_called_once_with(
             "https://example.test/video",
             "best",
@@ -77,6 +92,38 @@ class TestDownloadController(unittest.TestCase):
             is_playlist_sub=False,
             thumbnail_url="https://example.test/thumb.jpg",
             settings=app.settings_manager,
+        )
+
+    def test_reload_download_resets_card_and_restarts_worker(self):
+        app = MagicMock()
+        controller = DownloadController(app)
+        old_worker = object()
+        new_worker = object()
+        card = FakeDownloadCard("Example", None, "/tmp/example.mp4")
+        card.worker = old_worker
+        card.thumbnail_url = "https://example.test/thumb.jpg"
+        app.download_manager.restart_download.return_value = new_worker
+
+        result = controller.reload_download(
+            card,
+            "https://example.test/video",
+            "best",
+            "/tmp/example.mp4",
+            "ar",
+            True,
+        )
+
+        self.assertIs(result, new_worker)
+        self.assertTrue(card.reset_called)
+        self.assertIs(card.worker, new_worker)
+        app.download_manager.restart_download.assert_called_once_with(
+            old_worker,
+            "https://example.test/video",
+            "best",
+            "/tmp/example.mp4",
+            "ar",
+            True,
+            "https://example.test/thumb.jpg",
         )
 
 

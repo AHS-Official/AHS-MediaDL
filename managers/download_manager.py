@@ -2,7 +2,6 @@ import os
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6 import sip
 from core.downloader import DownloadWorker
-from utils.locales import tr
 from utils.download_queue import take_next_startable_worker
 
 class DownloadManager(QObject):
@@ -84,37 +83,6 @@ class DownloadManager(QObject):
         self.waiting_workers.insert(0, worker)
         self.worker_added.emit(worker)
         self.process_queue()
-        return worker
-
-    def reload_download(self, card, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
-        """
-        Delegates UI reset to the card and restarts the underlying worker.
-        Maintains backwards compatibility with existing UI callers.
-        """
-        if hasattr(card, "reset_for_retry"):
-            card.reset_for_retry()
-        else:
-            card.status_label.setText(tr("status_waiting_queue"))
-            card.p_bar.setValue(0)
-            card.btn_reload.hide()
-            card.btn_open.hide()
-            card.btn_pause.setToolTip(tr("tooltip_pause"))
-            card.btn_pause.show()
-            card.btn_cancel.show()
-
-        old_worker = getattr(card, 'worker', None)
-        if thumbnail_url is None:
-            thumbnail_url = getattr(card, "thumbnail_url", None)
-        worker = self.restart_download(old_worker, url, format_code, save_path, sub_lang, is_playlist_sub, thumbnail_url)
-
-        if hasattr(card, "attach_worker"):
-            card.attach_worker(worker)
-        else:
-            worker.progress_signal.connect(card.update_progress)
-            worker.status_signal.connect(card.update_status)
-            worker.finished_signal.connect(card.set_save_path)
-            card.set_worker(worker)
-
         return worker
 
     def _track_worker(self, worker):
