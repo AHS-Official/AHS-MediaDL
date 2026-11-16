@@ -1,15 +1,12 @@
 import os
 import sys
 import shutil
-import json
 import subprocess
 import time
-import glob
 import re
 import threading
 import queue
 from utils.locales import tr
-from utils.paths import get_data_path
 from utils.subtitles import convert_to_lrc
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider

@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QGridLayout, QSizePolicy
 )
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer, QSize
-from PyQt6.QtGui import QColor, QPainter, QPen, QBrush, QFont
+from PyQt6.QtGui import QFont
 
 from gui.icons import get_colored_icon
 from utils.locales import tr

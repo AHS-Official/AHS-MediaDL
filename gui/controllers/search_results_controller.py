@@ -2,7 +2,7 @@
 
 from collections import deque
 
-from PyQt6.QtCore import QObject, QThreadPool, QTimer, Qt, pyqtSlot
+from PyQt6.QtCore import QObject, QThreadPool, QTimer, pyqtSlot
 
 from gui.components.search_result_card import SearchResultCard
 from gui.workers.yt_dlp_workers import ThumbnailRunnable

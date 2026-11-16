@@ -3,8 +3,6 @@ packages_dialog.py
 ──────────────────
 PackagesDialog — صندوق جمع الروابط المطور (Collected Links Box)
 """
-import os
-import json
 import re
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel,
                              QPushButton, QListWidget, QListWidgetItem, QLineEdit,

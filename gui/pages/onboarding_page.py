@@ -1,11 +1,10 @@
 import os
-import sys
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QStackedWidget,
     QPushButton, QLabel, QComboBox, QFileDialog, QFrame
 )
-from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap
 from gui.icons import get_colored_icon
 from utils.paths import resource_path
 from utils.locales import tr, set_current_language, resolve_lang, UI_LANGUAGE_OPTIONS

@@ -1,11 +1,8 @@
-import os
 from datetime import datetime
-from tkinter import font
-from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QHBoxLayout, QFrame, QPushButton
+from PyQt6.QtWidgets import QWidget, QLabel, QVBoxLayout, QFrame, QPushButton
 from PyQt6.QtCore import Qt, QSize, QTimer, QRect
 from PyQt6.QtGui import QPainter, QColor, QPen, QTextLayout, QTextOption
 from gui.icons import get_colored_icon
-from utils.paths import resource_path
 
 def get_relative_time(upload_date_str):
     """يُحوِّل صيغة تاريخ الـ yt-dlp (YYYYMMDD) إلى صيغة نسبية مثل 'قبل 9 أيام'."""

@@ -117,7 +117,7 @@ class TestMediaPanelsStructure(unittest.TestCase):
             for alias in node.names
         }
         self.assertTrue(
-            {"QListView", "QPoint", "QPainter"}.issubset(imported_names)
+            {"QListView", "QPoint", "QPainter", "QRect"}.issubset(imported_names)
         )
 
     def test_format_preferences_have_a_dedicated_module(self):

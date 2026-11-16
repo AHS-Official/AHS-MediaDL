@@ -777,9 +777,6 @@ class SearchPage(QWidget):
         self.url_input.clear()
         self.main_app.download_manager.process_queue()
 
-    def toggle_sub_combo(self, checked):
-        self.preview_widget.toggle_sub_combo(checked)
-
     def auto_select_saved_format(self):
         self.preview_widget.auto_select_saved_format()
 
