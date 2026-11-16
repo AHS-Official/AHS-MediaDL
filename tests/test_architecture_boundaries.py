@@ -28,7 +28,9 @@ class TestArchitectureBoundaries(unittest.TestCase):
     def test_platform_integration_is_independent_from_ui_and_managers(self):
         modules = imported_modules(ROOT / "services/platform_integration.py")
         self.assertFalse(any(name == "gui" or name.startswith("gui.") for name in modules))
-        self.assertFalse(any(name == "managers" or name.startswith("managers.") for name in modules))
+        self.assertFalse(
+            any(name == "managers" or name.startswith("managers.") for name in modules)
+        )
         self.assertFalse(any(name.startswith("PyQt6") for name in modules))
 
     def test_managers_do_not_import_gui_modules(self):
@@ -44,7 +46,6 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertFalse((ROOT / "utils/single_instance.py").exists())
         self.assertIn("services.platform_integration", imported_modules(ROOT / "app/bootstrap.py"))
         self.assertIn("app.bootstrap", imported_modules(ROOT / "main.py"))
-
 
     def test_utils_do_not_import_gui_modules(self):
         for path in (ROOT / "utils").rglob("*.py"):
@@ -102,11 +103,13 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertIn("utils.settings_protocol", modules)
 
         tracker = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "NetworkTracker"
         )
         initializer = next(
-            node for node in tracker.body
+            node
+            for node in tracker.body
             if isinstance(node, ast.FunctionDef) and node.name == "__init__"
         )
         self.assertEqual(initializer.args.args[1].arg, "settings")
@@ -118,7 +121,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
         ):
             tree = ast.parse((ROOT / relative_path).read_text(encoding="utf-8"))
             manager = next(
-                node for node in tree.body
+                node
+                for node in tree.body
                 if isinstance(node, ast.ClassDef) and node.name == class_name
             )
             members = {node.name for node in manager.body if isinstance(node, ast.FunctionDef)}
@@ -169,7 +173,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
                     continue
                 tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
                 constructed = {
-                    node.func.id for node in ast.walk(tree)
+                    node.func.id
+                    for node in ast.walk(tree)
                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                 }
                 self.assertFalse(
@@ -185,7 +190,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
         for relative_path in ("utils/theme.py", "utils/platform.py", "utils/formatting.py"):
             modules = imported_modules(ROOT / relative_path)
             self.assertNotIn(
-                "managers.settings_manager", modules,
+                "managers.settings_manager",
+                modules,
                 f"{relative_path} must not create settings dependencies",
             )
 
@@ -235,19 +241,20 @@ class TestArchitectureBoundaries(unittest.TestCase):
         source = manager_path.read_text(encoding="utf-8")
         tree = ast.parse(source, filename=str(manager_path))
         manager = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "DownloadManager"
         )
-        method_names = {
-            node.name for node in manager.body if isinstance(node, ast.FunctionDef)
-        }
+        method_names = {node.name for node in manager.body if isinstance(node, ast.FunctionDef)}
         self.assertIn("restart_download", method_names)
         self.assertNotIn("reload_download", method_names)
         self.assertNotIn("utils.locales", imported_modules(manager_path))
         self.assertFalse(
             any(name == "gui" or name.startswith("gui.") for name in imported_modules(manager_path))
         )
-        self.assertNotIn("card", {node.id for node in ast.walk(manager) if isinstance(node, ast.Name)})
+        self.assertNotIn(
+            "card", {node.id for node in ast.walk(manager) if isinstance(node, ast.Name)}
+        )
 
     def test_core_and_services_are_qt_free(self):
         for layer in ("core", "services"):
@@ -266,14 +273,24 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertFalse((ROOT / "core/downloader.py").exists())
 
         worker_source = ytdlp_workers.read_text(encoding="utf-8")
-        for class_name in ("ThumbnailRunnable", "SearchWorker", "SingleInspectRunnable", "InspectWorker"):
+        for class_name in (
+            "ThumbnailRunnable",
+            "SearchWorker",
+            "SingleInspectRunnable",
+            "InspectWorker",
+        ):
             self.assertIn(f"class {class_name}", worker_source)
 
         for path in (ROOT / "core").rglob("*.py"):
             source = path.read_text(encoding="utf-8")
             self.assertNotIn("class DownloadWorker", source)
         service_source = (ROOT / "services/yt_dlp_service.py").read_text(encoding="utf-8")
-        for class_name in ("ThumbnailRunnable", "SearchWorker", "SingleInspectRunnable", "InspectWorker"):
+        for class_name in (
+            "ThumbnailRunnable",
+            "SearchWorker",
+            "SingleInspectRunnable",
+            "InspectWorker",
+        ):
             self.assertNotIn(f"class {class_name}", service_source)
 
     def test_download_manager_uses_an_injected_worker_factory(self):
@@ -284,11 +301,13 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertNotIn("gui.workers.download_worker", modules)
         tree = ast.parse(source, filename=str(path))
         manager = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "DownloadManager"
         )
         initializer = next(
-            node for node in manager.body
+            node
+            for node in manager.body
             if isinstance(node, ast.FunctionDef) and node.name == "__init__"
         )
         self.assertIn("worker_factory", {arg.arg for arg in initializer.args.kwonlyargs})
@@ -309,7 +328,9 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertIn("from gui.workers.download_worker import DownloadWorker", composition_source)
         self.assertIn("worker_factory=DownloadWorker", composition_source)
 
-        controller_source = (ROOT / "gui/controllers/download_controller.py").read_text(encoding="utf-8")
+        controller_source = (ROOT / "gui/controllers/download_controller.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("from gui.workers.download_worker import DownloadWorker", controller_source)
 
 

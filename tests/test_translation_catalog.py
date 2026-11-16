@@ -13,7 +13,9 @@ def load_catalog(filename):
     for statement in tree.body:
         if not isinstance(statement, ast.Assign):
             continue
-        if any(isinstance(target, ast.Name) and target.id == "STRINGS" for target in statement.targets):
+        if any(
+            isinstance(target, ast.Name) and target.id == "STRINGS" for target in statement.targets
+        ):
             return ast.literal_eval(statement.value)
     raise AssertionError(f"STRINGS dictionary not found in {path}")
 
@@ -24,7 +26,9 @@ def find_duplicate_keys(filename):
     for statement in tree.body:
         if not isinstance(statement, ast.Assign):
             continue
-        if not any(isinstance(target, ast.Name) and target.id == "STRINGS" for target in statement.targets):
+        if not any(
+            isinstance(target, ast.Name) and target.id == "STRINGS" for target in statement.targets
+        ):
             continue
         seen = set()
         duplicates = set()
@@ -60,9 +64,17 @@ class TestTranslationCatalog(unittest.TestCase):
                     continue
                 tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
                 for node in ast.walk(tree):
-                    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "tr"):
+                    if not (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id == "tr"
+                    ):
                         continue
-                    if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    if (
+                        node.args
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                    ):
                         key = node.args[0].value
                         if key not in available:
                             missing.append(f"{path.relative_to(PROJECT_ROOT)}:{node.lineno}: {key}")
@@ -79,14 +91,24 @@ class TestTranslationCatalog(unittest.TestCase):
                     continue
                 tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
                 for node in ast.walk(tree):
-                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in available:
+                    if (
+                        isinstance(node, ast.Constant)
+                        and isinstance(node.value, str)
+                        and node.value in available
+                    ):
                         referenced.add(node.value)
         unused = available - referenced
-        self.assertEqual(unused, set(), "Unreferenced translation keys:\n" + "\n".join(sorted(unused)))
+        self.assertEqual(
+            unused, set(), "Unreferenced translation keys:\n" + "\n".join(sorted(unused))
+        )
 
     def test_binary_setup_statuses_are_localized(self):
-        service_source = (PROJECT_ROOT / "services" / "binary_manager.py").read_text(encoding="utf-8")
-        worker_source = (PROJECT_ROOT / "gui" / "workers" / "binary_downloader.py").read_text(encoding="utf-8")
+        service_source = (PROJECT_ROOT / "services" / "binary_manager.py").read_text(
+            encoding="utf-8"
+        )
+        worker_source = (PROJECT_ROOT / "gui" / "workers" / "binary_downloader.py").read_text(
+            encoding="utf-8"
+        )
         english = load_catalog("strings_en.py")
         arabic = load_catalog("strings_ar.py")
 
@@ -132,9 +154,16 @@ class TestTranslationCatalog(unittest.TestCase):
                     continue
                 tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
                 for node in ast.walk(tree):
-                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "tr" and len(node.args) != 1:
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id == "tr"
+                        and len(node.args) != 1
+                    ):
                         violations.append(f"{path.relative_to(PROJECT_ROOT)}:{node.lineno}")
-        self.assertEqual(violations, [], "Inline translation fallbacks remain:\n" + "\n".join(violations))
+        self.assertEqual(
+            violations, [], "Inline translation fallbacks remain:\n" + "\n".join(violations)
+        )
 
     def test_ui_language_registry_matches_catalogs(self):
         path = LOCALE_DIR / "__init__.py"

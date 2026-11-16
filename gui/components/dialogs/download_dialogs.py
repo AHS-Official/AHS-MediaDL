@@ -4,6 +4,7 @@ download_dialogs.py
 QualitySelectionDialog  — dialog اختيار جودة تنزيل الفيديو (من نتائج البحث)
 PlaylistSelectionDialog — dialog اختيار مقاطع البلايليست للتنزيل
 """
+
 import os
 
 from PyQt6.QtCore import Qt
@@ -33,8 +34,15 @@ from utils.locales import tr
 
 
 class QualitySelectionDialog(QDialog):
-
-    def __init__(self, main_app, url, placeholder_title="", placeholder_pixmap=None, extra_info=None, parent=None):
+    def __init__(
+        self,
+        main_app,
+        url,
+        placeholder_title="",
+        placeholder_pixmap=None,
+        extra_info=None,
+        parent=None,
+    ):
         super().__init__(parent)
         self.main_app = main_app
         self.url = url
@@ -43,7 +51,7 @@ class QualitySelectionDialog(QDialog):
         self.extra_info = extra_info or {}
         self.clean_title = "video"
         self.duration_str = "00:00"
-        self.image_data = b''
+        self.image_data = b""
         self.loaded_pixmap = None
         self.settings_file = main_app.settings_file
 
@@ -153,12 +161,12 @@ class QualitySelectionDialog(QDialog):
                 margin: 4px 2px 4px 2px;
             }}
             QScrollBar::handle:vertical {{
-                background: {'#334155' if is_dark else '#cbd5e1'};
+                background: {"#334155" if is_dark else "#cbd5e1"};
                 min-height: 28px;
                 border-radius: 4px;
             }}
             QScrollBar::handle:vertical:hover {{
-                background: {'#64748b' if is_dark else '#94a3b8'};
+                background: {"#64748b" if is_dark else "#94a3b8"};
             }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 border: none;
@@ -197,8 +205,12 @@ class QualitySelectionDialog(QDialog):
         self.main_layout.addWidget(self.scroll_area)
 
         # عرض الكارت فوراً بالبيانات المتوفرة وحالة التحميل المسبقة
-        if self.placeholder_title or (self.placeholder_pixmap and not self.placeholder_pixmap.isNull()):
-            self.preview_widget.show_placeholder(self.placeholder_title, self.placeholder_pixmap, self.extra_info)
+        if self.placeholder_title or (
+            self.placeholder_pixmap and not self.placeholder_pixmap.isNull()
+        ):
+            self.preview_widget.show_placeholder(
+                self.placeholder_title, self.placeholder_pixmap, self.extra_info
+            )
             self.loading_widget.hide()
             self.scroll_area.show()
         else:
@@ -211,23 +223,32 @@ class QualitySelectionDialog(QDialog):
             on_result=self.on_inspect_success,
             on_playlist=self.on_playlist_detected,
         )
+
     def on_playlist_detected(self, title, image_data, entries):
         if entries and len(entries) > 0:
-            first_url = entries[0].get('url')
+            first_url = entries[0].get("url")
             if first_url and first_url != self.url:
                 self.url = first_url
                 self.start_inspection()
                 return
         self.on_inspect_error(tr("playlist_detected_in_single"))
 
-    def on_inspect_success(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
+    def on_inspect_success(
+        self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None
+    ):
         merged_extra = dict(self.extra_info)
         if extra_info:
             merged_extra.update(extra_info)
-        self.preview_widget.populate(title, duration_secs, image_data, format_list, subtitles_dict, merged_extra)
+        self.preview_widget.populate(
+            title, duration_secs, image_data, format_list, subtitles_dict, merged_extra
+        )
         self.clean_title = self.preview_widget.clean_title
         self.duration_str = self.preview_widget.duration_str
-        self.loaded_pixmap = self.preview_widget.thumb_label._pixmap if hasattr(self.preview_widget.thumb_label, '_pixmap') else None
+        self.loaded_pixmap = (
+            self.preview_widget.thumb_label._pixmap
+            if hasattr(self.preview_widget.thumb_label, "_pixmap")
+            else None
+        )
         self.loading_widget.hide()
         self.scroll_area.show()
         self.center_on_parent()
@@ -244,11 +265,14 @@ class QualitySelectionDialog(QDialog):
 
     def on_inspect_error(self, error_msg):
         show_inspection_error(self, error_msg)
+
     def center_on_parent(self):
         center_dialog_on_parent(self)
+
     def reject(self):
         cancel_inspection_worker(self)
         super().reject()
+
     # toggle_sub_combo و auto_select_saved_format انتقلا إلى SingleVideoPanel
 
     def start_download(self):
@@ -265,7 +289,9 @@ class QualitySelectionDialog(QDialog):
                 os.makedirs(custom_path, exist_ok=True)
                 target_dir = custom_path
             except OSError as e:
-                QMessageBox.warning(self, tr("warning"), tr("custom_folder_create_failed").format(error=e))
+                QMessageBox.warning(
+                    self, tr("warning"), tr("custom_folder_create_failed").format(error=e)
+                )
                 target_dir = self.main_app.last_save_dir
                 download_path_type = "always_ask"
         else:
@@ -278,7 +304,12 @@ class QualitySelectionDialog(QDialog):
         codec = audio_container if is_audio else None
         filter_str = build_media_save_filters(video_container, audio_container, is_audio)
         if download_path_type == "always_ask":
-            save_path, selected_filter = QFileDialog.getSaveFileName(self, tr("dialog_save_media_as"), os.path.join(target_dir, self.clean_title), filter_str)
+            save_path, selected_filter = QFileDialog.getSaveFileName(
+                self,
+                tr("dialog_save_media_as"),
+                os.path.join(target_dir, self.clean_title),
+                filter_str,
+            )
             if not save_path:
                 self.btn_dl.setEnabled(True)
                 return
@@ -316,21 +347,31 @@ class QualitySelectionDialog(QDialog):
             media_type="audio" if format_code.startswith("audio:") else "video",
             duration=self.duration_str,
             thumbnail_pixmap=thumb_pix,
-            thumbnail_url=getattr(self.preview_widget, "thumbnail_url", None)
+            thumbnail_url=getattr(self.preview_widget, "thumbnail_url", None),
         )
 
         self.main_app.page_downloads.check_empty_state()
         self.main_app.download_manager.process_queue()
         self.accept()
+
+
 class PlaylistSelectionDialog(QDialog):
-    def __init__(self, main_app, url, placeholder_title="", placeholder_pixmap=None, extra_info=None, parent=None):
+    def __init__(
+        self,
+        main_app,
+        url,
+        placeholder_title="",
+        placeholder_pixmap=None,
+        extra_info=None,
+        parent=None,
+    ):
         super().__init__(parent)
         self.main_app = main_app
         self.url = url
         self.placeholder_title = placeholder_title
         self.placeholder_pixmap = placeholder_pixmap
         self.extra_info = extra_info or {}
-        self.settings_file = getattr(main_app, 'settings_file', '')
+        self.settings_file = getattr(main_app, "settings_file", "")
 
         self.loaded_pixmap = None
 
@@ -349,7 +390,7 @@ class PlaylistSelectionDialog(QDialog):
         is_dark = self.main_app.theme_manager.is_dark()
         accent = self.main_app.theme_manager.get_accent_hex()
         self.bg_color = "#0d1527" if is_dark else "#ffffff"
-        self.bg_card  = "#0d1527" if is_dark else "#ffffff"
+        self.bg_card = "#0d1527" if is_dark else "#ffffff"
         self.border_color = "#1e293b" if is_dark else "#e2e8f0"
         self.text_color = "#f1f5f9" if is_dark else "#0f172a"
 
@@ -385,7 +426,9 @@ class PlaylistSelectionDialog(QDialog):
         loading_layout.setSpacing(12)
         self.loading_lbl = QLabel(tr("search_loading_playlist"))
         self.loading_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.loading_lbl.setStyleSheet(f"color: {self.text_color}; font-size: 13px; font-weight: bold;")
+        self.loading_lbl.setStyleSheet(
+            f"color: {self.text_color}; font-size: 13px; font-weight: bold;"
+        )
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 0)
         self.progress_bar.setFixedSize(200, 8)
@@ -439,12 +482,12 @@ class PlaylistSelectionDialog(QDialog):
                 margin: 4px 2px 4px 2px;
             }}
             QScrollBar::handle:vertical {{
-                background: {'#334155' if is_dark else '#cbd5e1'};
+                background: {"#334155" if is_dark else "#cbd5e1"};
                 min-height: 28px;
                 border-radius: 4px;
             }}
             QScrollBar::handle:vertical:hover {{
-                background: {'#64748b' if is_dark else '#94a3b8'};
+                background: {"#64748b" if is_dark else "#94a3b8"};
             }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 border: none;
@@ -471,16 +514,20 @@ class PlaylistSelectionDialog(QDialog):
 
         # Aliases — للتوافق مع start_download()
         self.format_combo = self.playlist_widget.format_combo
-        self.sub_cb       = self.playlist_widget.sub_cb
-        self.btn_cancel   = self.playlist_widget.cancel_btn
-        self.btn_dl       = self.playlist_widget.download_btn
+        self.sub_cb = self.playlist_widget.sub_cb
+        self.btn_cancel = self.playlist_widget.cancel_btn
+        self.btn_dl = self.playlist_widget.download_btn
 
         self.scroll_area.setWidget(self.content_widget)
         self.main_layout.addWidget(self.scroll_area)
 
         # عرض الكارت فوراً بالبيانات المتوفرة وحالة التحميل المسبقة
-        if self.placeholder_title or (self.placeholder_pixmap and not self.placeholder_pixmap.isNull()):
-            self.playlist_widget.show_placeholder(self.placeholder_title, self.placeholder_pixmap, extra_info=self.extra_info)
+        if self.placeholder_title or (
+            self.placeholder_pixmap and not self.placeholder_pixmap.isNull()
+        ):
+            self.playlist_widget.show_placeholder(
+                self.placeholder_title, self.placeholder_pixmap, extra_info=self.extra_info
+            )
             self.loading_widget.hide()
             self.scroll_area.show()
         else:
@@ -493,13 +540,11 @@ class PlaylistSelectionDialog(QDialog):
             on_result=self.on_single_video_detected,
             on_playlist=self.on_inspect_success,
         )
-    def on_single_video_detected(self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None):
-        entries = [{
-            'title': title,
-            'duration': duration_secs,
-            'url': self.url,
-            'id': ''
-        }]
+
+    def on_single_video_detected(
+        self, title, duration_secs, image_data, format_list, subtitles_dict=None, extra_info=None
+    ):
+        entries = [{"title": title, "duration": duration_secs, "url": self.url, "id": ""}]
         self.on_inspect_success(title, image_data, entries)
 
     def on_inspect_success(self, title, image_data, entries):
@@ -509,7 +554,7 @@ class PlaylistSelectionDialog(QDialog):
                 tr("warning"),
                 tr("playlist_large_warning").format(count=len(entries)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No
+                QMessageBox.StandardButton.No,
             )
             if reply == QMessageBox.StandardButton.No:
                 self.reject()
@@ -517,8 +562,8 @@ class PlaylistSelectionDialog(QDialog):
 
         # تفويض كل منطق التعبئة للـ PlaylistPanel — مكان واحد للتعديل
         self.playlist_widget.populate(title, image_data, entries)
-        self.clean_title   = self.playlist_widget.clean_title
-        self.loaded_pixmap = getattr(self.playlist_widget, 'loaded_pixmap', None)
+        self.clean_title = self.playlist_widget.clean_title
+        self.loaded_pixmap = getattr(self.playlist_widget, "loaded_pixmap", None)
         self.loading_widget.hide()
         self.scroll_area.show()
         self.center_on_parent()
@@ -545,14 +590,18 @@ class PlaylistSelectionDialog(QDialog):
 
     def on_inspect_error(self, error_msg):
         show_inspection_error(self, error_msg)
+
     def center_on_parent(self):
         center_dialog_on_parent(self)
+
     def reject(self):
         cancel_inspection_worker(self)
         super().reject()
+
     def start_download(self):
         self.btn_dl.setEnabled(False)
         from utils.formatting import clean_and_shorten_title
+
         mgr = self.main_app.settings_manager
         video_container = mgr.get("video_container", "mp4")
         audio_container = mgr.get("audio_container", "mp3")
@@ -565,7 +614,9 @@ class PlaylistSelectionDialog(QDialog):
                 os.makedirs(custom_path, exist_ok=True)
                 target_dir = custom_path
             except OSError as e:
-                QMessageBox.warning(self, tr("warning"), tr("custom_folder_create_failed").format(error=e))
+                QMessageBox.warning(
+                    self, tr("warning"), tr("custom_folder_create_failed").format(error=e)
+                )
                 target_dir = self.main_app.last_save_dir
                 download_path_type = "always_ask"
         else:
@@ -577,7 +628,9 @@ class PlaylistSelectionDialog(QDialog):
             self.btn_dl.setEnabled(True)
             return
         if download_path_type == "always_ask":
-            save_dir = QFileDialog.getExistingDirectory(self, tr("dialog_select_playlist"), target_dir)
+            save_dir = QFileDialog.getExistingDirectory(
+                self, tr("dialog_select_playlist"), target_dir
+            )
             if not save_dir:
                 self.btn_dl.setEnabled(True)
                 return
@@ -591,18 +644,22 @@ class PlaylistSelectionDialog(QDialog):
             try:
                 os.makedirs(playlist_target_dir)
             except OSError as e:
-                QMessageBox.critical(self, tr("error"), tr("playlist_folder_create_failed").format(folder=playlist_target_dir, error=e))
+                QMessageBox.critical(
+                    self,
+                    tr("error"),
+                    tr("playlist_folder_create_failed").format(folder=playlist_target_dir, error=e),
+                )
                 self.btn_dl.setEnabled(True)
                 return
         for entry in selected:
-            vid_url = entry['url']
-            clean_vid_title = clean_and_shorten_title(entry['title'])
+            vid_url = entry["url"]
+            clean_vid_title = clean_and_shorten_title(entry["title"])
             if is_audio:
                 ext = f".{audio_container}"
                 final_title = clean_vid_title
             else:
                 ext = f".{video_container}"
-                original_index = entry.get('original_index', 1)
+                original_index = entry.get("original_index", 1)
                 final_title = f"{original_index}. {clean_vid_title}"
             save_path = os.path.join(playlist_target_dir, f"{final_title}{ext}")
             counter = 1
@@ -610,7 +667,7 @@ class PlaylistSelectionDialog(QDialog):
             while os.path.exists(save_path):
                 save_path = f"{base}_{counter}{ext_orig}"
                 counter += 1
-            thumb_pixmap = entry.get('thumb_pixmap')
+            thumb_pixmap = entry.get("thumb_pixmap")
             if not thumb_pixmap:
                 if self.loaded_pixmap:
                     thumb_pixmap = self.loaded_pixmap
@@ -631,7 +688,7 @@ class PlaylistSelectionDialog(QDialog):
                 media_type="audio" if format_code.startswith("audio:") else "video",
                 duration=tr("playlist_item_duration"),
                 thumbnail_pixmap=thumb_pixmap,
-                thumbnail_url=entry.get("thumbnail")
+                thumbnail_url=entry.get("thumbnail"),
             )
 
         # ── إصلاح A1: بدء التحميلات وإغلاق الـ dialog ──

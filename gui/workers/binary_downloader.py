@@ -22,9 +22,10 @@ class BinaryDownloaderWorker(QThread):
     Background worker that downloads and installs yt-dlp.exe and/or FFmpeg essentials.
     Emits progress and status updates.
     """
+
     progress_signal = pyqtSignal(int, str)  # percent (0-100), status text
     step_finished_signal = pyqtSignal(str)  # tool name finished
-    finished_signal = pyqtSignal(bool, str) # success, message
+    finished_signal = pyqtSignal(bool, str)  # success, message
 
     def __init__(self, download_yt_dlp=True, download_ffmpeg=True, parent=None):
         super().__init__(parent)

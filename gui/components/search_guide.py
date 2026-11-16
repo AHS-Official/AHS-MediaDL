@@ -167,7 +167,9 @@ class SearchGuideWidget(QWidget):
 
             name_label = QLabel(name, card)
             card_layout.addWidget(name_label, stretch=1)
-            card.mousePressEvent = lambda event, platform=name: self.platform_selected.emit(platform)
+            card.mousePressEvent = lambda event, platform=name: self.platform_selected.emit(
+                platform
+            )
 
             self.platforms_grid.addWidget(card, index // 3, index % 3)
             self.platform_cards.append((card, name_label))
@@ -206,9 +208,7 @@ class SearchGuideWidget(QWidget):
 
     def update_icon_colors(self, icon_color):
         for button in self.quick_action_buttons:
-            button.setIcon(
-                get_colored_icon(button.property("icon_path"), icon_color)
-            )
+            button.setIcon(get_colored_icon(button.property("icon_path"), icon_color))
 
     def update_theme(self):
         is_dark = self.theme_manager.get_actual_theme() == "dark"
@@ -225,8 +225,7 @@ class SearchGuideWidget(QWidget):
             "background: transparent; border: none;"
         )
         self.welcome_subtitle.setStyleSheet(
-            f"font-size: 13px; color: {sub_text_color}; "
-            "background: transparent; border: none;"
+            f"font-size: 13px; color: {sub_text_color}; background: transparent; border: none;"
         )
 
         clip_bg = hex_to_rgba(accent, 0.08)
@@ -249,8 +248,7 @@ class SearchGuideWidget(QWidget):
             "background: transparent; border: none;"
         )
         self.clipboard_url.setStyleSheet(
-            f"font-size: 11.5px; color: {sub_text_color}; "
-            "background: transparent; border: none;"
+            f"font-size: 11.5px; color: {sub_text_color}; background: transparent; border: none;"
         )
         self.clipboard_action.setStyleSheet(f"""
             QPushButton#btn_clip_action {{
@@ -296,8 +294,7 @@ class SearchGuideWidget(QWidget):
             "background: transparent; border: none;"
         )
         self.platforms_subtitle.setStyleSheet(
-            f"font-size: 11.5px; color: {sub_text_color}; "
-            "background: transparent; border: none;"
+            f"font-size: 11.5px; color: {sub_text_color}; background: transparent; border: none;"
         )
         platform_hover = hex_to_rgba(accent, 0.08 if is_dark else 0.05)
         platform_style = f"""

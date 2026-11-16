@@ -14,12 +14,14 @@ def clean_and_shorten_title(title: str, limit: int = 150) -> str:
     """
     clean = re.sub(r'[\\/*?:"<>|]', "", title)
     if len(clean) > limit:
-        return clean[:limit-3] + "..."
+        return clean[: limit - 3] + "..."
     return clean
+
 
 def clean_ansi(text: Any) -> str:
     """Strips ANSI terminal escape codes from the provided text."""
-    return re.sub(r'\x1b\[[0-9;]*[a-zA-Z]', '', str(text)).strip()
+    return re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", str(text)).strip()
+
 
 def format_bytes(bytes_size: int | float, precision: int = 1) -> str:
     """
@@ -36,6 +38,7 @@ def format_bytes(bytes_size: int | float, precision: int = 1) -> str:
     if unit_idx == 0:
         return f"{int(size)} B"
     return f"{size:.{precision}f} {units[unit_idx]}"
+
 
 def parse_eta_seconds(eta_text: str | None) -> int:
     """Convert yt-dlp ETA values (MM:SS or HH:MM:SS) to seconds."""
@@ -60,22 +63,24 @@ def parse_eta_seconds(eta_text: str | None) -> int:
         return 0
     return hours * 3600 + minutes * 60 + seconds
 
+
 def parse_speed_to_bps(speed_str: str) -> float:
     """Converts speed strings like '1.2MiB/s' or '500KB/s' to float bytes per second."""
     if not speed_str or speed_str in ("N/A", "NA"):
         return 0.0
-    match = re.search(r'([\d.]+)\s*([KMGTP]?i?B/s)', speed_str, re.IGNORECASE)
+    match = re.search(r"([\d.]+)\s*([KMGTP]?i?B/s)", speed_str, re.IGNORECASE)
     if not match:
         return 0.0
     val = float(match.group(1))
     unit = match.group(2).upper()
-    if 'G' in unit:
+    if "G" in unit:
         return val * 1024 * 1024 * 1024
-    if 'M' in unit:
+    if "M" in unit:
         return val * 1024 * 1024
-    if 'K' in unit:
+    if "K" in unit:
         return val * 1024
     return val
+
 
 def get_video_resolution_label(height: int) -> str:
     """Maps vertical resolution (height) to standard resolution label."""
@@ -98,6 +103,7 @@ def get_video_resolution_label(height: int) -> str:
     else:
         return "8K"
 
+
 def hex_to_rgba(hex_color: str, alpha: float = 1.0) -> str:
     """
     Converts a HEX color string to CSS/Qt rgba() string representation.
@@ -106,7 +112,7 @@ def hex_to_rgba(hex_color: str, alpha: float = 1.0) -> str:
     :param alpha: Opacity value between 0.0 and 1.0.
     :return: Formatted 'rgba(r, g, b, alpha)' string.
     """
-    hex_color = hex_color.lstrip('#')
+    hex_color = hex_color.lstrip("#")
     if len(hex_color) == 6:
         r = int(hex_color[0:2], 16)
         g = int(hex_color[2:4], 16)

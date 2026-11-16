@@ -21,6 +21,7 @@ class MainWindowShutdownController:
             return False
 
         from PyQt6 import sip
+
         for worker in list(manager.active_workers) + list(manager.waiting_workers):
             try:
                 if not sip.isdeleted(worker) and not getattr(worker, "is_cancelled", False):
@@ -35,6 +36,7 @@ class MainWindowShutdownController:
             return True
 
         from PyQt6.QtWidgets import QMessageBox
+
         dialog = QMessageBox(window)
         dialog.setWindowTitle(tr("confirm_exit_downloads_title"))
         dialog.setText(
@@ -59,10 +61,11 @@ class MainWindowShutdownController:
     @staticmethod
     def closeEvent(window, event):
         run_in_background = window.settings_manager.get("run_in_background", False)
-        if run_in_background and not getattr(window, 'bypass_close_event', False):
+        if run_in_background and not getattr(window, "bypass_close_event", False):
             event.ignore()
             window.hide()
             from utils.platform import trim_working_set_memory
+
             trim_working_set_memory()
             return
 
@@ -92,38 +95,41 @@ class MainWindowShutdownController:
         incomplete = []
         from core.downloads.recovery import get_persisted_pause_reason
         from gui.components.cards import DownloadCard
+
         for i in range(window.cards_layout.count()):
             item = window.cards_layout.itemAt(i)
             if item:
                 widget = item.widget()
                 if isinstance(widget, DownloadCard):
-                    worker = getattr(widget, 'worker', None)
-                    is_cancelled = getattr(worker, 'is_cancelled', False) if worker else False
+                    worker = getattr(widget, "worker", None)
+                    is_cancelled = getattr(worker, "is_cancelled", False) if worker else False
                     is_finished_or_failed = (
-                        not widget.btn_open.isHidden() or
-                        not widget.btn_reload.isHidden() or
-                        is_cancelled
+                        not widget.btn_open.isHidden()
+                        or not widget.btn_reload.isHidden()
+                        or is_cancelled
                     )
                     if not is_finished_or_failed:
-                        incomplete.append({
-                            'title': widget.title_label._full_text,
-                            'url': widget.url,
-                            'format_code': widget.format_code,
-                            'save_path': widget.save_path,
-                            'sub_lang': widget.sub_lang,
-                            'is_playlist_sub': widget.is_playlist_sub,
-                            'media_type': getattr(widget, 'media_type', 'video'),
-                            'duration': getattr(widget, 'duration', '00:00'),
-                            'thumbnail_url': getattr(widget, 'thumbnail_url', None),
-                            'pause_reason': get_persisted_pause_reason(worker),
-                        })
+                        incomplete.append(
+                            {
+                                "title": widget.title_label._full_text,
+                                "url": widget.url,
+                                "format_code": widget.format_code,
+                                "save_path": widget.save_path,
+                                "sub_lang": widget.sub_lang,
+                                "is_playlist_sub": widget.is_playlist_sub,
+                                "media_type": getattr(widget, "media_type", "video"),
+                                "duration": getattr(widget, "duration", "00:00"),
+                                "thumbnail_url": getattr(widget, "thumbnail_url", None),
+                                "pause_reason": get_persisted_pause_reason(worker),
+                            }
+                        )
 
-        inc_file = get_data_path(os.path.join('data', 'incomplete_downloads.json'))
+        inc_file = get_data_path(os.path.join("data", "incomplete_downloads.json"))
         try:
             if incomplete:
                 os.makedirs(os.path.dirname(inc_file), exist_ok=True)
                 temp_file = inc_file + ".tmp"
-                with open(temp_file, 'w', encoding='utf-8') as f:
+                with open(temp_file, "w", encoding="utf-8") as f:
                     json.dump(incomplete, f, ensure_ascii=False, indent=4)
                     f.flush()
                     os.fsync(f.fileno())
@@ -140,6 +146,7 @@ class MainWindowShutdownController:
                     pass
 
             from PyQt6.QtWidgets import QMessageBox
+
             QMessageBox.critical(
                 window,
                 tr("recovery_save_failed_title"),
@@ -152,27 +159,31 @@ class MainWindowShutdownController:
             return
 
         # Stop sources that could enqueue more work during shutdown.
-        if hasattr(window, 'network_manager'):
+        if hasattr(window, "network_manager"):
             window.network_manager.stop_polling()
-        if hasattr(window, 'global_progress_timer') and window.global_progress_timer.isActive():
+        if hasattr(window, "global_progress_timer") and window.global_progress_timer.isActive():
             window.global_progress_timer.stop()
-        if hasattr(window, '_global_state_refresh_timer') and window._global_state_refresh_timer.isActive():
+        if (
+            hasattr(window, "_global_state_refresh_timer")
+            and window._global_state_refresh_timer.isActive()
+        ):
             window._global_state_refresh_timer.stop()
-        if hasattr(window, '_ipc_server'):
+        if hasattr(window, "_ipc_server"):
             window._ipc_server.close()
-        if hasattr(window, 'tray_icon'):
+        if hasattr(window, "tray_icon"):
             window.tray_icon.hide()
 
-        if hasattr(window, 'download_manager'):
+        if hasattr(window, "download_manager"):
             window.download_manager.cancel_all(preserve_partial_files=True)
 
         window._shutdown_timer = QTimer(window)
         window._shutdown_timer.setInterval(100)
         window._shutdown_timer.timeout.connect(window._poll_graceful_shutdown)
         window._shutdown_timer.start()
+
     @staticmethod
     def _poll_graceful_shutdown(window):
-        manager = getattr(window, 'download_manager', None)
+        manager = getattr(window, "download_manager", None)
         if manager is not None and manager.has_running_workers():
             return
 
@@ -184,7 +195,9 @@ class MainWindowShutdownController:
         if tracker is not None:
             try:
                 if not tracker.flush_pending_stats():
-                    logger.warning("Failed to flush pending network-usage statistics during shutdown")
+                    logger.warning(
+                        "Failed to flush pending network-usage statistics during shutdown"
+                    )
             except Exception:
                 logger.exception("Unexpected error while flushing network-usage statistics")
             finally:

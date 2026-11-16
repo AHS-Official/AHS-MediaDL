@@ -16,13 +16,11 @@ class TestSearchGuideStructure(unittest.TestCase):
 
     def test_dashboard_widget_owns_its_ui_theme_and_translation(self):
         widget_class = next(
-            node for node in self.widget_tree.body
+            node
+            for node in self.widget_tree.body
             if isinstance(node, ast.ClassDef) and node.name == "SearchGuideWidget"
         )
-        methods = {
-            node.name for node in widget_class.body
-            if isinstance(node, ast.FunctionDef)
-        }
+        methods = {node.name for node in widget_class.body if isinstance(node, ast.FunctionDef)}
         self.assertTrue(
             {
                 "_build_ui",
@@ -35,11 +33,13 @@ class TestSearchGuideStructure(unittest.TestCase):
 
     def test_search_page_composes_dashboard_and_connects_actions(self):
         page_class = next(
-            node for node in self.page_tree.body
+            node
+            for node in self.page_tree.body
             if isinstance(node, ast.ClassDef) and node.name == "SearchPage"
         )
         init_ui = next(
-            node for node in page_class.body
+            node
+            for node in page_class.body
             if isinstance(node, ast.FunctionDef) and node.name == "initUI"
         )
         source = ast.unparse(init_ui)
@@ -65,7 +65,8 @@ class TestSearchGuideStructure(unittest.TestCase):
 
     def test_theme_and_language_updates_are_delegated_to_dashboard(self):
         page_class = next(
-            node for node in self.page_tree.body
+            node
+            for node in self.page_tree.body
             if isinstance(node, ast.ClassDef) and node.name == "SearchPage"
         )
         methods = {
@@ -73,7 +74,9 @@ class TestSearchGuideStructure(unittest.TestCase):
             for node in page_class.body
             if isinstance(node, ast.FunctionDef)
         }
-        self.assertIn("self.guide_dashboard.update_icon_colors(icon_color)", methods["update_icon_colors"])
+        self.assertIn(
+            "self.guide_dashboard.update_icon_colors(icon_color)", methods["update_icon_colors"]
+        )
         self.assertIn("self.guide_dashboard.update_theme()", methods["update_accent_colors"])
         self.assertIn("self.guide_dashboard.retranslate_ui()", methods["retranslate_ui"])
 

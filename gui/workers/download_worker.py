@@ -28,14 +28,41 @@ class DownloadWorker(QThread):
     state_changed = pyqtSignal()
 
     NETWORK_ERRORS = [
-        "connection broken", "connection aborted", "connection reset", "connreset", "timeout",
-        "getaddrinfo", "unreachable", "temporary failure", "http error 50",
-        "handshake", "remote end closed", "connectionpool", "connection pool", "max retries",
-        "failed to establish", "urllib", "socket", "dns", "httpconnection", "httpsconnection",
-        "ssl error", "sslerror"
+        "connection broken",
+        "connection aborted",
+        "connection reset",
+        "connreset",
+        "timeout",
+        "getaddrinfo",
+        "unreachable",
+        "temporary failure",
+        "http error 50",
+        "handshake",
+        "remote end closed",
+        "connectionpool",
+        "connection pool",
+        "max retries",
+        "failed to establish",
+        "urllib",
+        "socket",
+        "dns",
+        "httpconnection",
+        "httpsconnection",
+        "ssl error",
+        "sslerror",
     ]
 
-    def __init__(self, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None, *, settings: SettingsProvider):
+    def __init__(
+        self,
+        url,
+        format_code,
+        save_path,
+        sub_lang=None,
+        is_playlist_sub=False,
+        thumbnail_url=None,
+        *,
+        settings: SettingsProvider,
+    ):
         super().__init__()
         self.settings = settings
         self.url = url
@@ -58,9 +85,8 @@ class DownloadWorker(QThread):
         self.audio_size = 0
         self.total_combined_size = 0
         self.finished_files_count = 0
-        is_two_parts_init = (
-            not str(format_code).startswith("audio:") and
-            ("+" in str(format_code) or "bestvideo" in str(format_code))
+        is_two_parts_init = not str(format_code).startswith("audio:") and (
+            "+" in str(format_code) or "bestvideo" in str(format_code)
         )
         self.expected_files_count = 2 if is_two_parts_init else 1
         self.needs_thumbnail = False
@@ -104,8 +130,8 @@ class DownloadWorker(QThread):
         User-initiated cancellation keeps the historical cleanup behavior.
         Graceful application shutdown opts in to preserving .part/.ytdl files.
         """
-        self._preserve_partial_files_on_cancel = (
-            self._preserve_partial_files_on_cancel or bool(preserve_partial_files)
+        self._preserve_partial_files_on_cancel = self._preserve_partial_files_on_cancel or bool(
+            preserve_partial_files
         )
         self.is_cancelled = True
         self.is_paused = False
@@ -152,7 +178,7 @@ class DownloadWorker(QThread):
             for entry in os.listdir(folder):
                 if entry == os.path.basename(self.save_path) or entry.startswith(target_prefix):
                     f = os.path.join(folder, entry)
-                    if f.endswith(('.part', '.ytdl')) or f == self.save_path:
+                    if f.endswith((".part", ".ytdl")) or f == self.save_path:
                         # Retry removal up to 3 times to allow Windows locks to release
                         for _ in range(3):
                             try:
@@ -174,6 +200,7 @@ class DownloadWorker(QThread):
             try:
                 import ctypes
                 from ctypes import wintypes
+
                 kernel32 = ctypes.windll.kernel32
                 ntdll = ctypes.windll.ntdll
 
@@ -193,6 +220,7 @@ class DownloadWorker(QThread):
         else:
             try:
                 import signal
+
                 # The group can outlive yt-dlp if a child process remains.
                 os.killpg(self.proc.pid, signal.SIGSTOP)
             except ProcessLookupError:
@@ -210,6 +238,7 @@ class DownloadWorker(QThread):
             try:
                 import ctypes
                 from ctypes import wintypes
+
                 kernel32 = ctypes.windll.kernel32
                 ntdll = ctypes.windll.ntdll
 
@@ -229,6 +258,7 @@ class DownloadWorker(QThread):
         else:
             try:
                 import signal
+
                 # Resume the process group even if its original leader exited.
                 os.killpg(self.proc.pid, signal.SIGCONT)
             except ProcessLookupError:
@@ -343,7 +373,7 @@ class DownloadWorker(QThread):
                 logger.warning(f"Failed to stop yt-dlp process: {e}")
 
     def _resolve_subtitles(self, video_title):
-        if not getattr(self, 'is_playlist_sub', False):
+        if not getattr(self, "is_playlist_sub", False):
             return
 
         self.subtitle_status = "unavailable"
@@ -356,21 +386,21 @@ class DownloadWorker(QThread):
 
         try:
             info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
-            if info.get('_type') == 'playlist':
-                entries = info.get('entries')
+            if info.get("_type") == "playlist":
+                entries = info.get("entries")
                 if entries and len(entries) > 0:
                     info = entries[0]
-            subs = info.get('subtitles')
+            subs = info.get("subtitles")
             if isinstance(subs, dict):
                 for lang in subs.keys():
                     if "live_chat" not in lang.lower() and "chat" not in lang.lower():
-                        subtitles_dict[lang] = {'type': 'Manual', 'code': lang}
-            auto_subs = info.get('automatic_captions')
+                        subtitles_dict[lang] = {"type": "Manual", "code": lang}
+            auto_subs = info.get("automatic_captions")
             if isinstance(auto_subs, dict):
                 for lang in auto_subs.keys():
                     if "live_chat" not in lang.lower() and "chat" not in lang.lower():
                         if lang not in subtitles_dict:
-                            subtitles_dict[lang] = {'type': 'Auto', 'code': lang}
+                            subtitles_dict[lang] = {"type": "Auto", "code": lang}
         except Exception:
             pass
 
@@ -389,18 +419,23 @@ class DownloadWorker(QThread):
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
         args = get_ytdlp_cli_args(self.settings)
         args += [
-            "-o", f"{base_path}.%(ext)s",
+            "-o",
+            f"{base_path}.%(ext)s",
             "--no-colors",
             "--no-warnings",
             "--newline",
             "-c",
-            "-R", "5",
-            "--fragment-retries", "5",
-            "--retry-sleep", "http:1",
-            "--socket-timeout", "20",
+            "-R",
+            "5",
+            "--fragment-retries",
+            "5",
+            "--retry-sleep",
+            "http:1",
+            "--socket-timeout",
+            "20",
         ]
 
-        if hasattr(self, 'current_limit') and self.current_limit:
+        if hasattr(self, "current_limit") and self.current_limit:
             args += ["-r", str(self.current_limit)]
 
         ffmpeg_path = get_ffmpeg_path()
@@ -412,8 +447,10 @@ class DownloadWorker(QThread):
             args += [
                 "--write-sub",
                 "--write-auto-sub",
-                "--sub-langs", self.sub_lang,
-                "--sub-format", "srt",
+                "--sub-langs",
+                self.sub_lang,
+                "--sub-format",
+                "srt",
             ]
 
         fmt = format_override or self.format_code
@@ -434,42 +471,47 @@ class DownloadWorker(QThread):
             elif audio_container == "mkv":
                 extract_codec = "mka"
             args += [
-                "-f", format_id,
+                "-f",
+                format_id,
                 "-x",
-                "--audio-format", extract_codec,
-                "--audio-quality", str(bitrate),
+                "--audio-format",
+                extract_codec,
+                "--audio-quality",
+                str(bitrate),
             ]
         else:
             quality_fallback = self.settings.get("quality_fallback", True)
             if not quality_fallback and "<=" in fmt:
-                strict_format = fmt.replace('<=', '=')
-                if strict_format.endswith('/best'):
+                strict_format = fmt.replace("<=", "=")
+                if strict_format.endswith("/best"):
                     strict_format = strict_format[:-5]
                 args += ["-f", strict_format]
             else:
                 args += ["-f", fmt]
 
-            chosen_ext = os.path.splitext(self.save_path)[1].lower().replace('.', '')
-            if chosen_ext in ['mp4', 'mkv', 'mov', 'webm']:
-                merge_ext = 'mp4' if chosen_ext == 'mov' else chosen_ext
+            chosen_ext = os.path.splitext(self.save_path)[1].lower().replace(".", "")
+            if chosen_ext in ["mp4", "mkv", "mov", "webm"]:
+                merge_ext = "mp4" if chosen_ext == "mov" else chosen_ext
                 args += ["--merge-output-format", merge_ext]
-                if chosen_ext in ['mp4', 'mov']:
+                if chosen_ext in ["mp4", "mov"]:
                     args += ["--postprocessor-args", "Merger:-c:a aac"]
 
         args += [
             "--add-metadata",
-            "--convert-thumbnails", "jpg",
+            "--convert-thumbnails",
+            "jpg",
             "--embed-thumbnail",
-            "--parse-metadata", "%(upload_date>%Y)s:%(meta_date)s",
+            "--parse-metadata",
+            "%(upload_date>%Y)s:%(meta_date)s",
             "--progress-template",
-            "download-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress.status)s|%(progress.filename)s"
+            "download-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress.status)s|%(progress.filename)s",
         ]
 
         args.append(self.url)
         return args
 
     def _parse_progress_line(self, line_str):
-        raw = line_str[len("download-progress:"):].strip()
+        raw = line_str[len("download-progress:") :].strip()
         parts = raw.split("|")
         if len(parts) < 6:
             return
@@ -481,7 +523,7 @@ class DownloadWorker(QThread):
         total_clean = self.clean_ansi(parts[4]) if parts[4] != "NA" else "Unknown"
         status_clean = parts[5]
 
-        p_clean = self.clean_ansi(percent_str).replace('%', '')
+        p_clean = self.clean_ansi(percent_str).replace("%", "")
         try:
             percent_raw = float(p_clean)
         except ValueError:
@@ -490,7 +532,7 @@ class DownloadWorker(QThread):
 
         filename_clean = parts[6] if len(parts) > 6 else ""
         fn_lower = filename_clean.lower()
-        is_sub = any(ext in fn_lower for ext in ['.srt', '.vtt', '.ass', '.lrc'])
+        is_sub = any(ext in fn_lower for ext in [".srt", ".vtt", ".ass", ".lrc"])
 
         if is_sub:
             sub_percent = min(1, max(0, int(percent_raw * 0.01)))
@@ -503,7 +545,7 @@ class DownloadWorker(QThread):
 
         if status_clean == "finished":
             self.current_speed_bps = 0.0  # تصفير السرعة
-            expected_files = getattr(self, 'expected_files_count', 1)
+            expected_files = getattr(self, "expected_files_count", 1)
             if expected_files >= 2:
                 self.finished_files_count += 1
                 if self.finished_files_count < expected_files:
@@ -517,18 +559,22 @@ class DownloadWorker(QThread):
             self.status_signal.emit(tr("status_processing"))
             return
 
-        format_code_str = str(getattr(self, 'format_code', ''))
+        format_code_str = str(getattr(self, "format_code", ""))
         is_audio = format_code_str.startswith("audio:")
         is_two_parts = not is_audio and (
-            getattr(self, 'expected_files_count', 1) >= 2 or
-            ("+" in format_code_str) or
-            ("bestvideo" in format_code_str)
+            getattr(self, "expected_files_count", 1) >= 2
+            or ("+" in format_code_str)
+            or ("bestvideo" in format_code_str)
         )
 
         if is_two_parts:
-            if getattr(self, 'finished_files_count', 0) >= 1:
+            if getattr(self, "finished_files_count", 0) >= 1:
                 self.download_phase = 2
-            elif self.download_phase == 1 and getattr(self, 'last_raw_percent', -1) > 70 and percent_raw < 30:
+            elif (
+                self.download_phase == 1
+                and getattr(self, "last_raw_percent", -1) > 70
+                and percent_raw < 30
+            ):
                 self.download_phase = 2
 
         if is_audio:
@@ -591,7 +637,7 @@ class DownloadWorker(QThread):
 
         def _reader_thread():
             try:
-                for line in iter(self.proc.stdout.readline, ''):
+                for line in iter(self.proc.stdout.readline, ""):
                     if line:
                         line_queue.put(line)
                     else:
@@ -643,7 +689,9 @@ class DownloadWorker(QThread):
         if self.is_cancelled:
             raise Exception("DOWNLOAD_CANCELLED")
         if rc != 0:
-            err_summary = "\n".join(error_lines) if error_lines else f"Download failed with exit code {rc}"
+            err_summary = (
+                "\n".join(error_lines) if error_lines else f"Download failed with exit code {rc}"
+            )
             raise Exception(err_summary)
 
     def _finalize_download(self):
@@ -651,15 +699,17 @@ class DownloadWorker(QThread):
         if self.is_cancelled:
             return
         self.save_path = process_download_post_processing(
-            self, self.save_path, self.sub_lang, self.format_code,
+            self,
+            self.save_path,
+            self.sub_lang,
+            self.format_code,
             settings=self.settings,
-            cancel_check=lambda: getattr(self, 'is_cancelled', False)
+            cancel_check=lambda: getattr(self, "is_cancelled", False),
         )
         if self.is_cancelled:
             return
         self.finished_signal.emit(self.save_path)
         self.emit_done_status()
-
 
     def _cleanup_after_cancellation(self):
         """Apply the correct fragment policy after a worker is cancelled."""
@@ -673,7 +723,7 @@ class DownloadWorker(QThread):
 
     def _load_thumbnail_if_needed(self):
         """Load a card thumbnail from known metadata, extracting it only as a fallback."""
-        if not getattr(self, 'needs_thumbnail', False):
+        if not getattr(self, "needs_thumbnail", False):
             return
 
         try:
@@ -682,7 +732,7 @@ class DownloadWorker(QThread):
             if not thumbnail_url:
                 # Older call sites and restored downloads may not have retained metadata.
                 info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
-                thumbnail_url = (info.get('thumbnail') or "").strip()
+                thumbnail_url = (info.get("thumbnail") or "").strip()
 
             if not thumbnail_url:
                 return
@@ -690,12 +740,12 @@ class DownloadWorker(QThread):
             if thumbnail_url.startswith("//"):
                 thumbnail_url = f"https:{thumbnail_url}"
             elif not thumbnail_url.startswith(("http://", "https://")):
-                video_id = (info or {}).get('id')
+                video_id = (info or {}).get("id")
                 if not video_id:
                     return
                 thumbnail_url = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
 
-            req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
+            req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=5) as response:
                 image_data = response.read()
             if image_data:
@@ -728,7 +778,9 @@ class DownloadWorker(QThread):
                         retry_count += 1
                         if retry_count < max_retries:
                             self.set_download_state(DownloadState.RETRYING)
-                            self.status_signal.emit(tr("status_retrying").format(attempt=retry_count, max=max_retries))
+                            self.status_signal.emit(
+                                tr("status_retrying").format(attempt=retry_count, max=max_retries)
+                            )
                             for _ in range(30):
                                 if self.is_cancelled:
                                     raise Exception("DOWNLOAD_CANCELLED")
@@ -751,8 +803,12 @@ class DownloadWorker(QThread):
                 self.set_download_state(DownloadState.CANCELLED)
                 self.status_signal.emit(tr("status_cancelled"))
                 self._cleanup_after_cancellation()
-            elif self.sub_lang and ("subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()):
-                logger.warning(f"Subtitle download failed: {err_msg}. Retrying without subtitles...")
+            elif self.sub_lang and (
+                "subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()
+            ):
+                logger.warning(
+                    f"Subtitle download failed: {err_msg}. Retrying without subtitles..."
+                )
                 self.subtitle_status = "failed"
                 self.sub_lang = None
                 self.set_download_state(DownloadState.RETRYING)
@@ -768,16 +824,25 @@ class DownloadWorker(QThread):
                     retry_err_msg = self.clean_ansi(retry_raw_err)
                     self._handle_download_error(retry_raw_err, retry_err_msg)
 
-            elif not getattr(self, 'already_tried_fallback', False):
+            elif not getattr(self, "already_tried_fallback", False):
                 err_lower = err_msg.lower()
-                format_keywords = ["unsupported format", "requested format", "format is not available", "format code", "video format", "audio format"]
+                format_keywords = [
+                    "unsupported format",
+                    "requested format",
+                    "format is not available",
+                    "format code",
+                    "video format",
+                    "audio format",
+                ]
                 is_network = any(k in err_lower for k in self.NETWORK_ERRORS)
                 is_format_err = any(k in err_lower for k in format_keywords)
                 if is_network or not is_format_err:
                     self._handle_download_error(raw_err, err_msg)
                 else:
                     self.already_tried_fallback = True
-                    logger.warning(f"Download or postprocessing failed: {err_msg}. Retrying with safe fallback format...")
+                    logger.warning(
+                        f"Download or postprocessing failed: {err_msg}. Retrying with safe fallback format..."
+                    )
 
                     base, _ = os.path.splitext(self.save_path)
                     if self.format_code.startswith("audio:"):
@@ -827,19 +892,20 @@ class DownloadWorker(QThread):
         self.last_percent = 100
         self.progress_signal.emit(100)
         status_str = tr("status_done")
-        sub_status = getattr(self, 'subtitle_status', None)
+        sub_status = getattr(self, "subtitle_status", None)
 
-        if getattr(self, 'sub_lang', None) and sub_status != "failed":
+        if getattr(self, "sub_lang", None) and sub_status != "failed":
             sub_status = "downloaded"
             from utils.subtitles import get_full_language_name
+
             self.downloaded_sub_lang = get_full_language_name(self.sub_lang)
 
         if sub_status == "downloaded":
-            lang_lbl = getattr(self, 'downloaded_sub_lang', '')
+            lang_lbl = getattr(self, "downloaded_sub_lang", "")
             status_str += f" | {tr('status_sub_downloaded_prefix')}{lang_lbl}"
         elif sub_status == "failed":
             status_str += f" | {tr('status_sub_failed_suffix')}"
-        elif sub_status == "unavailable" and getattr(self, 'is_playlist_sub', False):
+        elif sub_status == "unavailable" and getattr(self, "is_playlist_sub", False):
             status_str += f" | {tr('status_sub_unavailable_suffix')}"
         self.status_signal.emit(status_str)
 

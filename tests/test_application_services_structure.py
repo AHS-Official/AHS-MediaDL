@@ -22,9 +22,7 @@ def calls_in(tree: ast.AST) -> list[ast.Call]:
 class TestApplicationServicesStructure(unittest.TestCase):
     def test_application_services_container_owns_shared_managers(self):
         tree = parse("app/application_services.py")
-        classes = {
-            node.name: node for node in tree.body if isinstance(node, ast.ClassDef)
-        }
+        classes = {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
         self.assertIn("ApplicationServices", classes)
 
         fields = {
@@ -48,26 +46,24 @@ class TestApplicationServicesStructure(unittest.TestCase):
     def test_bootstrap_dependencies_are_created_by_the_composition_module(self):
         tree = parse("app/application_services.py")
         factory = next(
-            node for node in tree.body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "create_bootstrap_services"
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "create_bootstrap_services"
         )
         called_names = {
-            node.func.id for node in calls_in(factory)
-            if isinstance(node.func, ast.Name)
+            node.func.id for node in calls_in(factory) if isinstance(node.func, ast.Name)
         }
         self.assertTrue({"SettingsManager", "ThemeManager"}.issubset(called_names))
 
     def test_shared_managers_are_created_in_one_factory(self):
         tree = parse("app/application_services.py")
         factory = next(
-            node for node in tree.body
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "create_application_services"
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "create_application_services"
         )
         called_names = {
-            node.func.id for node in calls_in(factory)
-            if isinstance(node.func, ast.Name)
+            node.func.id for node in calls_in(factory) if isinstance(node.func, ast.Name)
         }
         self.assertTrue(
             {
@@ -103,12 +99,14 @@ class TestApplicationServicesStructure(unittest.TestCase):
     def test_bootstrap_reuses_the_same_settings_instance(self):
         tree = parse("app/bootstrap.py")
         run_mode = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "run_main_app_mode"
         )
         calls = calls_in(run_mode)
         qt_init = next(
-            node for node in calls
+            node
+            for node in calls
             if isinstance(node.func, ast.Name) and node.func.id == "init_qt_app"
         )
         self.assertTrue(
@@ -117,9 +115,9 @@ class TestApplicationServicesStructure(unittest.TestCase):
             and qt_init.args[0].id == "settings_manager"
         )
         factory_call = next(
-            node for node in calls
-            if isinstance(node.func, ast.Name)
-            and node.func.id == "create_application_services"
+            node
+            for node in calls
+            if isinstance(node.func, ast.Name) and node.func.id == "create_application_services"
         )
         self.assertIsInstance(factory_call.args[0], ast.Name)
         self.assertEqual(factory_call.args[0].id, "settings_manager")
@@ -127,11 +125,13 @@ class TestApplicationServicesStructure(unittest.TestCase):
     def test_main_window_consumes_services_without_constructing_managers(self):
         tree = parse("gui/main_window.py")
         main_class = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "VideoDownloader"
         )
         initializer = next(
-            node for node in main_class.body
+            node
+            for node in main_class.body
             if isinstance(node, ast.FunctionDef) and node.name == "__init__"
         )
         forbidden = {
@@ -144,8 +144,7 @@ class TestApplicationServicesStructure(unittest.TestCase):
             "DownloadManager",
         }
         constructed = {
-            node.func.id for node in calls_in(initializer)
-            if isinstance(node.func, ast.Name)
+            node.func.id for node in calls_in(initializer) if isinstance(node.func, ast.Name)
         }
         self.assertFalse(forbidden & constructed)
         assigned = {
@@ -178,7 +177,8 @@ class TestApplicationServicesStructure(unittest.TestCase):
         ):
             tree = parse(relative_path)
             imports = {
-                node.module for node in ast.walk(tree)
+                node.module
+                for node in ast.walk(tree)
                 if isinstance(node, ast.ImportFrom) and node.module
             }
             self.assertNotIn("managers.network_manager", imports)

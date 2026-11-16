@@ -34,7 +34,18 @@ class HistoryCard(QFrame):
     request_delete = pyqtSignal(object)
     request_details = pyqtSignal(object)
 
-    def __init__(self, title, url, media_type, date_str="", thumb_path="", save_path="", duration="", size="", main_app=None):
+    def __init__(
+        self,
+        title,
+        url,
+        media_type,
+        date_str="",
+        thumb_path="",
+        save_path="",
+        duration="",
+        size="",
+        main_app=None,
+    ):
         super().__init__()
         self.url = url
         self.media_type = media_type
@@ -62,7 +73,7 @@ class HistoryCard(QFrame):
             "thumb_path": thumb_path,
             "save_path": save_path,
             "duration": duration,
-            "size": size
+            "size": size,
         }
 
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -103,7 +114,9 @@ class HistoryCard(QFrame):
             }
             QPushButton:hover { background-color: #dc2626; }
         """)
-        self.btn_swipe_delete.clicked.connect(lambda checked=False, obj=self: obj.request_delete.emit(obj))
+        self.btn_swipe_delete.clicked.connect(
+            lambda checked=False, obj=self: obj.request_delete.emit(obj)
+        )
 
         # Swipe logic:
         # In LTR, stretch pushes buttons to the right. Card swipes left to reveal.
@@ -132,17 +145,25 @@ class HistoryCard(QFrame):
         self.thumb_lbl = QLabel()
         self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(96, 54)
-        self.thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;")
+        self.thumb_lbl.setStyleSheet(
+            "border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;"
+        )
         self.thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         from PyQt6.QtGui import QPixmap
+
         icon_file = "assets/icons/video.svg" if media_type == "video" else "assets/icons/music.svg"
         icon_pixmap = get_colored_icon(icon_file, "#ffffff").pixmap(20, 20)
 
         if thumb_path and os.path.exists(thumb_path):
             pix = QPixmap(thumb_path)
             if not pix.isNull():
-                scaled_pix = pix.scaled(96, 54, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.FastTransformation)
+                scaled_pix = pix.scaled(
+                    96,
+                    54,
+                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.FastTransformation,
+                )
                 final_pix = QPixmap(96, 54)
                 final_pix.fill(Qt.GlobalColor.transparent)
                 painter = QPainter(final_pix)
@@ -154,9 +175,13 @@ class HistoryCard(QFrame):
                 painter.end()
                 self.thumb_lbl.setPixmap(final_pix)
             else:
-                self.thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24))
+                self.thumb_lbl.setPixmap(
+                    get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24)
+                )
         else:
-            self.thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24))
+            self.thumb_lbl.setPixmap(
+                get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(24, 24)
+            )
 
         layout.addWidget(self.thumb_lbl)
 
@@ -182,7 +207,9 @@ class HistoryCard(QFrame):
 
         url_lbl = QLabel()
         safe_url = html.escape(url, quote=True)
-        url_lbl.setText(f'<a href="{safe_url}" style="color: {self.theme_manager.get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>')
+        url_lbl.setText(
+            f'<a href="{safe_url}" style="color: {self.theme_manager.get_accent_hex()}; text-decoration: none;">{tr("source_link")}</a>'
+        )
         url_lbl.setOpenExternalLinks(True)
         url_lbl.setStyleSheet("font-size: 11px;")
         sub_layout.addWidget(url_lbl)
@@ -197,7 +224,9 @@ class HistoryCard(QFrame):
         self.btn_play.setToolTip(tr("ctx_play_file"))
         self.btn_play.setFixedSize(36, 36)
         self.btn_play.setFlat(True)
-        self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color()))
+        self.btn_play.setIcon(
+            get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_play.setIconSize(QSize(20, 20))
         self.btn_play.clicked.connect(self.action_open_file)
 
@@ -212,7 +241,7 @@ class HistoryCard(QFrame):
         super().resizeEvent(event)
         new_size = (self.width(), self.height())
         # نحدث الجيومتري بس لو الحجم اتغير فعلاً
-        if getattr(self, '_last_resize', None) != new_size:
+        if getattr(self, "_last_resize", None) != new_size:
             self._last_resize = new_size
             self.bg_frame.setGeometry(0, 0, self.width(), self.height())
             self.content_frame.setGeometry(self._current_x, 0, self.width(), self.height())
@@ -241,21 +270,27 @@ class HistoryCard(QFrame):
     def update_icon_colors(self, icon_color=None):
         if not icon_color:
             icon_color = self.theme_manager.get_theme_color()
-        icon_file = "assets/icons/video.svg" if getattr(self, 'media_type', 'video') == "video" else "assets/icons/music.svg"
+        icon_file = (
+            "assets/icons/video.svg"
+            if getattr(self, "media_type", "video") == "video"
+            else "assets/icons/music.svg"
+        )
         if not self.thumb_path or not os.path.exists(self.thumb_path):
             self.thumb_lbl.setPixmap(get_colored_icon(icon_file, icon_color).pixmap(QSize(24, 24)))
-        if hasattr(self, 'btn_play'):
+        if hasattr(self, "btn_play"):
             self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
-        if hasattr(self, 'btn_swipe_redownload'):
-            self.btn_swipe_redownload.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
-        if hasattr(self, 'btn_swipe_delete'):
+        if hasattr(self, "btn_swipe_redownload"):
+            self.btn_swipe_redownload.setIcon(
+                get_colored_icon("assets/icons/restart.svg", "#ffffff")
+            )
+        if hasattr(self, "btn_swipe_delete"):
             self.btn_swipe_delete.setIcon(get_colored_icon("assets/icons/trash.svg", "#ffffff"))
-        if not getattr(self, 'has_real_thumbnail', False):
+        if not getattr(self, "has_real_thumbnail", False):
             _dark = self.theme_manager.is_dark()
             is_audio = False
             if self.save_path:
                 ext = os.path.splitext(self.save_path)[1].lower()
-                if ext in ['.mp3', '.m4a', '.opus', '.wav', '.flac']:
+                if ext in [".mp3", ".m4a", ".opus", ".wav", ".flac"]:
                     is_audio = True
             icon_file = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
             _icon_color = "#f1f5f9" if _dark else "#0f172a"
@@ -266,6 +301,7 @@ class HistoryCard(QFrame):
 
     def update_card_style(self):
         from utils.theme import hex_to_rgb
+
         acc_hex = self.theme_manager.get_accent_hex()
         rgb = hex_to_rgb(acc_hex)
 
@@ -292,13 +328,13 @@ class HistoryCard(QFrame):
             btn_bg = "rgba(0, 0, 0, 0.04)"
             btn_border = "rgba(0, 0, 0, 0.08)"
 
-        if hasattr(self, 'bg_frame') and self.bg_frame:
+        if hasattr(self, "bg_frame") and self.bg_frame:
             self.bg_frame.setStyleSheet(f"background-color: {bg_swipe}; border-radius: 8px;")
 
-        if hasattr(self, 'title_label') and self.title_label:
+        if hasattr(self, "title_label") and self.title_label:
             self.title_label.setStyleSheet(f"color: {text_color}; font-weight: bold;")
 
-        if hasattr(self, 'btn_play') and self.btn_play:
+        if hasattr(self, "btn_play") and self.btn_play:
             self.btn_play.setStyleSheet(f"""
                 QPushButton {{
                     border-radius: 8px;
@@ -339,7 +375,6 @@ class HistoryCard(QFrame):
                     border: 1px solid rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.45);
                 }}
             """)
-
 
     def animate_swipe(self, target_x):
         self._current_x = target_x
@@ -398,7 +433,6 @@ class HistoryCard(QFrame):
                 return
         super().mouseMoveEvent(event)
 
-
     def mouseReleaseEvent(self, event):
         if self._press_pos and event.button() == Qt.MouseButton.LeftButton:
             if self._is_swiping:
@@ -438,32 +472,56 @@ class HistoryCard(QFrame):
         menu = QMenu(self)
 
         # 1. Play file
-        play_action = QAction(get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color()), tr("ctx_play_file"), self)
+        play_action = QAction(
+            get_colored_icon("assets/icons/play.svg", self.theme_manager.get_theme_color()),
+            tr("ctx_play_file"),
+            self,
+        )
         file_exists = bool(self.save_path and os.path.exists(self.save_path))
         play_action.setEnabled(file_exists)
         play_action.triggered.connect(self.action_open_file)
         menu.addAction(play_action)
 
         # 2. Redownload
-        redownload_action = QAction(get_colored_icon("assets/icons/restart.svg", self.theme_manager.get_theme_color()), tr("ctx_redownload"), self)
+        redownload_action = QAction(
+            get_colored_icon("assets/icons/restart.svg", self.theme_manager.get_theme_color()),
+            tr("ctx_redownload"),
+            self,
+        )
         redownload_action.triggered.connect(self.action_redownload)
         menu.addAction(redownload_action)
 
         # 3. Details
-        details_action = QAction(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()), tr("ctx_details"), self)
-        details_action.triggered.connect(lambda checked=False, obj=self: obj.request_details.emit(obj))
+        details_action = QAction(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()),
+            tr("ctx_details"),
+            self,
+        )
+        details_action.triggered.connect(
+            lambda checked=False, obj=self: obj.request_details.emit(obj)
+        )
         menu.addAction(details_action)
 
         menu.addSeparator()
 
         # 4. Select
-        select_action = QAction(get_colored_icon("assets/icons/check.svg", self.theme_manager.get_theme_color()), tr("ctx_select"), self)
-        select_action.triggered.connect(lambda checked=False, obj=self: obj.request_selection_mode.emit(obj))
+        select_action = QAction(
+            get_colored_icon("assets/icons/check.svg", self.theme_manager.get_theme_color()),
+            tr("ctx_select"),
+            self,
+        )
+        select_action.triggered.connect(
+            lambda checked=False, obj=self: obj.request_selection_mode.emit(obj)
+        )
         menu.addAction(select_action)
 
         # 5. Delete
-        delete_action = QAction(get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete"), self)
-        delete_action.triggered.connect(lambda checked=False, obj=self: obj.request_delete.emit(obj))
+        delete_action = QAction(
+            get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete"), self
+        )
+        delete_action.triggered.connect(
+            lambda checked=False, obj=self: obj.request_delete.emit(obj)
+        )
         menu.addAction(delete_action)
 
         menu.exec(event.globalPos())
@@ -471,6 +529,7 @@ class HistoryCard(QFrame):
     def action_open_file(self):
         if self.save_path and os.path.exists(self.save_path):
             from utils.platform import open_file_or_folder
+
             open_file_or_folder(self.save_path)
 
     def action_redownload(self):

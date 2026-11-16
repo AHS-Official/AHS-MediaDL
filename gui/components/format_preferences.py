@@ -7,7 +7,11 @@ class FormatPreferencesMixin:
     """Mixin للمكونات التي تختار الجودة وتدعم ميزة تذكر الجودة"""
 
     def auto_select_saved_format(self):
-        if not hasattr(self, 'remember_choice_cb') or not hasattr(self, 'format_combo') or not hasattr(self, 'main_app'):
+        if (
+            not hasattr(self, "remember_choice_cb")
+            or not hasattr(self, "format_combo")
+            or not hasattr(self, "main_app")
+        ):
             return
         if not self.remember_choice_cb.isChecked():
             return
@@ -28,8 +32,10 @@ class FormatPreferencesMixin:
             else:
                 for i in range(self.format_combo.count()):
                     code = self.format_combo.itemData(i)
-                    if code and not str(code).startswith("audio:") and self._matches_video_resolution(
-                        code, saved_choice
+                    if (
+                        code
+                        and not str(code).startswith("audio:")
+                        and self._matches_video_resolution(code, saved_choice)
                     ):
                         self.format_combo.setCurrentIndex(i)
                         break
@@ -54,9 +60,12 @@ class FormatPreferencesMixin:
         return match.group(1) if match else ""
 
     def save_format_preference(self):
-        if not all(hasattr(self, attr) for attr in (
-            "remember_choice_cb", "format_combo", "main_app"
-        )) or not self.remember_choice_cb.isChecked():
+        if (
+            not all(
+                hasattr(self, attr) for attr in ("remember_choice_cb", "format_combo", "main_app")
+            )
+            or not self.remember_choice_cb.isChecked()
+        ):
             return
 
         preference = self._preference_for_format_code(self.format_combo.currentData())

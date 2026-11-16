@@ -5,6 +5,7 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from managers.network_manager import NetworkManager
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False

@@ -37,6 +37,7 @@ def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     args += ["--extractor-args", "youtube:player_client=default,ios"]
     return args
 
+
 def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> None:
     """Stop yt-dlp and reap it, including child processes used by extractors.
 
@@ -141,7 +142,7 @@ def run_ytdlp_json(
         errors="replace",
         startupinfo=startupinfo,
         creationflags=creationflags,
-        **({"start_new_session": True} if os.name == "posix" else {})
+        **({"start_new_session": True} if os.name == "posix" else {}),
     )
 
     try:
@@ -167,11 +168,11 @@ def run_ytdlp_json(
         err_msg = stderr.strip() if stderr else f"yt-dlp process returned code {proc.returncode}"
         raise Exception(err_msg)
 
-    idx_start = stdout.find('{')
-    idx_end = stdout.rfind('}')
+    idx_start = stdout.find("{")
+    idx_end = stdout.rfind("}")
     if idx_start != -1 and idx_end != -1:
         try:
-            return json.loads(stdout[idx_start:idx_end + 1])
+            return json.loads(stdout[idx_start : idx_end + 1])
         except json.JSONDecodeError as err:
             logger.error(f"Failed to parse extracted JSON block from yt-dlp: {err}")
             raise Exception(f"Failed to parse yt-dlp JSON response: {err}") from err
@@ -181,7 +182,6 @@ def run_ytdlp_json(
     except json.JSONDecodeError as err:
         logger.error(f"Failed to parse stdout JSON from yt-dlp: {err}")
         raise Exception(f"Failed to parse yt-dlp output: {err}") from err
-
 
 
 def _terminate_ytdlp_stream_process(
@@ -277,9 +277,11 @@ def run_ytdlp_json_stream(
     """
     ytdlp_path = BinaryManager.get_binary_path("yt-dlp")
     if not ytdlp_path:
-        raise Exception(tr(
-            "error_ytdlp_missing",
-        ))
+        raise Exception(
+            tr(
+                "error_ytdlp_missing",
+            )
+        )
 
     cmd = [ytdlp_path] + get_ytdlp_cli_args(settings) + extra_args + ["--dump-json"]
 
@@ -356,8 +358,12 @@ def run_ytdlp_json_stream(
                     if proc.poll() is not None:
                         if process_exit_time is None:
                             process_exit_time = time.monotonic()
-                        elif time.monotonic() - process_exit_time > 2.0 and reader_thread.is_alive():
-                            raise Exception("yt-dlp exited but its JSON output stream did not close")
+                        elif (
+                            time.monotonic() - process_exit_time > 2.0 and reader_thread.is_alive()
+                        ):
+                            raise Exception(
+                                "yt-dlp exited but its JSON output stream did not close"
+                            )
                     continue
 
                 if line is end_of_stream:
@@ -374,9 +380,7 @@ def run_ytdlp_json_stream(
                     ) from err
 
                 if not isinstance(item, dict):
-                    raise Exception(
-                        f"Unexpected yt-dlp JSON value on output line {item_count + 1}"
-                    )
+                    raise Exception(f"Unexpected yt-dlp JSON value on output line {item_count + 1}")
 
                 on_item(item)
                 item_count += 1
@@ -393,12 +397,12 @@ def run_ytdlp_json_stream(
             if return_code != 0:
                 stderr_file.seek(0)
                 stderr_text = stderr_file.read().decode("utf-8", errors="replace").strip()
-                raise Exception(
-                    stderr_text or f"yt-dlp process returned code {return_code}"
-                )
+                raise Exception(stderr_text or f"yt-dlp process returned code {return_code}")
 
             if reader_error:
-                raise Exception(f"Failed to read yt-dlp JSON output: {reader_error[0]}") from reader_error[0]
+                raise Exception(
+                    f"Failed to read yt-dlp JSON output: {reader_error[0]}"
+                ) from reader_error[0]
 
             return item_count
         except Exception:

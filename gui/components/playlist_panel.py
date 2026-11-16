@@ -36,18 +36,17 @@ from utils.formatting import clean_and_shorten_title
 from utils.locales import tr
 
 PLAYLIST_FORMATS = [
-    ("4K (2160p) - Ultra HD",               "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"),
-    ("2K (1440p) - Quad HD",                "bestvideo[height<=1440]+bestaudio/best[height<=1440]/best"),
-    ("Full HD (1080p)",                      "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"),
-    ("High (720p)",                          "bestvideo[height<=720]+bestaudio/best[height<=720]/best"),
-    ("Standard (480p)",                      "bestvideo[height<=480]+bestaudio/best[height<=480]/best"),
-    ("Medium (360p)",                        "bestvideo[height<=360]+bestaudio/best[height<=360]/best"),
-    ("Low (240p)",                           "bestvideo[height<=240]+bestaudio/best[height<=240]/best"),
-    ("Very Low (144p)",                      "bestvideo[height<=144]+bestaudio/best[height<=144]/best"),
-    ("separator",                            ""),
-    ("M4A (128kbps) - Original Best Audio",  "audio:bestaudio:m4a:128"),
+    ("4K (2160p) - Ultra HD", "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"),
+    ("2K (1440p) - Quad HD", "bestvideo[height<=1440]+bestaudio/best[height<=1440]/best"),
+    ("Full HD (1080p)", "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"),
+    ("High (720p)", "bestvideo[height<=720]+bestaudio/best[height<=720]/best"),
+    ("Standard (480p)", "bestvideo[height<=480]+bestaudio/best[height<=480]/best"),
+    ("Medium (360p)", "bestvideo[height<=360]+bestaudio/best[height<=360]/best"),
+    ("Low (240p)", "bestvideo[height<=240]+bestaudio/best[height<=240]/best"),
+    ("Very Low (144p)", "bestvideo[height<=144]+bestaudio/best[height<=144]/best"),
+    ("separator", ""),
+    ("M4A (128kbps) - Original Best Audio", "audio:bestaudio:m4a:128"),
 ]
-
 
 
 class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
@@ -56,6 +55,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     تجمع تفاصيل القائمة، التبديل بين الفيديو والموسيقى، أزرار الجودات السريعة،
     خيارات الترجمة، كروت الفيديوهات، مسار الحفظ، وأزرار الإجراءات في إطار أنيق وموحد.
     """
+
     download_requested = pyqtSignal()
     cancel_requested = pyqtSignal()
 
@@ -110,7 +110,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         thumb_box = QVBoxLayout(self.thumb_container)
         thumb_box.setContentsMargins(0, 0, 0, 0)
 
-        self.thumb_label = ResponsiveImage(min_height=112, theme_manager=self.main_app.theme_manager)
+        self.thumb_label = ResponsiveImage(
+            min_height=112, theme_manager=self.main_app.theme_manager
+        )
         self.thumb_label.setFixedSize(200, 112)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         thumb_box.addWidget(self.thumb_label)
@@ -122,10 +124,14 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         pl_badge_layout.setSpacing(4)
         self.badge_pl_icon = QLabel(self.badge_playlist)
         self.badge_pl_icon.setFixedSize(12, 12)
-        self.badge_pl_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", "#ffffff").pixmap(12, 12))
+        self.badge_pl_icon.setPixmap(
+            get_colored_icon("assets/icons/playlist.svg", "#ffffff").pixmap(12, 12)
+        )
         pl_badge_layout.addWidget(self.badge_pl_icon)
-        self.badge_pl_text = QLabel(tr('playlist_badge_text'), self.badge_playlist)
-        self.badge_pl_text.setStyleSheet("color: #ffffff; font-weight: bold; font-size: 10px; border: none; background: transparent;")
+        self.badge_pl_text = QLabel(tr("playlist_badge_text"), self.badge_playlist)
+        self.badge_pl_text.setStyleSheet(
+            "color: #ffffff; font-weight: bold; font-size: 10px; border: none; background: transparent;"
+        )
         pl_badge_layout.addWidget(self.badge_pl_text)
         self.badge_playlist.setStyleSheet("""
             QFrame#BadgePlaylist {
@@ -137,17 +143,19 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.badge_playlist.adjustSize()
         self.badge_playlist.move(
             self.thumb_label.width() - self.badge_playlist.width() - 8,
-            self.thumb_label.height() - self.badge_playlist.height() - 8
+            self.thumb_label.height() - self.badge_playlist.height() - 8,
         )
 
-        header_layout.addWidget(self.thumb_container, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        header_layout.addWidget(
+            self.thumb_container, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft
+        )
 
         # Playlist Info on the RIGHT
         info_side_layout = QVBoxLayout()
         info_side_layout.setContentsMargins(0, 0, 0, 0)
         info_side_layout.setSpacing(4)
 
-        self.title_label = QLabel('', self.hero_card)
+        self.title_label = QLabel("", self.hero_card)
         self.title_label.setWordWrap(True)
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop)
         title_font = QFont()
@@ -166,7 +174,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.count_icon.setFixedSize(14, 14)
         meta_row.addWidget(self.count_icon)
 
-        self.count_label = QLabel('', self.hero_card)
+        self.count_label = QLabel("", self.hero_card)
         count_font = QFont()
         count_font.setPointSize(9)
         self.count_label.setFont(count_font)
@@ -225,7 +233,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         tab_layout.setContentsMargins(3, 3, 3, 3)
         tab_layout.setSpacing(4)
 
-        self.tab_video_btn = QPushButton(tr('tab_video'), self.tab_container)
+        self.tab_video_btn = QPushButton(tr("tab_video"), self.tab_container)
         self.tab_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_video_btn.setCheckable(True)
         self.tab_video_btn.setChecked(True)
@@ -234,7 +242,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.tab_video_btn.clicked.connect(lambda: self._on_mode_changed("video"))
         tab_layout.addWidget(self.tab_video_btn)
 
-        self.tab_audio_btn = QPushButton(tr('tab_music'), self.tab_container)
+        self.tab_audio_btn = QPushButton(tr("tab_music"), self.tab_container)
         self.tab_audio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_audio_btn.setCheckable(True)
         self.tab_audio_btn.setFixedHeight(30)
@@ -280,7 +288,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         sub_layout.setContentsMargins(14, 6, 14, 6)
         sub_layout.setSpacing(8)
 
-        self.sub_cb = QCheckBox(tr('set_subtitles'), self.sub_frame)
+        self.sub_cb = QCheckBox(tr("set_subtitles"), self.sub_frame)
         self.sub_cb.setCursor(Qt.CursorShape.PointingHandCursor)
         self.sub_cb.setIconSize(QSize(16, 16))
         self.sub_cb.setChecked(False)
@@ -305,7 +313,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.videos_list_icon.setFixedSize(16, 16)
         videos_header.addWidget(self.videos_list_icon)
 
-        self.videos_list_title = QLabel(tr('videos_list_header'), self.hero_card)
+        self.videos_list_title = QLabel(tr("videos_list_header"), self.hero_card)
         v_title_font = QFont()
         v_title_font.setPointSize(10)
         v_title_font.setBold(True)
@@ -314,7 +322,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         videos_header.addStretch()
 
-        self.btn_select_all = QPushButton(tr('select_all'), self.hero_card)
+        self.btn_select_all = QPushButton(tr("select_all"), self.hero_card)
         self.btn_select_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_select_all.clicked.connect(self.select_all_items)
         videos_header.addWidget(self.btn_select_all)
@@ -323,7 +331,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         pipe_lbl.setStyleSheet("color: #475569; font-weight: bold;")
         videos_header.addWidget(pipe_lbl)
 
-        self.btn_deselect_all = QPushButton(tr('deselect_all'), self.hero_card)
+        self.btn_deselect_all = QPushButton(tr("deselect_all"), self.hero_card)
         self.btn_deselect_all.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_deselect_all.clicked.connect(self.deselect_all_items)
         videos_header.addWidget(self.btn_deselect_all)
@@ -332,7 +340,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         # Model/view playlist area. The model keeps all entries, while the
         # delegate paints only the rows currently visible in the viewport.
-        pl_height = 200 if getattr(self, 'is_dialog', False) else 292
+        pl_height = 200 if getattr(self, "is_dialog", False) else 292
         self._pl_container = QWidget(self.hero_card)
         self._pl_container.setFixedHeight(pl_height)
         self._pl_container.setStyleSheet("background: transparent;")
@@ -391,7 +399,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.folder_header_icon.setFixedSize(16, 16)
         folder_header_layout.addWidget(self.folder_header_icon)
 
-        self.folder_header_lbl = QLabel(tr('save_directory_label'), self.folder_section)
+        self.folder_header_lbl = QLabel(tr("save_directory_label"), self.folder_section)
         f_hdr_font = QFont()
         f_hdr_font.setPointSize(10)
         f_hdr_font.setBold(True)
@@ -410,7 +418,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.folder_path_input.setFixedHeight(34)
         folder_row.addWidget(self.folder_path_input, stretch=1)
 
-        self.folder_change_btn = QPushButton(tr('btn_change_folder'), self.folder_section)
+        self.folder_change_btn = QPushButton(tr("btn_change_folder"), self.folder_section)
         self.folder_change_btn.setObjectName("FolderChangeBtn")
         self.folder_change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_change_btn.setFixedHeight(34)
@@ -440,7 +448,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         controls_layout.addStretch()
 
-        self.cancel_btn = QPushButton(tr('btn_cancel'), self.hero_card)
+        self.cancel_btn = QPushButton(tr("btn_cancel"), self.hero_card)
         self.cancel_btn.setObjectName("btn_cancel_hero")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(38)
@@ -448,7 +456,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.cancel_btn.clicked.connect(self._on_cancel_clicked)
         controls_layout.addWidget(self.cancel_btn)
 
-        self.download_btn = QPushButton(tr('start_download'), self.hero_card)
+        self.download_btn = QPushButton(tr("start_download"), self.hero_card)
         self.download_btn.setObjectName("btn_download_hero")
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.setFixedHeight(38)
@@ -473,16 +481,17 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         if pixmap and not pixmap.isNull():
             self.loaded_pixmap = pixmap
             scaled = pixmap.scaled(
-                200, 112,
+                200,
+                112,
                 Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-                Qt.TransformationMode.SmoothTransformation
+                Qt.TransformationMode.SmoothTransformation,
             )
             self.thumb_label.setPixmap(scaled)
             self.has_custom_pl_thumb = True
             self.badge_playlist.adjustSize()
             self.badge_playlist.move(
                 self.thumb_label.width() - self.badge_playlist.width() - 8,
-                self.thumb_label.height() - self.badge_playlist.height() - 8
+                self.thumb_label.height() - self.badge_playlist.height() - 8,
             )
             self.badge_playlist.raise_()
 
@@ -492,11 +501,13 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.title_label.setToolTip(title)
 
         total_videos = len(entries)
-        count_str = tr('playlist_videos_count').format(total_videos)
+        count_str = tr("playlist_videos_count").format(total_videos)
         self.count_label.setText(count_str)
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         sec_color = "#94a3b8" if is_dark else "#64748b"
-        self.count_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", sec_color).pixmap(14, 14))
+        self.count_icon.setPixmap(
+            get_colored_icon("assets/icons/playlist.svg", sec_color).pixmap(14, 14)
+        )
         self.count_icon.show()
 
         self.has_custom_pl_thumb = False
@@ -517,13 +528,13 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.badge_playlist.adjustSize()
             self.badge_playlist.move(
                 self.thumb_label.width() - self.badge_playlist.width() - 8,
-                self.thumb_label.height() - self.badge_playlist.height() - 8
+                self.thumb_label.height() - self.badge_playlist.height() - 8,
             )
             self.badge_playlist.raise_()
 
         self._clear_items()
         for i, entry in enumerate(entries):
-            entry['original_index'] = i + 1
+            entry["original_index"] = i + 1
 
         self._show_playlist_thumbnails = self._read_show_thumbnails_setting()
         self._playlist_model.set_entries(entries)
@@ -541,7 +552,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                     self.format_combo.addItem(label, code)
             idx_1080 = -1
             for i in range(self.format_combo.count()):
-                code = str(self.format_combo.itemData(i) or '')
+                code = str(self.format_combo.itemData(i) or "")
                 if "height<=1080" in code:
                     idx_1080 = i
                     break
@@ -562,7 +573,15 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         if dl_type == "always_ask":
             self.folder_section.hide()
         else:
-            current_dir = self.main_app.last_save_dir or (mgr.get_current_download_dir() if hasattr(mgr, 'get_current_download_dir') else mgr.get("custom_path")) or os.path.join(os.path.expanduser("~"), "Downloads")
+            current_dir = (
+                self.main_app.last_save_dir
+                or (
+                    mgr.get_current_download_dir()
+                    if hasattr(mgr, "get_current_download_dir")
+                    else mgr.get("custom_path")
+                )
+                or os.path.join(os.path.expanduser("~"), "Downloads")
+            )
             self.folder_path_input.setText(current_dir)
             self.folder_path_input.setToolTip(current_dir)
             self.folder_section.show()
@@ -584,18 +603,20 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.title_label.setText(title)
             self.title_label.setToolTip(title)
 
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         sec_color = "#94a3b8" if is_dark else "#64748b"
 
         if not entries_count and extra_info:
-            entries_count = extra_info.get('entries_count') or extra_info.get('view_count')
+            entries_count = extra_info.get("entries_count") or extra_info.get("view_count")
 
-        if entries_count and str(entries_count).strip().lower() not in ('none', '', '0'):
-            count_str = tr('playlist_videos_count').format(entries_count)
+        if entries_count and str(entries_count).strip().lower() not in ("none", "", "0"):
+            count_str = tr("playlist_videos_count").format(entries_count)
             self.count_label.setText(count_str)
         else:
-            self.count_label.setText(tr('playlist_calculating'))
-        self.count_icon.setPixmap(get_colored_icon("assets/icons/playlist.svg", sec_color).pixmap(14, 14))
+            self.count_label.setText(tr("playlist_calculating"))
+        self.count_icon.setPixmap(
+            get_colored_icon("assets/icons/playlist.svg", sec_color).pixmap(14, 14)
+        )
         self.count_icon.show()
 
         if pixmap and not pixmap.isNull():
@@ -604,7 +625,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.thumb_label.show_loading()
 
         accent = self.main_app.theme_manager.get_accent_hex()
-        self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14))
+        self.badge_icon_lbl.setPixmap(
+            get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14)
+        )
         self.badge_icon_lbl.show()
         self.pl_counter_lbl.setText(tr("search_loading_playlist"))
         self.download_btn.setEnabled(False)
@@ -622,7 +645,15 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         if dl_type == "always_ask":
             self.folder_section.hide()
         else:
-            current_dir = self.main_app.last_save_dir or (mgr.get_current_download_dir() if hasattr(mgr, 'get_current_download_dir') else mgr.get("custom_path")) or os.path.join(os.path.expanduser("~"), "Downloads")
+            current_dir = (
+                self.main_app.last_save_dir
+                or (
+                    mgr.get_current_download_dir()
+                    if hasattr(mgr, "get_current_download_dir")
+                    else mgr.get("custom_path")
+                )
+                or os.path.join(os.path.expanduser("~"), "Downloads")
+            )
             self.folder_path_input.setText(current_dir)
             self.folder_path_input.setToolTip(current_dir)
             self.folder_section.show()
@@ -668,7 +699,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             if self.current_mode == "audio":
                 btn.setIcon(get_colored_icon("assets/icons/music.svg", accent))
                 btn.setIconSize(QSize(14, 14))
-            btn.clicked.connect(lambda checked=False, cp=code_prefix, b=btn: self._on_quality_pill_clicked(cp, b))
+            btn.clicked.connect(
+                lambda checked=False, cp=code_prefix, b=btn: self._on_quality_pill_clicked(cp, b)
+            )
             self.pills_layout.addWidget(btn)
             self.quality_pills.append(btn)
 
@@ -702,7 +735,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         # Sync underlying format_combo
         target_idx = -1
         for i in range(self.format_combo.count()):
-            code = str(self.format_combo.itemData(i) or '')
+            code = str(self.format_combo.itemData(i) or "")
             if code.startswith(code_prefix) or code_prefix in code:
                 target_idx = i
                 break
@@ -713,11 +746,11 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.save_format_preference()
 
     def _sync_pills_with_combo(self):
-        curr_code = str(self.format_combo.currentData() or '')
+        curr_code = str(self.format_combo.currentData() or "")
         matched = False
         for btn in self.quality_pills:
             prefix = btn.property("code_prefix")
-            is_match = (curr_code.startswith(prefix) or prefix in curr_code)
+            is_match = curr_code.startswith(prefix) or prefix in curr_code
             btn.setChecked(is_match)
             if is_match:
                 matched = True
@@ -730,7 +763,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             prefix = self.quality_pills[idx].property("code_prefix")
             # Sync back
             for i in range(self.format_combo.count()):
-                code = str(self.format_combo.itemData(i) or '')
+                code = str(self.format_combo.itemData(i) or "")
                 if code.startswith(prefix) or prefix in code:
                     self.format_combo.blockSignals(True)
                     self.format_combo.setCurrentIndex(i)
@@ -740,7 +773,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
     def _on_format_combo_index_changed(self, idx):
         if idx >= 0:
-            code = str(self.format_combo.itemData(idx) or '')
+            code = str(self.format_combo.itemData(idx) or "")
             desired_mode = "audio" if code.startswith("audio:") else "video"
             if desired_mode != self.current_mode:
                 self._on_mode_changed(desired_mode)
@@ -763,7 +796,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         viewport = self.pl_list_view.viewport().rect()
         center_x = max(1, viewport.center().x())
         first = self.pl_list_view.indexAt(QPoint(center_x, viewport.top() + 2))
-        last = self.pl_list_view.indexAt(QPoint(center_x, max(viewport.top() + 2, viewport.bottom() - 2)))
+        last = self.pl_list_view.indexAt(
+            QPoint(center_x, max(viewport.top() + 2, viewport.bottom() - 2))
+        )
 
         if first.isValid():
             first_row = first.row()
@@ -837,9 +872,10 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         # Keep only the display-size rendition on each entry. The original is
         # used transiently for the playlist header when no header image exists.
         scaled = pixmap.scaled(
-            80, 45,
+            80,
+            45,
             Qt.AspectRatioMode.KeepAspectRatioByExpanding,
-            Qt.TransformationMode.SmoothTransformation
+            Qt.TransformationMode.SmoothTransformation,
         )
         crop_x = max(0, (scaled.width() - 80) // 2)
         crop_y = max(0, (scaled.height() - 45) // 2)
@@ -859,7 +895,11 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     def _show_skeletons(self):
         self._clear_skeletons()
         for _ in range(3):
-            self._skeleton_layout.addWidget(PlaylistItemSkeleton(parent=self._skeleton_container, theme_manager=self.main_app.theme_manager))
+            self._skeleton_layout.addWidget(
+                PlaylistItemSkeleton(
+                    parent=self._skeleton_container, theme_manager=self.main_app.theme_manager
+                )
+            )
         self._skeleton_layout.addStretch()
         self._pl_content_stack.setCurrentWidget(self._skeleton_container)
 
@@ -903,7 +943,9 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         selected = self._playlist_model.selection_count()
         count_text = tr("playlist_selected_count").format(selected, total)
         accent = self.main_app.theme_manager.get_accent_hex()
-        self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
+        self.badge_icon_lbl.setPixmap(
+            get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14)
+        )
         self.badge_icon_lbl.show()
         self.pl_counter_lbl.setText(count_text)
 
@@ -938,7 +980,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.hide()
 
     def _apply_pill_styles(self):
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         accent = self.main_app.theme_manager.get_accent_hex()
         if "#" in accent and len(accent) == 7:
             r = int(accent[1:3], 16)
@@ -953,7 +995,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 btn.setStyleSheet(f"""
                     QPushButton {{
                         background-color: {bg_checked};
-                        color: {'#ffffff' if is_dark else accent};
+                        color: {"#ffffff" if is_dark else accent};
                         border: 1.5px solid {accent};
                         border-radius: 14px;
                         font-weight: bold;
@@ -964,18 +1006,18 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             else:
                 btn.setStyleSheet(f"""
                     QPushButton {{
-                        background-color: {'#0b1325' if is_dark else '#ffffff'};
-                        color: {'#94a3b8' if is_dark else '#475569'};
-                        border: 1px solid {'#1e293b' if is_dark else '#e2e8f0'};
+                        background-color: {"#0b1325" if is_dark else "#ffffff"};
+                        color: {"#94a3b8" if is_dark else "#475569"};
+                        border: 1px solid {"#1e293b" if is_dark else "#e2e8f0"};
                         border-radius: 14px;
                         font-weight: 500;
                         font-size: 12px;
                         padding: 4px 16px;
                     }}
                     QPushButton:hover {{
-                        background-color: {'#162235' if is_dark else '#f1f5f9'};
-                        border-color: {'#475569' if is_dark else '#cbd5e1'};
-                        color: {'#ffffff' if is_dark else '#0f172a'};
+                        background-color: {"#162235" if is_dark else "#f1f5f9"};
+                        border-color: {"#475569" if is_dark else "#cbd5e1"};
+                        color: {"#ffffff" if is_dark else "#0f172a"};
                     }}
                 """)
 
@@ -1004,12 +1046,12 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 margin: 2px 0px 2px 0px;
             }}
             QScrollBar::handle:vertical {{
-                background: {'#334155' if is_dark else '#cbd5e1'};
+                background: {"#334155" if is_dark else "#cbd5e1"};
                 min-height: 28px;
                 border-radius: 3px;
             }}
             QScrollBar::handle:vertical:hover {{
-                background: {'#64748b' if is_dark else '#94a3b8'};
+                background: {"#64748b" if is_dark else "#94a3b8"};
             }}
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
                 border: none;
@@ -1038,21 +1080,21 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             QPushButton {{
                 background: transparent;
                 border: none;
-                color: {'#94a3b8' if is_dark else '#64748b'};
+                color: {"#94a3b8" if is_dark else "#64748b"};
                 font-weight: 500;
                 font-size: 11px;
                 padding: 2px 4px;
             }}
             QPushButton:hover {{
-                color: {'#ffffff' if is_dark else '#0f172a'};
+                color: {"#ffffff" if is_dark else "#0f172a"};
                 text-decoration: underline;
             }}
         """)
 
         self.sub_frame.setStyleSheet(f"""
             QFrame#PlaylistSubFrame {{
-                background-color: {'#080e1b' if is_dark else '#f8fafc'};
-                border: 1px solid {'#1e293b' if is_dark else '#e2e8f0'};
+                background-color: {"#080e1b" if is_dark else "#f8fafc"};
+                border: 1px solid {"#1e293b" if is_dark else "#e2e8f0"};
                 border-radius: 12px;
             }}
         """)
@@ -1073,8 +1115,8 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 width: 18px;
                 height: 18px;
                 border-radius: 4px;
-                background-color: {'#152238' if is_dark else '#e2e8f0'};
-                border: 1.5px solid {'#334155' if is_dark else '#cbd5e1'};
+                background-color: {"#152238" if is_dark else "#e2e8f0"};
+                border: 1.5px solid {"#334155" if is_dark else "#cbd5e1"};
             }}
             QCheckBox::indicator:checked {{
                 background-color: {accent};

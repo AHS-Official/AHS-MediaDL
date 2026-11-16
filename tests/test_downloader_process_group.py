@@ -8,6 +8,7 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from gui.workers.download_worker import DownloadWorker
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -26,7 +27,9 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
     def setUp(self):
         self.app = QApplication.instance() or QApplication([])
         self.worker = DownloadWorker(
-            "https://example.test/video", "best", "/tmp/ahs-process-group-test.mp4",
+            "https://example.test/video",
+            "best",
+            "/tmp/ahs-process-group-test.mp4",
             settings=_SettingsStub(),
         )
 
@@ -67,9 +70,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
     @patch("gui.workers.download_worker.time.sleep")
     @patch("gui.workers.download_worker.time.monotonic")
     @patch("gui.workers.download_worker.os.killpg")
-    def test_cancel_escalates_to_sigkill_when_group_does_not_exit(
-        self, killpg, monotonic, sleep
-    ):
+    def test_cancel_escalates_to_sigkill_when_group_does_not_exit(self, killpg, monotonic, sleep):
         clock = [0.0]
         monotonic.side_effect = lambda: clock[0]
         sleep.side_effect = lambda duration: clock.__setitem__(0, clock[0] + duration)

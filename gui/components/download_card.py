@@ -41,7 +41,12 @@ class DownloadCard(QFrame):
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if thumbnail_pixmap and not thumbnail_pixmap.isNull():
             self.has_real_thumbnail = True
-            scaled_thumb = thumbnail_pixmap.scaled(120, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
+            scaled_thumb = thumbnail_pixmap.scaled(
+                120,
+                70,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.FastTransformation,
+            )
             self.thumb_label.setPixmap(scaled_thumb)
         else:
             self.has_real_thumbnail = False
@@ -71,7 +76,9 @@ class DownloadCard(QFrame):
         self.btn_cancel = self.create_icon_button("assets/icons/cancel.svg", tr("tooltip_cancel"))
         self.btn_reload = self.create_icon_button("assets/icons/restart.svg", tr("tooltip_reload"))
         self.btn_play = self.create_icon_button("assets/icons/play.svg", tr("tooltip_play_file"))
-        self.btn_open = self.create_icon_button("assets/icons/folder-open.svg", tr("tooltip_open_folder"))
+        self.btn_open = self.create_icon_button(
+            "assets/icons/folder-open.svg", tr("tooltip_open_folder")
+        )
         self.btn_reload.hide()
         self.btn_play.hide()
         self.btn_open.hide()
@@ -242,14 +249,20 @@ class DownloadCard(QFrame):
         self._set_status_icon("assets/icons/cancel.svg", "#ef4444")
 
     def update_icon_colors(self, icon_color):
-        self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg" if self._is_paused else "assets/icons/pause.svg", icon_color))
+        self.btn_pause.setIcon(
+            get_colored_icon(
+                "assets/icons/play.svg" if self._is_paused else "assets/icons/pause.svg", icon_color
+            )
+        )
         self.btn_cancel.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
         self.btn_reload.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
-        if hasattr(self, 'btn_play'):
+        if hasattr(self, "btn_play"):
             self.btn_play.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
         self.btn_open.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
-        if getattr(self, 'current_status_icon_path', None):
-            self.status_icon_lbl.setPixmap(get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14))
+        if getattr(self, "current_status_icon_path", None):
+            self.status_icon_lbl.setPixmap(
+                get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14)
+            )
 
     def action_cancel(self):
         self.status_label.setText(tr("status_cancelled"))
@@ -257,7 +270,7 @@ class DownloadCard(QFrame):
         self.btn_cancel.hide()
         self.btn_reload.show()
         self._is_paused = False
-        if hasattr(self, 'worker') and self.worker:
+        if hasattr(self, "worker") and self.worker:
             self.worker.cancel()
 
     def action_pause_resume(self):
@@ -267,18 +280,19 @@ class DownloadCard(QFrame):
             self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_resume"))
             self.status_label.setText(tr("status_paused"))
-            if hasattr(self, 'worker') and self.worker:
+            if hasattr(self, "worker") and self.worker:
                 self.worker.pause()
         else:
             self._is_paused = False
             self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
             self.btn_pause.setToolTip(tr("tooltip_pause"))
             self.status_label.setText(tr("status_resuming"))
-            if hasattr(self, 'worker') and self.worker:
+            if hasattr(self, "worker") and self.worker:
                 self.worker.resume()
 
     def action_play_file(self):
         from utils.platform import open_file_or_folder
+
         path = os.path.normpath(self.save_path)
         if os.path.exists(path):
             open_file_or_folder(path, select_file=False)
@@ -292,7 +306,9 @@ class DownloadCard(QFrame):
         if os.path.exists(folder):
             try:
                 for entry in os.listdir(folder):
-                    if entry.startswith(target_prefix) and not entry.lower().endswith(('.srt', '.vtt', '.ass', '.lrc')):
+                    if entry.startswith(target_prefix) and not entry.lower().endswith(
+                        (".srt", ".vtt", ".ass", ".lrc")
+                    ):
                         possible_files.append(os.path.join(folder, entry))
             except Exception:
                 pass
@@ -304,7 +320,7 @@ class DownloadCard(QFrame):
 
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
-            if hasattr(self, 'btn_play') and self.btn_play.isVisible():
+            if hasattr(self, "btn_play") and self.btn_play.isVisible():
                 self.action_play_file()
                 return
             elif self.save_path and os.path.exists(self.save_path):
@@ -314,6 +330,7 @@ class DownloadCard(QFrame):
 
     def action_open_folder(self):
         from utils.platform import open_file_or_folder
+
         path = os.path.normpath(self.save_path)
         if os.path.exists(path):
             open_file_or_folder(path, select_file=True)
@@ -327,7 +344,9 @@ class DownloadCard(QFrame):
         if os.path.exists(folder):
             try:
                 for entry in os.listdir(folder):
-                    if entry.startswith(target_prefix) and not entry.lower().endswith(('.srt', '.vtt', '.ass', '.lrc')):
+                    if entry.startswith(target_prefix) and not entry.lower().endswith(
+                        (".srt", ".vtt", ".ass", ".lrc")
+                    ):
                         possible_files.append(os.path.join(folder, entry))
             except Exception:
                 pass
@@ -351,7 +370,7 @@ class DownloadCard(QFrame):
         self.p_bar.setValue(0)
         self.btn_reload.hide()
         self.btn_open.hide()
-        if hasattr(self, 'btn_play'):
+        if hasattr(self, "btn_play"):
             self.btn_play.hide()
         self.btn_pause.setToolTip(tr("tooltip_pause"))
         self.btn_pause.show()
@@ -383,16 +402,24 @@ class DownloadCard(QFrame):
         initial_state = getattr(worker, "download_state", None)
         if initial_state is not None:
             self.update_download_state(initial_state)
-        if not getattr(self, 'has_real_thumbnail', False) and hasattr(worker, 'thumb_loaded_signal'):
+        if not getattr(self, "has_real_thumbnail", False) and hasattr(
+            worker, "thumb_loaded_signal"
+        ):
             worker.thumb_loaded_signal.connect(self.update_thumbnail_from_bytes)
             worker.needs_thumbnail = True
 
     def update_thumbnail_from_bytes(self, image_data):
         if image_data:
             from PyQt6.QtGui import QPixmap
+
             pixmap = QPixmap()
             if pixmap.loadFromData(image_data):
-                scaled_thumb = pixmap.scaled(120, 70, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.FastTransformation)
+                scaled_thumb = pixmap.scaled(
+                    120,
+                    70,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                )
                 self.thumb_label.setPixmap(scaled_thumb)
                 self.thumb_label.setStyleSheet("")  # Clear placeholder background
                 self.has_real_thumbnail = True

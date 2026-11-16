@@ -47,7 +47,9 @@ class AppearanceSettingsSection(SettingsSectionBase):
         self.font_label = QLabel(tr("font_label"))
         self.font_combo = QComboBox()
         self.font_combo.setFixedWidth(180)
-        self.font_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.font_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
         self.font_combo.setMinimumContentsLength(10)
         self.font_combo.view().setMinimumWidth(300)
         self.font_combo.addItem(tr("font_system_default"), "System Default")

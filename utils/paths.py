@@ -7,10 +7,9 @@ import sys
 def is_compiled() -> bool:
     """Returns True if the application is compiled (via Nuitka, PyInstaller, or frozen binary)."""
     return (
-        getattr(sys, 'frozen', False)
-        or hasattr(sys, '__compiled__')
-        or '__compiled__' in globals()
+        getattr(sys, "frozen", False) or hasattr(sys, "__compiled__") or "__compiled__" in globals()
     )
+
 
 def get_app_root_dir() -> str:
     """
@@ -22,6 +21,7 @@ def get_app_root_dir() -> str:
         return os.path.dirname(os.path.abspath(sys.executable))
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+
 def resource_path(relative_path: str) -> str:
     """
     Returns absolute path to resource, working for dev, Nuitka (.dist), and PyInstaller.
@@ -29,11 +29,12 @@ def resource_path(relative_path: str) -> str:
     :param relative_path: Path relative to application root.
     :return: Resolved absolute path.
     """
-    if hasattr(sys, '_MEIPASS'):
+    if hasattr(sys, "_MEIPASS"):
         candidate = os.path.join(sys._MEIPASS, relative_path)
         if os.path.exists(candidate):
             return candidate
     return os.path.join(get_app_root_dir(), relative_path)
+
 
 def get_data_dir() -> str:
     """
@@ -50,6 +51,7 @@ def get_data_dir() -> str:
         os.makedirs(data_dir, exist_ok=True)
         return data_dir
     return get_app_root_dir()
+
 
 def get_data_path(relative_path: str) -> str:
     """

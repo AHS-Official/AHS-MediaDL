@@ -103,9 +103,7 @@ class TestSearchWorkflowController(unittest.TestCase):
         self.assertTrue(worker.started)
 
         worker.result_signal.emit("title", 10, b"image", [], {}, {})
-        self.inspect_callbacks[0].assert_called_once_with(
-            "title", 10, b"image", [], {}, {}
-        )
+        self.inspect_callbacks[0].assert_called_once_with("title", 10, b"image", [], {}, {})
 
         worker.finished.emit()
         self.assertIsNone(self.controller.inspect_worker)

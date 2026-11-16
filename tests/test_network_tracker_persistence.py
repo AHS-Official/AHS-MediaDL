@@ -8,6 +8,7 @@ try:
 
     from gui.main_window import VideoDownloader
     from managers.network_manager import NetworkTracker
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False

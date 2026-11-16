@@ -7,9 +7,7 @@ class MediaPanelSharedMixin:
     """Behavior shared by media preview panels with the same action controls."""
 
     def _load_remember_state(self):
-        remember_checked = self.main_app.settings_manager.get(
-            "remember_format_choice", False
-        )
+        remember_checked = self.main_app.settings_manager.get("remember_format_choice", False)
         self.remember_choice_cb.setChecked(remember_checked)
 
     def _on_cancel_clicked(self):
@@ -31,9 +29,9 @@ class MediaPanelSharedMixin:
         """)
         active_style = f"""
             QPushButton {{
-                background-color: {'#152238' if is_dark else '#ffffff'};
-                color: {'#ffffff' if is_dark else '#0f172a'};
-                border: 1px solid {'#334155' if is_dark else '#cbd5e1'};
+                background-color: {"#152238" if is_dark else "#ffffff"};
+                color: {"#ffffff" if is_dark else "#0f172a"};
+                border: 1px solid {"#334155" if is_dark else "#cbd5e1"};
                 border-radius: 8px;
                 font-weight: bold;
                 padding: 4px 14px;
@@ -42,14 +40,14 @@ class MediaPanelSharedMixin:
         inactive_style = f"""
             QPushButton {{
                 background: transparent;
-                color: {'#94a3b8' if is_dark else '#64748b'};
+                color: {"#94a3b8" if is_dark else "#64748b"};
                 border: none;
                 border-radius: 8px;
                 font-weight: 500;
                 padding: 4px 14px;
             }}
             QPushButton:hover {{
-                color: {'#ffffff' if is_dark else '#0f172a'};
+                color: {"#ffffff" if is_dark else "#0f172a"};
             }}
         """
         self.tab_video_btn.setStyleSheet(
@@ -127,9 +125,9 @@ class MediaPanelSharedMixin:
 
         self.folder_path_input.setStyleSheet(f"""
             QLineEdit {{
-                background-color: {'#080e1b' if is_dark else '#f8fafc'};
-                color: {'#94a3b8' if is_dark else '#475569'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
+                background-color: {"#080e1b" if is_dark else "#f8fafc"};
+                color: {"#94a3b8" if is_dark else "#475569"};
+                border: 1px solid {"#1e293b" if is_dark else "#cbd5e1"};
                 border-radius: 8px;
                 padding: 6px 14px;
                 font-size: 13px;
@@ -137,34 +135,34 @@ class MediaPanelSharedMixin:
         """)
         self.folder_change_btn.setStyleSheet(f"""
             QPushButton#FolderChangeBtn {{
-                background-color: {'#152238' if is_dark else '#e2e8f0'};
-                color: {'#f8fafc' if is_dark else '#1e293b'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
+                background-color: {"#152238" if is_dark else "#e2e8f0"};
+                color: {"#f8fafc" if is_dark else "#1e293b"};
+                border: 1px solid {"#1e293b" if is_dark else "#cbd5e1"};
                 border-radius: 8px;
                 padding: 6px 18px;
                 font-weight: 600;
                 font-size: 13px;
             }}
             QPushButton#FolderChangeBtn:hover {{
-                background-color: {'#1e293b' if is_dark else '#cbd5e1'};
-                border-color: {'#334155' if is_dark else '#94a3b8'};
+                background-color: {"#1e293b" if is_dark else "#cbd5e1"};
+                border-color: {"#334155" if is_dark else "#94a3b8"};
             }}
         """)
 
         self.cancel_btn.setStyleSheet(f"""
             QPushButton#btn_cancel_hero {{
                 background: transparent;
-                color: {'#94a3b8' if is_dark else '#64748b'};
-                border: 1.5px solid {'#334155' if is_dark else '#cbd5e1'};
+                color: {"#94a3b8" if is_dark else "#64748b"};
+                border: 1.5px solid {"#334155" if is_dark else "#cbd5e1"};
                 border-radius: 19px;
                 padding: 6px 24px;
                 font-weight: 600;
                 font-size: 13px;
             }}
             QPushButton#btn_cancel_hero:hover {{
-                background: {'rgba(51, 65, 85, 0.3)' if is_dark else '#f1f5f9'};
-                color: {'#ffffff' if is_dark else '#0f172a'};
-                border-color: {'#64748b' if is_dark else '#94a3b8'};
+                background: {"rgba(51, 65, 85, 0.3)" if is_dark else "#f1f5f9"};
+                color: {"#ffffff" if is_dark else "#0f172a"};
+                border-color: {"#64748b" if is_dark else "#94a3b8"};
             }}
         """)
         self.download_btn.setStyleSheet(f"""
@@ -181,28 +179,22 @@ class MediaPanelSharedMixin:
                 background: {accent_gradient_hover};
             }}
             QPushButton#btn_download_hero:disabled {{
-                background: {'#334155' if is_dark else '#cbd5e1'};
-                color: {'#64748b' if is_dark else '#94a3b8'};
+                background: {"#334155" if is_dark else "#cbd5e1"};
+                color: {"#64748b" if is_dark else "#94a3b8"};
             }}
         """)
 
         self.title_label.setStyleSheet(f"color: {text_primary};")
         self.folder_header_lbl.setStyleSheet(f"color: {text_primary};")
-        self.remember_choice_cb.setStyleSheet(
-            f"color: {text_secondary}; font-size: 12px;"
-        )
+        self.remember_choice_cb.setStyleSheet(f"color: {text_secondary}; font-size: 12px;")
         self.folder_header_icon.setPixmap(
             get_colored_icon("assets/icons/folder.svg", text_primary).pixmap(16, 16)
         )
         self.folder_change_btn.setIcon(
             get_colored_icon("assets/icons/folder-open.svg", text_primary)
         )
-        self.cancel_btn.setIcon(
-            get_colored_icon("assets/icons/cancel.svg", text_secondary)
-        )
-        self.download_btn.setIcon(
-            get_colored_icon("assets/icons/download.svg", "#ffffff")
-        )
+        self.cancel_btn.setIcon(get_colored_icon("assets/icons/cancel.svg", text_secondary))
+        self.download_btn.setIcon(get_colored_icon("assets/icons/download.svg", "#ffffff"))
 
         return (
             is_dark,

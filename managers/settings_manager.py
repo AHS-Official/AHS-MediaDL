@@ -18,7 +18,7 @@ class SettingsManager(QObject):
         super().__init__(parent)
 
         self._lock = threading.RLock()
-        self.settings_file = get_data_path(os.path.join('data', 'settings.json'))
+        self.settings_file = get_data_path(os.path.join("data", "settings.json"))
         self.defaults = {
             "last_save_dir": os.path.join(os.path.expanduser("~"), "Downloads"),
             "language": "system",
@@ -57,7 +57,7 @@ class SettingsManager(QObject):
             "remember_format_choice": False,
             "saved_format_choice": "",
             "collected_links": [],
-            "all_time_rx": 0
+            "all_time_rx": 0,
         }
         self.data = {}
         self._last_mtime = 0.0
@@ -90,7 +90,7 @@ class SettingsManager(QObject):
             max_retries = 3
             for attempt in range(max_retries):
                 try:
-                    with open(self.settings_file, encoding='utf-8') as f:
+                    with open(self.settings_file, encoding="utf-8") as f:
                         loaded_data = json.load(f)
                     self.data = copy.deepcopy(self.defaults)
                     if isinstance(loaded_data, dict):
@@ -166,12 +166,12 @@ class SettingsManager(QObject):
             snapshot = dict(data_to_save)
 
         try:
-            tmp_file = self.settings_file + '.tmp'
+            tmp_file = self.settings_file + ".tmp"
             max_retries = 3
 
             for attempt in range(max_retries):
                 try:
-                    with open(tmp_file, 'w', encoding='utf-8') as f:
+                    with open(tmp_file, "w", encoding="utf-8") as f:
                         json.dump(snapshot, f, ensure_ascii=False, indent=4)
                         f.flush()
                         os.fsync(f.fileno())

@@ -97,7 +97,11 @@ class DownloadsSettingsSection(SettingsSectionBase):
         self.quality_fallback_lbl = QLabel(tr("quality_fallback_label"))
         self.quality_fallback_lbl.setStyleSheet("background: transparent;")
         self.quality_fallback_info_icon = QLabel()
-        self.quality_fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(16, 16))
+        self.quality_fallback_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                16, 16
+            )
+        )
         self.quality_fallback_info_icon.setToolTip(tr("quality_fallback_tooltip"))
         fallback_quality_layout.addWidget(self.quality_fallback_cb)
         fallback_quality_layout.addWidget(self.quality_fallback_lbl)

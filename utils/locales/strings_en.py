@@ -6,7 +6,6 @@ STRINGS = {
     "nav_settings": "Settings",
     "btn_back": "Back",
     "download_date_lbl": "Downloaded",
-
     # صفحة الرئيسية (Home Page)
     "url_placeholder": "Enter video URL here...",
     "searching": "Searching...",
@@ -19,7 +18,6 @@ STRINGS = {
     "btn_change_folder": "Change",
     "selected_quality_badge": "Selected Quality:",
     "size_prefix_simple": "Size:",
-
     # Onboarding & Setup
     "onboarding_title": "Setup Wizard",
     "onboarding_welcome_title": "Welcome to AHS-MediaDL",
@@ -29,14 +27,12 @@ STRINGS = {
     "onboarding_path_sub": "All videos and playlists downloaded will be saved here. You can change this anytime.",
     "onboarding_features_title": "Configure Features",
     "btn_start": "Get Started",
-
     # Empty State Guide Dashboard
     "guide_welcome_title": "Welcome to AHS-MediaDL",
     "guide_welcome_sub": "The fast and premium media downloader of your choice",
     "quick_action_paste": "Paste & Download",
     "quick_action_search": "Search YouTube",
     "quick_action_settings": "Open Settings",
-
     # Rename & Clipboard hints
     "rename_dialog_title": "Rename File",
     "rename_dialog_prompt": "Enter the new file name:",
@@ -48,7 +44,6 @@ STRINGS = {
     "platform_hint_prefix": "Paste link from or search",
     "search_quick_download_tooltip": "Quick download with best quality",
     "search_inspect_tooltip": "Inspect and choose quality/format",
-
     # صناديق الرسائل (Message Boxes)
     "err_live_stream_not_supported": "Live streams are not supported for downloading. Please wait until the stream finishes.",
     "playlist_detected_title": "Playlist Detected",
@@ -58,7 +53,6 @@ STRINGS = {
     "msg_cancel": "Cancel",
     "dialog_select_playlist": "Select Folder for Playlist",
     "playlist_item_duration": "Playlist Item",
-
     # صفحة التنزيلات (Downloads Page)
     "btn_pause_all": "Pause All",
     "btn_resume_all": "Resume All",
@@ -68,7 +62,6 @@ STRINGS = {
     "all_downloads_title": "Downloads Queue",
     "tooltip_play_file": "Play File Now",
     "clipboard_quick_download": "Download Copied Link Now",
-
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "Waiting in queue...",
     "status_processing": "Processing...",
@@ -83,21 +76,18 @@ STRINGS = {
     "status_sub_downloaded_prefix": "Subtitle: ",
     "status_sub_failed_suffix": "Subtitle failed",
     "status_sub_unavailable_suffix": "Subtitle unavailable",
-
     # صفحة السجل (History Page)
     "source_link": "Source Link",
     "file_deleted_or_moved": "File deleted or moved",
     "unknown_title": "Unknown Title",
     "size_lbl": "Size",
     "btn_restart": "Restart Now",
-
     # صفحة الإعدادات (Settings Page)
     "settings_title": "Settings",
     "set_general": "General",
     "set_appearance": "Appearance",
     "set_downloads": "Downloads",
     "set_background": "Background Settings",
-
     "lang_label": "App Language:",
     "lang_system": "System (Default)",
     "lang_en": "English",
@@ -110,34 +100,28 @@ STRINGS = {
     "engine_checking": "Checking...",
     "engine_update_success": "Successfully updated to version {}!",
     "engine_update_fail": "Update failed: {}",
-
     "theme_label": "Theme Mode:",
     "theme_system": "System",
     "theme_light": "Light",
     "theme_dark": "Dark",
-
     "accent_label": "Accent Color:",
     "accent_orange": "Orange (Default)",
     "accent_blue": "Blue",
     "accent_purple": "Purple",
     "accent_green": "Green",
-
     "font_label": "Font:",
     "btn_select_font": "Choose Font...",
     "scale_label": "Scaling:",
     "scale_auto": "Auto",
     "size_label": "Font Size:",
-
     "path_label": "Save Path:",
     "path_downloads": "Save in Downloads",
     "path_always_ask": "Always Ask",
     "path_custom": "Custom",
     "btn_browse": "Browse...",
-
     "speed_label": "Download Speed:",
     "speed_unlimited": "Unlimited",
     "speed_custom": "Custom",
-
     "concurrent_label": "Concurrent Downloads:",
     "concurrent_custom": "Custom",
     "mix_limit_lbl": "Max videos from Mix/Auto Playlists:",
@@ -148,7 +132,6 @@ STRINGS = {
     "cookies_file_label": "Cookies File:",
     "btn_browse_cookies": "Browse...",
     "select_cookies_file": "Select Cookies File",
-
     # Empty State & Sidebar Logo (New)
     "empty_downloads_title": "No Active Downloads",
     "empty_downloads_sub": "Your active downloads will appear here.",
@@ -156,7 +139,6 @@ STRINGS = {
     "empty_history_sub": "Completed downloads will be recorded here.",
     "empty_home_title": "Ready to Download",
     "empty_home_sub": "Enter a video or playlist URL above to inspect and download.",
-
     # Subtitle Settings & Notifications
     "set_subtitles": "Subtitles",
     "sub_primary_label": "Primary Language:",
@@ -164,7 +146,6 @@ STRINGS = {
     "sub_fallback_label": "Auto-generated",
     "sub_info_tooltip": "Subtitles will be downloaded if available",
     "sub_fallback_info_tooltip": "Fallback to original auto-generated subtitle.\nIn playlist mode: downloads any original-language subtitle if preferred languages are unavailable",
-
     # Subtitle Languages Names
     "lang_ar_name": "Arabic",
     "lang_en_name": "English",
@@ -173,7 +154,6 @@ STRINGS = {
     "lang_de_name": "German",
     "lang_ru_name": "Russian",
     "lang_zh_name": "Chinese",
-
     # Output Format & Subtitle Customizations
     "set_output_format": "Output Format",
     "video_container_label": "Video Format:",
@@ -182,7 +162,6 @@ STRINGS = {
     "external_sub_format_label": "External Format:",
     "audio_sub_format_label": "Lyrics Format:",
     "audio_container_label": "Audio Format:",
-
     # New localized strings (Tooltips, Dialogs and Status updates)
     "toast_restart_required": "⚠️ Restart required to apply changes!",
     "dialog_save_media_as": "Save Media As",
@@ -199,7 +178,6 @@ STRINGS = {
     "tooltip_pause_resume_all": "Pause or Resume all active downloads",
     "tooltip_cancel_all": "Cancel all active downloads",
     "tooltip_clear_all": "Remove finished or canceled items from the list",
-
     # Premium top bar header & popups
     "notifications_title": "Recent Notifications",
     "no_new_notifications": "No notifications yet",
@@ -207,7 +185,6 @@ STRINGS = {
     "no_downloads": "No downloads",
     "total_speed": "Total Speed",
     "time_left": "Time Left",
-
     # Premium Settings Reorganization & Helpers
     "danger_zone": "Danger Zone",
     "scale_and_size": "Layout & Scaling",
@@ -223,11 +200,10 @@ STRINGS = {
     "quality_fallback_tooltip": "Download the next best quality if the selected one is unavailable.",
     "embed_subtitles_tooltip": "Embed subtitle track into the video container.",
     "autoplay_subtitles_tooltip": "Set subtitle track to auto-play when opening the video.",
-
     # Reports and network connection states
     "status_error_conn": "Connection lost! Check your internet connection.",
     "run_in_background_label": "Run in background",
-    "clipboard_monitor_tooltip": "To monitor the clipboard when the application is closed, \"Run in background\" must be enabled.",
+    "clipboard_monitor_tooltip": 'To monitor the clipboard when the application is closed, "Run in background" must be enabled.',
     "tray_restore": "Restore Window",
     "tray_exit": "Exit Application",
     "confirm_exit_downloads_title": "Downloads in progress",
@@ -244,7 +220,6 @@ STRINGS = {
     "btn_clear_all": "Clear All",
     "btn_yes": "Yes",
     "btn_no": "No",
-
     # Search Page
     "search_no_results": "No search results found.",
     "search_searching": "Searching YouTube...",
@@ -257,7 +232,6 @@ STRINGS = {
     "badge_video": "Video",
     "search_loading_playlist": "Fetching playlist items... please wait.",
     "search_playlist_opts": "Playlist Download Options",
-
     # History Page Enhancements
     "ctx_play_file": "Play File",
     "ctx_delete": "Delete",
@@ -282,7 +256,6 @@ STRINGS = {
     "details_save_path": "Save Path",
     "details_open_folder": "Open Folder",
     "details_link_copied": "Link copied to clipboard!",
-
     # Link Aggregator & Search Tools
     "tooltip_paste_link": "Paste from Clipboard",
     "tooltip_search_inspect": "Inspect URL or Search YouTube",
@@ -294,7 +267,6 @@ STRINGS = {
     "ctx_open_in_browser": "Open in Browser",
     "ctx_delete_link": "Delete Link",
     "packages_count_title": "Collected Links Box ({count})",
-
     # Network status and activity
     "network_offline": "Offline",
     "network_offline_tooltip": "Internet disconnected - Downloads paused",
@@ -302,7 +274,6 @@ STRINGS = {
     "network_stats_title": "Network Activity",
     "network_session": "Session Data:",
     "network_all_time": "All-Time Data:",
-
     # Setup & Tools Management
     "setup_title": "Setting up Download Tools & Engines",
     "setup_desc": "Downloading and configuring essential tools (FFmpeg & yt-dlp) for maximum quality downloading and merging...",
@@ -326,7 +297,6 @@ STRINGS = {
     "tools_current_version": "Current Version: {}",
     "tools_btn_check_update": "Check & Update",
     "tools_active_downloads_warn": "⚠️ Active downloads are currently running!\nPlease pause them or wait until they finish before updating tools to prevent file-lock errors in Windows.",
-
     # Media Inspect Hero Card & Quality Selection
     "tab_video": "Video",
     "tab_music": "Music",
@@ -350,7 +320,6 @@ STRINGS = {
     "error": "Error",
     "select_at_least_one": "Please select at least one video to download.",
     "playlist_detected_in_single": "This link is a playlist. Please use the playlist downloader.",
-
     # Missing strings (Batch 12)
     "error_ffmpeg_missing": "FFmpeg is missing. Please ensure ffmpeg.exe and ffprobe.exe are in the 'bin' folder next to the application.",
     "error_ytdlp_missing": "yt-dlp executable not found. Please ensure yt-dlp.exe is in PATH or bin/ folder.",
@@ -359,7 +328,6 @@ STRINGS = {
     "mix_custom": "Custom",
     "playlist_large_warning": "This playlist contains {count} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
     "videos_plural": "Videos",
-
     # Centralized labels for media metadata and empty states
     "sidebar_toggle_tooltip": "AHS-MediaDL — Click to toggle sidebar",
     "font_system_default": "System Default",

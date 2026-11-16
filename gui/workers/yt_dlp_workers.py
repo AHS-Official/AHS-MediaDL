@@ -25,6 +25,7 @@ class ThumbnailRunnableSignals(QObject):
     thumb_loaded = pyqtSignal(int, bytes)
     thumb_finished = pyqtSignal(int)
 
+
 class ThumbnailRunnable(QRunnable):
     def __init__(self, index, thumbnail_url):
         super().__init__()
@@ -42,7 +43,7 @@ class ThumbnailRunnable(QRunnable):
                 url = f"https:{url}"
             elif not url.startswith("http"):
                 url = f"https://img.youtube.com/vi/{self.thumbnail_url}/hqdefault.jpg"
-            headers = {'User-Agent': 'Mozilla/5.0'}
+            headers = {"User-Agent": "Mozilla/5.0"}
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as response:
                 data = response.read()
@@ -51,6 +52,7 @@ class ThumbnailRunnable(QRunnable):
             logger.warning(f"Thumbnail error for {self.thumbnail_url}: {e}")
         finally:
             self.signals.thumb_finished.emit(self.index)
+
 
 class SearchWorker(QThread):
     results_signal = pyqtSignal(list)
@@ -75,65 +77,84 @@ class SearchWorker(QThread):
             video_query = f"ytsearch500:{self.query}"
             v_items = f"{self.video_offset}:{self.video_offset + 9}"
             v_args = ["--flat-playlist", "--playlist-items", v_items, video_query]
-            info = run_ytdlp_json(v_args, cancel_check=lambda: self._is_cancelled, settings=self.settings)
+            info = run_ytdlp_json(
+                v_args, cancel_check=lambda: self._is_cancelled, settings=self.settings
+            )
             if self._is_cancelled:
                 return
             videos = []
-            for entry in info.get('entries', []):
+            for entry in info.get("entries", []):
                 if entry:
-                    title = entry.get('title', '')
-                    bad_titles = ['[private video]', '[deleted video]', '[unavailable video]']
+                    title = entry.get("title", "")
+                    bad_titles = ["[private video]", "[deleted video]", "[unavailable video]"]
                     if not title or title.lower() in bad_titles:
                         continue
-                    is_live = entry.get('is_live') is True
-                    live_status = str(entry.get('live_status', '')).lower()
-                    dur = entry.get('duration')
-                    if is_live or live_status in ('is_live', 'is_upcoming') or dur is None or dur <= 0:
+                    is_live = entry.get("is_live") is True
+                    live_status = str(entry.get("live_status", "")).lower()
+                    dur = entry.get("duration")
+                    if (
+                        is_live
+                        or live_status in ("is_live", "is_upcoming")
+                        or dur is None
+                        or dur <= 0
+                    ):
                         continue
-                    thumb = entry.get('thumbnail')
-                    if not thumb and entry.get('thumbnails'):
-                        thumb = entry.get('thumbnails')[0].get('url')
-                    videos.append({
-                        'id': entry.get('id'),
-                        'title': title,
-                        'url': entry.get('url') or f"https://www.youtube.com/watch?v={entry.get('id')}",
-                        'thumbnail': thumb,
-                        'uploader': entry.get('uploader') or entry.get('channel', 'Unknown Channel'),
-                        'duration': entry.get('duration'),
-                        'view_count': entry.get('view_count'),
-                        'is_playlist': False
-                    })
+                    thumb = entry.get("thumbnail")
+                    if not thumb and entry.get("thumbnails"):
+                        thumb = entry.get("thumbnails")[0].get("url")
+                    videos.append(
+                        {
+                            "id": entry.get("id"),
+                            "title": title,
+                            "url": entry.get("url")
+                            or f"https://www.youtube.com/watch?v={entry.get('id')}",
+                            "thumbnail": thumb,
+                            "uploader": entry.get("uploader")
+                            or entry.get("channel", "Unknown Channel"),
+                            "duration": entry.get("duration"),
+                            "view_count": entry.get("view_count"),
+                            "is_playlist": False,
+                        }
+                    )
 
             if self._is_cancelled:
                 return
 
             # 2. Fetch playlists
             encoded_query = urllib.parse.quote_plus(self.query)
-            playlist_query = f"https://www.youtube.com/results?search_query={encoded_query}&sp=EgIQAw%253D%253D"
+            playlist_query = (
+                f"https://www.youtube.com/results?search_query={encoded_query}&sp=EgIQAw%253D%253D"
+            )
             p_items = f"{self.playlist_offset}:{self.playlist_offset + 4}"
             p_args = ["--flat-playlist", "--playlist-items", p_items, playlist_query]
-            info_p = run_ytdlp_json(p_args, cancel_check=lambda: self._is_cancelled, settings=self.settings)
+            info_p = run_ytdlp_json(
+                p_args, cancel_check=lambda: self._is_cancelled, settings=self.settings
+            )
             if self._is_cancelled:
                 return
             playlists = []
-            for entry in info_p.get('entries', []):
+            for entry in info_p.get("entries", []):
                 if entry:
-                    title = entry.get('title', '')
+                    title = entry.get("title", "")
                     if not title:
                         continue
-                    thumb = entry.get('thumbnail')
-                    if not thumb and entry.get('thumbnails'):
-                        thumb = entry.get('thumbnails')[0].get('url')
-                    playlists.append({
-                        'id': entry.get('id'),
-                        'title': title,
-                        'url': entry.get('url') or f"https://www.youtube.com/playlist?list={entry.get('id')}",
-                        'thumbnail': thumb,
-                        'uploader': entry.get('uploader') or entry.get('channel', 'Unknown Channel'),
-                        'duration': None,
-                        'view_count': entry.get('video_count') or entry.get('playlist_count'),
-                        'is_playlist': True
-                    })
+                    thumb = entry.get("thumbnail")
+                    if not thumb and entry.get("thumbnails"):
+                        thumb = entry.get("thumbnails")[0].get("url")
+                    playlists.append(
+                        {
+                            "id": entry.get("id"),
+                            "title": title,
+                            "url": entry.get("url")
+                            or f"https://www.youtube.com/playlist?list={entry.get('id')}",
+                            "thumbnail": thumb,
+                            "uploader": entry.get("uploader")
+                            or entry.get("channel", "Unknown Channel"),
+                            "duration": None,
+                            "view_count": entry.get("video_count") or entry.get("playlist_count"),
+                            "is_playlist": True,
+                        }
+                    )
 
             # 3. Interleave and merge results (e.g. 2 videos, 1 playlist)
             merged = []
@@ -155,8 +176,17 @@ class SearchWorker(QThread):
             if not self._is_cancelled:
                 self.error_signal.emit(str(e))
 
+
 class SingleInspectRunnable(QRunnable):
-    def __init__(self, index, url, callback, cancel_check: Callable[[], bool] | None = None, *, settings: SettingsProvider):
+    def __init__(
+        self,
+        index,
+        url,
+        callback,
+        cancel_check: Callable[[], bool] | None = None,
+        *,
+        settings: SettingsProvider,
+    ):
         super().__init__()
         self.settings = settings
         self.index = index
@@ -183,9 +213,9 @@ class SingleInspectRunnable(QRunnable):
             if self._is_cancelled():
                 return
 
-            video_title = info.get('title', clean_url)
-            video_id = info.get('id')
-            duration = info.get('duration')
+            video_title = info.get("title", clean_url)
+            video_id = info.get("id")
+            duration = info.get("duration")
             self.callback(self.index, video_id, video_title, clean_url, duration)
         except Exception as e:
             # Cancellation is expected during batch inspection. Do not report it
@@ -194,6 +224,7 @@ class SingleInspectRunnable(QRunnable):
                 return
             logger.warning(f"Error inspecting url {clean_url}: {e}")
             self.callback(self.index, None, clean_url, clean_url, None)
+
 
 class InspectWorker(QThread):
     result_signal = pyqtSignal(str, int, bytes, list, dict, dict)
@@ -236,7 +267,7 @@ class InspectWorker(QThread):
             title = tr("packages_title")
             total = len(self.url)
             if total == 0:
-                self.playlist_signal.emit(title, b'', [])
+                self.playlist_signal.emit(title, b"", [])
                 return
             results = [None] * total
             completed = 0
@@ -250,23 +281,28 @@ class InspectWorker(QThread):
                     if self._is_cancelled:
                         return
                     results[index] = {
-                        'id': video_id,
-                        'title': video_title,
-                        'url': clean_url,
-                        'duration': duration
+                        "id": video_id,
+                        "title": video_title,
+                        "url": clean_url,
+                        "duration": duration,
                     }
                     completed += 1
                     should_emit = completed == total
                 if should_emit and not self._is_cancelled:
-                    self.playlist_signal.emit(title, b'', [r for r in results if r is not None])
+                    self.playlist_signal.emit(title, b"", [r for r in results if r is not None])
 
             pool = QThreadPool()
             pool.setMaxThreadCount(8)
+
             def cancel_check() -> bool:
                 return self._is_cancelled
+
             for i, item_url in enumerate(self.url):
                 runnable = SingleInspectRunnable(
-                    i, item_url, on_inspect_complete, cancel_check=cancel_check,
+                    i,
+                    item_url,
+                    on_inspect_complete,
+                    cancel_check=cancel_check,
                     settings=self.settings,
                 )
                 pool.start(runnable)
@@ -277,7 +313,13 @@ class InspectWorker(QThread):
         is_auto_playlist = False
         if isinstance(self.url, str):
             url_upper = self.url.upper()
-            if "LIST=RD" in url_upper or "LIST=UL" in url_upper or "LIST=LL" in url_upper or "LIST=LM" in url_upper or "LIST=WL" in url_upper:
+            if (
+                "LIST=RD" in url_upper
+                or "LIST=UL" in url_upper
+                or "LIST=LL" in url_upper
+                or "LIST=LM" in url_upper
+                or "LIST=WL" in url_upper
+            ):
                 is_auto_playlist = True
 
         extra_args = ["--flat-playlist", "--lazy-playlist"]
@@ -321,8 +363,8 @@ class InspectWorker(QThread):
                 if not stream_state["thumbnail_url"]:
                     # Flat per-video JSON does not guarantee a playlist cover.
                     # Prefer it when supplied, otherwise use the first video thumb.
-                    stream_state["thumbnail_url"] = (
-                        item.get("playlist_thumbnail") or item.get("thumbnail")
+                    stream_state["thumbnail_url"] = item.get("playlist_thumbnail") or item.get(
+                        "thumbnail"
                     )
 
             def append_playlist_entry(item):
@@ -332,20 +374,26 @@ class InspectWorker(QThread):
                 if video_title.lower() in bad_titles:
                     return
                 if item.get("is_live") is True or str(item.get("live_status", "")).lower() in (
-                    "is_live", "is_upcoming"
+                    "is_live",
+                    "is_upcoming",
                 ):
                     return
 
-                stream_state["entries"].append({
-                    "id": item.get("id"),
-                    "title": video_title,
-                    "url": item.get("url") or f"https://www.youtube.com/watch?v={item.get('id')}",
-                    "thumbnail": item.get("thumbnail"),
-                    "duration": item.get("duration"),
-                    "view_count": item.get("view_count"),
-                    "upload_date": item.get("upload_date") or item.get("release_date"),
-                    "uploader": item.get("uploader") or item.get("channel") or stream_state["uploader"],
-                })
+                stream_state["entries"].append(
+                    {
+                        "id": item.get("id"),
+                        "title": video_title,
+                        "url": item.get("url")
+                        or f"https://www.youtube.com/watch?v={item.get('id')}",
+                        "thumbnail": item.get("thumbnail"),
+                        "duration": item.get("duration"),
+                        "view_count": item.get("view_count"),
+                        "upload_date": item.get("upload_date") or item.get("release_date"),
+                        "uploader": item.get("uploader")
+                        or item.get("channel")
+                        or stream_state["uploader"],
+                    }
+                )
 
             def looks_like_playlist_entry(item):
                 return bool(
@@ -406,11 +454,7 @@ class InspectWorker(QThread):
                         logger.error(f"Failed to download playlist thumbnail: {err}")
 
             if stream_state["is_playlist"]:
-                title = (
-                    stream_state["title"]
-                    or stream_state["playlist_id"]
-                    or "Unknown Playlist"
-                )
+                title = stream_state["title"] or stream_state["playlist_id"] or "Unknown Playlist"
                 emit_playlist(title, stream_state["thumbnail_url"], stream_state["entries"])
                 return
 
@@ -437,35 +481,44 @@ class InspectWorker(QThread):
                             continue
                         if video_title.lower() in bad_titles:
                             continue
-                        if entry.get("is_live") is True or str(entry.get("live_status", "")).lower() in (
-                            "is_live", "is_upcoming"
-                        ):
+                        if entry.get("is_live") is True or str(
+                            entry.get("live_status", "")
+                        ).lower() in ("is_live", "is_upcoming"):
                             continue
-                        entries.append({
-                            "id": entry.get("id"),
-                            "title": video_title,
-                            "url": entry.get("url") or f"https://www.youtube.com/watch?v={entry.get('id')}",
-                            "thumbnail": entry.get("thumbnail"),
-                            "duration": entry.get("duration"),
-                            "view_count": entry.get("view_count"),
-                            "upload_date": entry.get("upload_date") or entry.get("release_date"),
-                            "uploader": entry.get("uploader") or entry.get("channel") or playlist_uploader,
-                        })
+                        entries.append(
+                            {
+                                "id": entry.get("id"),
+                                "title": video_title,
+                                "url": entry.get("url")
+                                or f"https://www.youtube.com/watch?v={entry.get('id')}",
+                                "thumbnail": entry.get("thumbnail"),
+                                "duration": entry.get("duration"),
+                                "view_count": entry.get("view_count"),
+                                "upload_date": entry.get("upload_date")
+                                or entry.get("release_date"),
+                                "uploader": entry.get("uploader")
+                                or entry.get("channel")
+                                or playlist_uploader,
+                            }
+                        )
                     emit_playlist(title, info.get("thumbnail"), entries)
                     return
 
-            if info.get('is_live') or str(info.get('live_status', '')).lower() in ('is_live', 'is_upcoming'):
+            if info.get("is_live") or str(info.get("live_status", "")).lower() in (
+                "is_live",
+                "is_upcoming",
+            ):
                 raise Exception(tr("err_live_stream_not_supported"))
 
-            thumbnail_url = info.get('thumbnail')
-            title = info.get('title', 'Unknown Title')
-            duration = info.get('duration', 0)
-            formats = info.get('formats', [])
+            thumbnail_url = info.get("thumbnail")
+            title = info.get("title", "Unknown Title")
+            duration = info.get("duration", 0)
+            formats = info.get("formats", [])
             video_formats = {}
             for f in formats:
-                size = f.get('filesize') or f.get('filesize_approx') or 0
-                h = f.get('height')
-                if f.get('vcodec') != 'none' and h and h >= 144:
+                size = f.get("filesize") or f.get("filesize_approx") or 0
+                h = f.get("height")
+                if f.get("vcodec") != "none" and h and h >= 144:
                     if h not in video_formats or size > video_formats[h]:
                         video_formats[h] = size
             format_list = []
@@ -474,55 +527,61 @@ class InspectWorker(QThread):
                 label = self.get_video_label(h)
                 display_text = f"{h}p - {label} - {size_str}"
                 format_code = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]/best"
-                format_list.append({'type': 'video', 'label': display_text, 'format_code': format_code})
+                format_list.append(
+                    {"type": "video", "label": display_text, "format_code": format_code}
+                )
             if video_formats:
-                format_list.append({'type': 'separator'})
+                format_list.append({"type": "separator"})
 
             audio_formats = {}
             for f in formats:
-                if f.get('vcodec') == 'none' and f.get('acodec') != 'none':
-                    abr = f.get('abr') or 0
-                    ext = f.get('ext') or ''
+                if f.get("vcodec") == "none" and f.get("acodec") != "none":
+                    abr = f.get("abr") or 0
+                    ext = f.get("ext") or ""
                     abr_int = int(round(abr)) if abr > 0 else 0
                     if abr_int > 0:
                         key = (ext, abr_int)
-                        size = f.get('filesize') or f.get('filesize_approx') or 0
-                        if key not in audio_formats or size > audio_formats[key]['size']:
+                        size = f.get("filesize") or f.get("filesize_approx") or 0
+                        if key not in audio_formats or size > audio_formats[key]["size"]:
                             audio_formats[key] = {
-                                'format_id': f.get('format_id'),
-                                'ext': ext,
-                                'abr': abr_int,
-                                'size': size
+                                "format_id": f.get("format_id"),
+                                "ext": ext,
+                                "abr": abr_int,
+                                "size": size,
                             }
-            sorted_audio = sorted(audio_formats.values(), key=lambda x: x['abr'], reverse=True)
+            sorted_audio = sorted(audio_formats.values(), key=lambda x: x["abr"], reverse=True)
             for f_info in sorted_audio:
-                abr = f_info['abr']
-                ext = f_info['ext'].upper()
-                size_str = self.format_size(f_info['size'])
+                abr = f_info["abr"]
+                ext = f_info["ext"].upper()
+                size_str = self.format_size(f_info["size"])
                 display_text = f"{ext} ({abr}kbps) - {size_str}"
                 format_code = f"audio:{f_info['format_id']}:{f_info['ext']}:{abr}"
-                format_list.append({'type': 'audio', 'label': display_text, 'format_code': format_code})
+                format_list.append(
+                    {"type": "audio", "label": display_text, "format_code": format_code}
+                )
 
-            subs = info.get('subtitles')
+            subs = info.get("subtitles")
             if isinstance(subs, dict):
                 for lang in subs.keys():
-                    subtitles_dict[lang] = {'type': 'Manual', 'code': lang}
-            auto_subs = info.get('automatic_captions')
+                    subtitles_dict[lang] = {"type": "Manual", "code": lang}
+            auto_subs = info.get("automatic_captions")
             if isinstance(auto_subs, dict):
                 for lang in auto_subs.keys():
                     if lang not in subtitles_dict:
-                        subtitles_dict[lang] = {'type': 'Auto', 'code': lang}
+                        subtitles_dict[lang] = {"type": "Auto", "code": lang}
 
             extra_info = {
-                'uploader': info.get('uploader') or info.get('channel') or '',
-                'view_count': info.get('view_count'),
-                'upload_date': info.get('upload_date') or info.get('release_date') or '',
-                'thumbnail_url': thumbnail_url
+                "uploader": info.get("uploader") or info.get("channel") or "",
+                "view_count": info.get("view_count"),
+                "upload_date": info.get("upload_date") or info.get("release_date") or "",
+                "thumbnail_url": thumbnail_url,
             }
-            self.result_signal.emit(title, duration, b'', format_list, subtitles_dict, extra_info)
+            self.result_signal.emit(title, duration, b"", format_list, subtitles_dict, extra_info)
             if thumbnail_url and show_thumbnails and not self._is_cancelled:
                 try:
-                    req = urllib.request.Request(thumbnail_url, headers={'User-Agent': 'Mozilla/5.0'})
+                    req = urllib.request.Request(
+                        thumbnail_url, headers={"User-Agent": "Mozilla/5.0"}
+                    )
                     image_data = urllib.request.urlopen(req, timeout=5).read()
                     if image_data:
                         self.thumbnail_signal.emit(image_data)
@@ -532,5 +591,6 @@ class InspectWorker(QThread):
             if self._is_cancelled:
                 return
             import traceback
+
             traceback.print_exc()
             self.error_signal.emit(tr("status_error_prefix") + str(e))

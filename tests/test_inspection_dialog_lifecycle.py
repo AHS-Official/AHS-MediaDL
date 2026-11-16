@@ -67,18 +67,14 @@ class TestInspectionDialogLifecycle(unittest.TestCase):
         on_playlist = MagicMock()
 
         with patch.dict(sys.modules, {"gui.workers.yt_dlp_workers": worker_module}):
-            worker = start_inspection_worker(
-                dialog, on_result=on_result, on_playlist=on_playlist
-            )
+            worker = start_inspection_worker(dialog, on_result=on_result, on_playlist=on_playlist)
 
         self.assertIs(dialog.inspect_worker, worker)
         self.assertEqual(worker.url, dialog.url)
         self.assertIs(worker.result_signal.callbacks[0], on_result)
         self.assertIs(worker.playlist_signal.callbacks[0], on_playlist)
         self.assertIs(worker.error_signal.callbacks[0], dialog.on_inspect_error)
-        self.assertIs(
-            worker.thumbnail_signal.callbacks[0], dialog.on_inspect_thumbnail_loaded
-        )
+        self.assertIs(worker.thumbnail_signal.callbacks[0], dialog.on_inspect_thumbnail_loaded)
         callback = worker.finished.callbacks[0]
         self.assertIs(callback.__self__, worker)
         self.assertIs(callback.__func__, FakeWorker.deleteLater)

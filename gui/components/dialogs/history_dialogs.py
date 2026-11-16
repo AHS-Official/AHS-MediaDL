@@ -22,6 +22,7 @@ from utils.theme import hex_to_rgb
 
 class DeleteConfirmDialog(QDialog):
     """نافذة تأكيد مخصصة للاختيار بين حذف السجل فقط أو حذف السجل مع الملف الأصلي من القرص."""
+
     def __init__(self, count=1, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -146,6 +147,7 @@ class DeleteConfirmDialog(QDialog):
 
 class DetailsDialog(QDialog):
     """نافذة أنيقة تعرض كافة تفاصيل العنصر المحمّل (الصورة، العنوان، الحجم، الرابط، المسار)."""
+
     def __init__(self, item_data, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -210,8 +212,8 @@ class DetailsDialog(QDialog):
         top_layout.addStretch()
 
         # Media Type Badge
-        media_type = item_data.get('type', 'video')
-        type_str = tr("badge_video") if media_type == 'video' else tr("badge_audio")
+        media_type = item_data.get("type", "video")
+        type_str = tr("badge_video") if media_type == "video" else tr("badge_audio")
         badge_lbl = QLabel(type_str)
         badge_color = acc
         b_rgb = hex_to_rgb(badge_color)
@@ -228,7 +230,7 @@ class DetailsDialog(QDialog):
         layout.addLayout(top_layout)
 
         # Thumbnail Preview Box
-        thumb_path = item_data.get('thumb_path', '')
+        thumb_path = item_data.get("thumb_path", "")
         preview_frame = QFrame()
         preview_frame.setObjectName("PreviewFrame")
         preview_frame.setStyleSheet(f"""
@@ -249,11 +251,17 @@ class DetailsDialog(QDialog):
         thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         from PyQt6.QtGui import QColor, QPainter, QPixmap
+
         icon_file = "assets/icons/video.svg" if media_type == "video" else "assets/icons/music.svg"
         if thumb_path and os.path.exists(thumb_path):
             pix = QPixmap(thumb_path)
             if not pix.isNull():
-                scaled_pix = pix.scaled(120, 68, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+                scaled_pix = pix.scaled(
+                    120,
+                    68,
+                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
                 final_pix = QPixmap(120, 68)
                 final_pix.fill(Qt.GlobalColor.transparent)
                 painter = QPainter(final_pix)
@@ -264,14 +272,19 @@ class DetailsDialog(QDialog):
                 painter.end()
                 thumb_lbl.setPixmap(final_pix)
             else:
-                thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(28, 28))
+                thumb_lbl.setPixmap(
+                    get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(28, 28)
+                )
         else:
-            thumb_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(28, 28))
+            thumb_lbl.setPixmap(
+                get_colored_icon(icon_file, self.theme_manager.get_theme_color()).pixmap(28, 28)
+            )
 
         p_layout.addWidget(thumb_lbl)
 
         from gui.components.common import MultiLineElidedLabel
-        title_box = MultiLineElidedLabel(item_data.get('title', tr("unknown_title")))
+
+        title_box = MultiLineElidedLabel(item_data.get("title", tr("unknown_title")))
         tb_font = title_box.font()
         tb_font.setBold(True)
         tb_font.setPointSize(tb_font.pointSize() + 1)
@@ -300,14 +313,18 @@ class DetailsDialog(QDialog):
             row = QHBoxLayout()
             row.setSpacing(10)
             lbl = QLabel(f"<b>{label_text}:</b>")
-            lbl.setStyleSheet(f"color: {text_secondary}; font-size: 12px; border: none; background: transparent;")
+            lbl.setStyleSheet(
+                f"color: {text_secondary}; font-size: 12px; border: none; background: transparent;"
+            )
             lbl.setFixedWidth(110)
             row.addWidget(lbl)
 
             val = QLabel(value_text)
             val.setWordWrap(True)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            val.setStyleSheet(f"color: {text_color}; font-size: 12px; border: none; background: transparent;")
+            val.setStyleSheet(
+                f"color: {text_color}; font-size: 12px; border: none; background: transparent;"
+            )
             row.addWidget(val, 1)
 
             if copy_btn:
@@ -339,18 +356,18 @@ class DetailsDialog(QDialog):
 
             dc_layout.addLayout(row)
 
-        if item_data.get('date'):
-            add_row(tr("details_date"), item_data.get('date'))
-        if item_data.get('size'):
-            add_row(tr("details_size"), item_data.get('size'))
-        if item_data.get('duration'):
-            add_row(tr("details_duration"), item_data.get('duration'))
+        if item_data.get("date"):
+            add_row(tr("details_date"), item_data.get("date"))
+        if item_data.get("size"):
+            add_row(tr("details_size"), item_data.get("size"))
+        if item_data.get("duration"):
+            add_row(tr("details_duration"), item_data.get("duration"))
 
-        url = item_data.get('url', '')
+        url = item_data.get("url", "")
         if url:
             add_row(tr("details_source_link"), url, copy_btn=True, action_fn=self._copy_link)
 
-        save_path = item_data.get('save_path', '')
+        save_path = item_data.get("save_path", "")
         if save_path:
             add_row(tr("details_save_path"), save_path, open_btn=True, action_fn=self._open_folder)
 
@@ -377,24 +394,24 @@ class DetailsDialog(QDialog):
 
         layout.addLayout(footer_layout)
 
-
     def _copy_link(self):
-        url = self.item_data.get('url', '')
+        url = self.item_data.get("url", "")
         if url:
             QApplication.clipboard().setText(url)
-            if hasattr(self.parent(), 'main_app') and hasattr(self.parent().main_app, 'show_notification'):
+            if hasattr(self.parent(), "main_app") and hasattr(
+                self.parent().main_app, "show_notification"
+            ):
                 self.parent().main_app.show_notification(
-                    tr("details_copy_link"),
-                    tr("details_link_copied")
+                    tr("details_copy_link"), tr("details_link_copied")
                 )
 
     def _open_folder(self):
-        save_path = self.item_data.get('save_path', '')
+        save_path = self.item_data.get("save_path", "")
         if save_path and os.path.exists(save_path):
             folder_path = os.path.dirname(os.path.normpath(save_path))
-            if sys.platform == 'win32':
+            if sys.platform == "win32":
                 os.startfile(folder_path)
-            elif sys.platform == 'linux':
-                subprocess.Popen(['xdg-open', folder_path])
-            elif sys.platform == 'darwin':
-                subprocess.Popen(['open', folder_path])
+            elif sys.platform == "linux":
+                subprocess.Popen(["xdg-open", folder_path])
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", folder_path])

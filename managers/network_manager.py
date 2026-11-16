@@ -36,6 +36,7 @@ class _PingRunnable(QRunnable):
             # التطبيق بيتقفل والـ signals اتمسحت، تجاهل بهدوء
             pass
 
+
 class NetworkManager(QObject):
     connection_restored = pyqtSignal()
     connection_lost = pyqtSignal()
@@ -200,5 +201,5 @@ class NetworkTracker(QObject):
             "session_tx": 0,
             "all_time_rx": self.all_time_rx,
             "all_time_tx": 0,
-            "rx_history": list(self.rx_history)
+            "rx_history": list(self.rx_history),
         }

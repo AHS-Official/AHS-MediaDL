@@ -10,6 +10,7 @@ try:
         _terminate_process_tree,
         run_with_cancellation,
     )
+
     FFMPEG_HANDLER_AVAILABLE = True
 except ImportError:
     FFMPEG_HANDLER_AVAILABLE = False
@@ -57,9 +58,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
     @patch("core.ffmpeg_handler.time.sleep")
     @patch("core.ffmpeg_handler.time.monotonic")
     @patch("core.ffmpeg_handler.os.killpg")
-    def test_termination_escalates_to_sigkill_when_group_survives(
-        self, killpg, monotonic, sleep
-    ):
+    def test_termination_escalates_to_sigkill_when_group_survives(self, killpg, monotonic, sleep):
         clock = [0.0]
         monotonic.side_effect = lambda: clock[0]
         sleep.side_effect = lambda duration: clock.__setitem__(0, clock[0] + duration + 1.0)
@@ -67,18 +66,12 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
 
         _terminate_process_tree(self.process)
 
-        self.assertIn(
-            call(self.process.pid, signal.SIGTERM), killpg.call_args_list
-        )
-        self.assertIn(
-            call(self.process.pid, signal.SIGKILL), killpg.call_args_list
-        )
+        self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
+        self.assertIn(call(self.process.pid, signal.SIGKILL), killpg.call_args_list)
 
     @patch("core.ffmpeg_handler.os.killpg")
     @patch("core.ffmpeg_handler.subprocess.Popen")
-    def test_cancel_request_cleans_up_the_process_group(
-        self, popen, killpg
-    ):
+    def test_cancel_request_cleans_up_the_process_group(self, popen, killpg):
         popen.return_value = self.process
         killpg.side_effect = [None, ProcessLookupError()]
 
@@ -89,11 +82,8 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
             )
 
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
-        self.assertIn(
-            call(self.process.pid, signal.SIGTERM), killpg.call_args_list
-        )
+        self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.process.wait.assert_called()
-
 
     @patch("core.ffmpeg_handler.subprocess.Popen")
     def test_binary_stderr_reader_stops_at_eof(self, popen):
@@ -122,9 +112,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
 
     @patch("core.ffmpeg_handler.os.killpg")
     @patch("core.ffmpeg_handler.subprocess.Popen")
-    def test_unexpected_callback_error_still_cleans_up_process(
-        self, popen, killpg
-    ):
+    def test_unexpected_callback_error_still_cleans_up_process(self, popen, killpg):
         popen.return_value = self.process
         killpg.side_effect = [None, ProcessLookupError()]
 
@@ -137,9 +125,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
                 cancel_check=broken_cancel_check,
             )
 
-        self.assertIn(
-            call(self.process.pid, signal.SIGTERM), killpg.call_args_list
-        )
+        self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.process.wait.assert_called()
 
 

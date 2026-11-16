@@ -76,7 +76,11 @@ class GeneralSettingsSection(SettingsSectionBase):
         self.clipboard_monitor_lbl.setStyleSheet("background: transparent;")
 
         self.info_lbl = QLabel()
-        self.info_lbl.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(14, 14))
+        self.info_lbl.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                14, 14
+            )
+        )
         self.info_lbl.setToolTip(tooltip_txt)
 
         clipboard_monitor_layout.addWidget(self.clipboard_monitor_cb)

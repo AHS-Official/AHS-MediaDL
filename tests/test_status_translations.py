@@ -17,8 +17,7 @@ def load_locale_strings(filename):
         if not isinstance(statement, ast.Assign):
             continue
         if not any(
-            isinstance(target, ast.Name) and target.id == "STRINGS"
-            for target in statement.targets
+            isinstance(target, ast.Name) and target.id == "STRINGS" for target in statement.targets
         ):
             continue
         return ast.literal_eval(statement.value)

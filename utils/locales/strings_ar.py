@@ -6,7 +6,6 @@ STRINGS = {
     "nav_settings": "الإعدادات",
     "btn_back": "عودة",
     "download_date_lbl": "تم التحميل",
-
     # صفحة الرئيسية (Home Page)
     "url_placeholder": "أدخل رابط الفيديو هنا...",
     "searching": "جاري البحث...",
@@ -19,7 +18,6 @@ STRINGS = {
     "btn_change_folder": "تغيير",
     "selected_quality_badge": "الجودة المختارة:",
     "size_prefix_simple": "الحجم:",
-
     # الشاشة الترحيبية والسطب (Onboarding & Setup)
     "onboarding_title": "معالج الإعداد",
     "onboarding_welcome_title": "مرحباً بك في AHS-MediaDL",
@@ -29,14 +27,12 @@ STRINGS = {
     "onboarding_path_sub": "ستُحفظ جميع الفيديوهات وقوائم التشغيل المحملة هنا. يمكنك تغيير هذا في أي وقت.",
     "onboarding_features_title": "ضبط ميزات التطبيق",
     "btn_start": "ابدأ الآن",
-
     # لوحة دليل الصفحة الفارغة (Empty State Guide Dashboard)
     "guide_welcome_title": "مرحباً بك في AHS-MediaDL",
     "guide_welcome_sub": "منزل تنزيل الوسائط السريع والمميز المفضل لديك",
     "quick_action_paste": "لصق وتنزيل",
     "quick_action_search": "البحث في يوتيوب",
     "quick_action_settings": "فتح الإعدادات",
-
     # تعديل الاسم والروابط المكتشفة
     "rename_dialog_title": "إعادة تسمية الملف",
     "rename_dialog_prompt": "أدخل الاسم الجديد للملف:",
@@ -48,7 +44,6 @@ STRINGS = {
     "platform_hint_prefix": "الصق رابط من أو ابحث في",
     "search_quick_download_tooltip": "تنزيل سريع فوري",
     "search_inspect_tooltip": "فحص واختيار الجودة والصيغة",
-
     # صناديق الرسائل (Message Boxes)
     "err_live_stream_not_supported": "عذراً، البث المباشر غير مدعوم للتحميل. يرجى الانتظار حتى ينتهي البث.",
     "playlist_detected_title": "تم اكتشاف قائمة تشغيل",
@@ -58,7 +53,6 @@ STRINGS = {
     "msg_cancel": "إلغاء",
     "dialog_select_playlist": "اختر مجلد حفظ قائمة التشغيل",
     "playlist_item_duration": "عنصر قائمة التشغيل",
-
     # صفحة التنزيلات (Downloads Page)
     "btn_pause_all": "إيقاف مؤقت للكل",
     "btn_resume_all": "استئناف الكل",
@@ -68,7 +62,6 @@ STRINGS = {
     "all_downloads_title": "قائمة التنزيلات",
     "tooltip_play_file": "تشغيل الملف الآن",
     "clipboard_quick_download": "تحميل الرابط المنسوخ فوراً",
-
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "في انتظار الدور...",
     "status_processing": "جاري المعالجة...",
@@ -83,21 +76,18 @@ STRINGS = {
     "status_sub_downloaded_prefix": "الترجمة: ",
     "status_sub_failed_suffix": "تعذر تحميل الترجمة",
     "status_sub_unavailable_suffix": "الترجمة غير متوفرة",
-
     # صفحة السجل (History Page)
     "source_link": "رابط المصدر",
     "file_deleted_or_moved": "تم حذف الملف أو نقله",
     "unknown_title": "عنوان غير معروف",
     "size_lbl": "الحجم",
     "btn_restart": "إعادة التشغيل الآن",
-
     # صفحة الإعدادات (Settings Page)
     "settings_title": "الإعدادات",
     "set_general": "عام",
     "set_appearance": "المظهر",
     "set_downloads": "التنزيلات",
     "set_background": "إعدادات الخلفية",
-
     "lang_label": "لغة التطبيق:",
     "lang_system": "تلقائي (لغة النظام)",
     "lang_en": "English - الإنجليزية",
@@ -110,34 +100,28 @@ STRINGS = {
     "engine_checking": "جاري التحقق من التحديثات...",
     "engine_update_success": "تم تحديث المحرك بنجاح إلى الإصدار {}!",
     "engine_update_fail": "فشل التحديث: {}",
-
     "theme_label": "وضع الثيم:",
     "theme_system": "النظام (تلقائي)",
     "theme_light": "فاتح",
     "theme_dark": "داكن",
-
     "accent_label": "اللون المميز:",
     "accent_orange": "برتقالي (افتراضي)",
     "accent_blue": "أزرق",
     "accent_purple": "بنفسجي",
     "accent_green": "أخضر",
-
     "font_label": "نوع الخط:",
     "btn_select_font": "اختر الخط...",
     "scale_label": "مقياس الواجهة:",
     "scale_auto": "تلقائي",
     "size_label": "حجم الخط:",
-
     "path_label": "مسار الحفظ:",
     "path_downloads": "الحفظ في مجلد التنزيلات",
     "path_always_ask": "السؤال دائماً عن مكان الحفظ",
     "path_custom": "تحديد مجلد مخصص...",
     "btn_browse": "تصفح...",
-
     "speed_label": "سرعة التحميل القصوى:",
     "speed_unlimited": "غير محدودة (بأقصى سرعة)",
     "speed_custom": "تحديد سرعة مخصصة...",
-
     "concurrent_label": "التحميلات المتزامنة:",
     "concurrent_custom": "تحديد عدد مخصص...",
     "mix_limit_lbl": "الحد الأقصى لفيديوهات الـ Mix:",
@@ -148,7 +132,6 @@ STRINGS = {
     "cookies_file_label": "ملف الكوكيز:",
     "btn_browse_cookies": "استعراض...",
     "select_cookies_file": "اختر ملف الكوكيز",
-
     # Empty State & Sidebar Logo (New)
     "empty_downloads_title": "لا توجد تنزيلات نشطة",
     "empty_downloads_sub": "ستظهر التنزيلات الجارية هنا بمجرد بدئها.",
@@ -156,7 +139,6 @@ STRINGS = {
     "empty_history_sub": "التنزيلات المكتملة سيتم تسجيلها وحفظها هنا.",
     "empty_home_title": "جاهز للتنزيل",
     "empty_home_sub": "أدخل رابط فيديو أو قائمة تشغيل أعلاه للفحص والتحميل.",
-
     # Subtitle Settings & Notifications
     "set_subtitles": "الترجمة",
     "sub_primary_label": "اللغة الأساسية:",
@@ -164,7 +146,6 @@ STRINGS = {
     "sub_fallback_label": "توليد تلقائي",
     "sub_info_tooltip": "سوف يتم تحميل الترجمة إذا وجدت",
     "sub_fallback_info_tooltip": "تنزيل أي ترجمة تلقائية أصلية كخيار احتياطي.\nفي حالة قائمة التشغيل، يسمح بتنزيل أي لغة ترجمة بشرط أن تكون أصلية (org) في حال عدم توفر اللغتين المفضلتين",
-
     # Subtitle Languages Names
     "lang_ar_name": "العربية",
     "lang_en_name": "الإنجليزية",
@@ -173,7 +154,6 @@ STRINGS = {
     "lang_de_name": "الألمانية",
     "lang_ru_name": "الروسية",
     "lang_zh_name": "الصينية",
-
     # Output Format & Subtitle Customizations
     "set_output_format": "صيغة الملف الخارج",
     "video_container_label": "صيغة الفيديو:",
@@ -182,7 +162,6 @@ STRINGS = {
     "external_sub_format_label": "صيغة خارجية:",
     "audio_sub_format_label": "صيغة الكلمات:",
     "audio_container_label": "صيغة الصوت:",
-
     # New localized strings (Tooltips, Dialogs and Status updates)
     "toast_restart_required": "⚠️ يجب إعادة التشغيل لتطبيق التغييرات!",
     "dialog_save_media_as": "حفظ الملف باسم",
@@ -199,7 +178,6 @@ STRINGS = {
     "tooltip_pause_resume_all": "إيقاف مؤقت / استئناف جميع التحميلات النشطة",
     "tooltip_cancel_all": "إلغاء جميع التحميلات النشطة",
     "tooltip_clear_all": "إزالة العناصر المنتهية أو الملغاة من القائمة",
-
     # Premium top bar header & popups
     "notifications_title": "الإشعارات الأخيرة",
     "no_new_notifications": "لا توجد إشعارات بعد",
@@ -207,7 +185,6 @@ STRINGS = {
     "no_downloads": "لا توجد تحميلات",
     "total_speed": "السرعة الإجمالية",
     "time_left": "الوقت المتبقي",
-
     # Premium Settings Reorganization & Helpers
     "danger_zone": "منطقة الخطر",
     "scale_and_size": "تنسيق وحجم الواجهة",
@@ -223,11 +200,10 @@ STRINGS = {
     "quality_fallback_tooltip": "إذا كانت الجودة المحددة غير متوفرة (مثل قوائم التشغيل)، فسيُسمح بتحميل أفضل جودة تالية متاحة بدلاً من إيقاف وفشل العملية.",
     "embed_subtitles_tooltip": "دمج مسار الترجمة مباشرة داخل ملف حاوية الفيديو.",
     "autoplay_subtitles_tooltip": "تهيئة مسار الترجمة للعمل والظهور تلقائياً عند فتح الفيديو.",
-
     # التقارير وحالات الاتصال بالشبكة
     "status_error_conn": "انقطع الاتصال بالإنترنت! يرجى التحقق من الشبكة.",
     "run_in_background_label": "التشغيل في الخلفية",
-    "clipboard_monitor_tooltip": "لمراقبة الحافظة عند إغلاق التطبيق، يجب تفعيل خيار \"التشغيل في الخلفية\".",
+    "clipboard_monitor_tooltip": 'لمراقبة الحافظة عند إغلاق التطبيق، يجب تفعيل خيار "التشغيل في الخلفية".',
     "tray_restore": "استعادة النافذة",
     "tray_exit": "إغلاق التطبيق تماماً",
     "confirm_exit_downloads_title": "تنزيلات قيد التنفيذ",
@@ -244,7 +220,6 @@ STRINGS = {
     "btn_clear_all": "تفريغ الصندوق",
     "btn_yes": "نعم",
     "btn_no": "لا",
-
     # صفحة البحث (Search Page)
     "search_no_results": "لم يتم العثور على نتائج للبحث.",
     "search_searching": "جاري البحث في يوتيوب...",
@@ -257,7 +232,6 @@ STRINGS = {
     "badge_video": "فيديو",
     "search_loading_playlist": "جاري جلب عناصر قائمة التشغيل... يرجى الانتظار.",
     "search_playlist_opts": "خيارات تحميل قائمة التشغيل",
-
     # صفحة السجل المحدثة (History Enhancements)
     "ctx_play_file": "تشغيل الملف",
     "ctx_delete": "حذف",
@@ -282,7 +256,6 @@ STRINGS = {
     "details_save_path": "مسار الحفظ",
     "details_open_folder": "فتح المجلد",
     "details_link_copied": "تم نسخ الرابط إلى الحافظة!",
-
     # مجمع الروابط والتحسينات المحدثة (Link Aggregator & Search Tools)
     "tooltip_paste_link": "لصق من الحافظة",
     "tooltip_search_inspect": "فحص الرابط أو البحث في يوتيوب",
@@ -294,7 +267,6 @@ STRINGS = {
     "ctx_open_in_browser": "فتح في المتصفح",
     "ctx_delete_link": "حذف الرابط",
     "packages_count_title": "صندوق الروابط المجمعة ({count})",
-
     # مؤشر الشبكة ونشاط الإنترنت
     "network_offline": "غير متصل",
     "network_offline_tooltip": "الإنترنت غير متصل - التحميلات متوقفة مؤقتاً",
@@ -302,7 +274,6 @@ STRINGS = {
     "network_stats_title": "نشاط الشبكة",
     "network_session": "بيانات الجلسة:",
     "network_all_time": "البيانات الكلية:",
-
     # معالج تجهيز الأدوات والمحركات (Setup & Tools)
     "setup_title": "تجهيز أدوات التنزيل والمحركات",
     "setup_desc": "جاري تجهيز وتثبيت الأدوات الأساسية (FFmpeg و yt-dlp) لتشغيل التنزيل والدمج بأعلى كفاءة...",
@@ -326,7 +297,6 @@ STRINGS = {
     "tools_current_version": "الإصدار الحالي: {}",
     "tools_btn_check_update": "التحقق والتحديث",
     "tools_active_downloads_warn": "⚠️ توجد تحميلات جارية حالياً!\nيرجى إيقافها مؤقتاً أو الانتظار حتى تكتمل قبل تحديث المحركات لتجنب قفل الملفات في ويندوز.",
-
     # Media Inspect Hero Card & Quality Selection
     "tab_video": "فيديو",
     "tab_music": "موسيقى",
@@ -346,11 +316,10 @@ STRINGS = {
     "fetching_subtitles": "جاري فحص الترجمة...",
     "setup_checking_tools": "جاري فحص الأدوات المفقودة...",
     "setup_connecting": "جاري الاتصال بالخادم...",
-        "warning": "تحذير",
+    "warning": "تحذير",
     "error": "خطأ",
     "select_at_least_one": "الرجاء تحديد فيديو واحد على الأقل للتحميل.",
     "playlist_detected_in_single": "هذا الرابط عبارة عن قائمة تشغيل. يرجى استخدام محمل قوائم التشغيل.",
-
     # Missing strings (Batch 12)
     "error_ffmpeg_missing": "برنامج FFmpeg مفقود. يرجى التأكد من وجود ffmpeg.exe و ffprobe.exe في مجلد 'bin' بجانب التطبيق.",
     "error_ytdlp_missing": "لم يتم العثور على yt-dlp. يرجى التأكد من وجود yt-dlp.exe في PATH أو مجلد 'bin'.",
@@ -359,7 +328,6 @@ STRINGS = {
     "mix_custom": "مخصص",
     "playlist_large_warning": "قائمة التشغيل تحتوي على {count} عنصر.\nمعالجة قائمة بهذا الحجم قد تؤثر على الأداء أو تستغرق وقتاً طويلاً.\n\nهل تريد المتابعة؟",
     "videos_plural": "فيديو",
-
     # Centralized labels for media metadata and empty states
     "sidebar_toggle_tooltip": "AHS-MediaDL — انقر لتبديل الشريط الجانبي",
     "font_system_default": "خط النظام الافتراضي",
@@ -381,6 +349,3 @@ STRINGS = {
     "btn_start_new_download": "بدء تنزيل جديد",
     "btn_start_downloading": "بدء التنزيل",
 }
-
-
-

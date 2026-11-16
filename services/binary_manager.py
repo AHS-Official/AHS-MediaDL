@@ -94,6 +94,7 @@ class BinaryManager:
         if os.name == "nt":
             try:
                 import winreg
+
                 reg_paths = []
                 try:
                     u_key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment")
@@ -102,7 +103,10 @@ class BinaryManager:
                 except Exception:
                     pass
                 try:
-                    m_key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")
+                    m_key = winreg.OpenKey(
+                        winreg.HKEY_LOCAL_MACHINE,
+                        r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+                    )
                     m_path, _ = winreg.QueryValueEx(m_key, "Path")
                     reg_paths.append(m_path)
                 except Exception:
@@ -154,7 +158,9 @@ class BinaryManager:
             kwargs = {}
             if sys.platform == "win32":
                 kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
-            res = subprocess.run([bin_path, "--version"], capture_output=True, text=True, timeout=4, **kwargs)
+            res = subprocess.run(
+                [bin_path, "--version"], capture_output=True, text=True, timeout=4, **kwargs
+            )
             out = res.stdout.strip() or res.stderr.strip()
             if out:
                 first_line = out.splitlines()[0]
@@ -190,7 +196,7 @@ class BinaryManager:
                     capture_output=True,
                     text=True,
                     timeout=60,
-                    creationflags=creationflags
+                    creationflags=creationflags,
                 )
                 new_ver = cls.get_local_version("yt-dlp")
                 if proc.returncode == 0:

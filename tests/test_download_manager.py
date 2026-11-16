@@ -6,12 +6,14 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from managers.download_manager import DownloadManager
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
 
 
 if PYQT6_AVAILABLE:
+
     class FakeWorker(QObject):
         finished = pyqtSignal()
         state_changed = pyqtSignal()
@@ -66,7 +68,6 @@ if PYQT6_AVAILABLE:
             self.pause_reason = None
             self.state_changed.emit()
 
-
     class FakeNetworkManager(QObject):
         connection_restored = pyqtSignal()
         connection_lost = pyqtSignal()
@@ -101,7 +102,6 @@ if PYQT6_AVAILABLE:
 
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadManager")
 class TestDownloadManager(unittest.TestCase):
-
     def setUp(self):
         self.app = QApplication.instance() or QApplication([])
         self.mock_settings = MagicMock()
@@ -208,8 +208,10 @@ class TestDownloadManager(unittest.TestCase):
     def test_cancel_all_cancels_active_queued_and_network_paused_workers(self):
         active = FakeWorker("/tmp/active.mp4", running=True)
         network_paused = FakeWorker(
-            "/tmp/network-paused.mp4", running=True,
-            paused=True, pause_reason="network",
+            "/tmp/network-paused.mp4",
+            running=True,
+            paused=True,
+            pause_reason="network",
         )
         queued = FakeWorker("/tmp/queued.mp4")
 
@@ -248,7 +250,6 @@ class TestDownloadManager(unittest.TestCase):
         self.assertTrue(worker.is_cancelled)
         self.assertEqual(self.dm.active_workers, [])
         self.assertEqual(self.dm.waiting_workers, [])
-
 
     def _make_manager_with_fake_network(self, is_connected=True):
         network = FakeNetworkManager(is_connected=is_connected)
@@ -361,4 +362,3 @@ class TestDownloadManager(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

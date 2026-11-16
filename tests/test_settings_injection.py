@@ -24,7 +24,9 @@ def test_core_and_services_do_not_import_settings_manager():
                 if isinstance(node, ast.ImportFrom):
                     assert node.module != "managers.settings_manager", path
                 elif isinstance(node, ast.Import):
-                    assert all(alias.name != "managers.settings_manager" for alias in node.names), path
+                    assert all(alias.name != "managers.settings_manager" for alias in node.names), (
+                        path
+                    )
 
 
 def test_ytdlp_cli_args_uses_injected_cookie_settings():

@@ -5,6 +5,7 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from gui.workers.yt_dlp_workers import InspectWorker, SingleInspectRunnable
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -38,9 +39,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
             cancel_check=cancel_check,
             settings=settings,
         )
-        callback.assert_called_once_with(
-            3, "video-1", "Example", "https://example.test/video", 42
-        )
+        callback.assert_called_once_with(3, "video-1", "Example", "https://example.test/video", 42)
 
     def test_pre_cancelled_runnable_does_not_start_ytdlp(self):
         callback = Mock()
@@ -103,10 +102,13 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def test_batch_worker_propagates_cancellation_to_runnables(self):
-        worker = InspectWorker([
-            "https://example.test/one",
-            "https://example.test/two",
-        ], settings=_SettingsStub())
+        worker = InspectWorker(
+            [
+                "https://example.test/one",
+                "https://example.test/two",
+            ],
+            settings=_SettingsStub(),
+        )
         emitted = []
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
         pool_instances = []

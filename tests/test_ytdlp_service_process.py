@@ -15,18 +15,26 @@ class _SettingsStub:
 @unittest.skipUnless(os.name == "posix", "POSIX process groups are required")
 class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
     def _run_service(self, process, cancel_check):
-        with patch(
-            "services.yt_dlp_service.BinaryManager.get_binary_path",
-            return_value="/fake/yt-dlp",
-        ), patch(
-            "services.yt_dlp_service.get_ytdlp_cli_args",
-            return_value=[],
-        ), patch(
-            "services.yt_dlp_service.subprocess.Popen",
-            return_value=process,
-        ) as popen:
+        with (
+            patch(
+                "services.yt_dlp_service.BinaryManager.get_binary_path",
+                return_value="/fake/yt-dlp",
+            ),
+            patch(
+                "services.yt_dlp_service.get_ytdlp_cli_args",
+                return_value=[],
+            ),
+            patch(
+                "services.yt_dlp_service.subprocess.Popen",
+                return_value=process,
+            ) as popen,
+        ):
             with self.assertRaisesRegex(Exception, "CANCELLED"):
-                run_ytdlp_json(["https://example.test/video"], cancel_check=cancel_check, settings=_SettingsStub())
+                run_ytdlp_json(
+                    ["https://example.test/video"],
+                    cancel_check=cancel_check,
+                    settings=_SettingsStub(),
+                )
         return popen
 
     def test_service_process_starts_in_a_new_session(self):
@@ -35,16 +43,20 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
         process.communicate.return_value = ('{"id": "test"}', "")
         process.returncode = 0
 
-        with patch(
-            "services.yt_dlp_service.BinaryManager.get_binary_path",
-            return_value="/fake/yt-dlp",
-        ), patch(
-            "services.yt_dlp_service.get_ytdlp_cli_args",
-            return_value=[],
-        ), patch(
-            "services.yt_dlp_service.subprocess.Popen",
-            return_value=process,
-        ) as popen:
+        with (
+            patch(
+                "services.yt_dlp_service.BinaryManager.get_binary_path",
+                return_value="/fake/yt-dlp",
+            ),
+            patch(
+                "services.yt_dlp_service.get_ytdlp_cli_args",
+                return_value=[],
+            ),
+            patch(
+                "services.yt_dlp_service.subprocess.Popen",
+                return_value=process,
+            ) as popen,
+        ):
             result = run_ytdlp_json(["https://example.test/video"], settings=_SettingsStub())
 
         self.assertEqual(result["id"], "test")

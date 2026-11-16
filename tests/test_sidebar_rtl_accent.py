@@ -14,12 +14,14 @@ try:
     from gui.components.common import EmptyStateWidget
     from gui.main_window import VideoDownloader
     from utils.theme import ACCENTS
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
 
 
 if PYQT6_AVAILABLE:
+
     class FakeThemeManager:
         def __init__(self, accent_name="orange"):
             self.accent_name = accent_name

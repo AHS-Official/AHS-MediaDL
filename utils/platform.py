@@ -7,6 +7,7 @@ import threading
 _system_theme_cache = {"theme": None, "ts": 0.0}
 _system_theme_lock = threading.Lock()
 
+
 def detect_system_theme() -> str:
     """
     Detects current OS theme preference ('dark' or 'light').
@@ -14,6 +15,7 @@ def detect_system_theme() -> str:
     :return: Theme string 'dark' or 'light'.
     """
     import time
+
     global _system_theme_cache
 
     with _system_theme_lock:
@@ -26,9 +28,12 @@ def detect_system_theme() -> str:
             is_dark = False
             try:
                 import subprocess
+
                 res = subprocess.run(
                     ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                    capture_output=True, text=True, timeout=1
+                    capture_output=True,
+                    text=True,
+                    timeout=1,
                 )
                 if res.returncode == 0:
                     val = res.stdout.strip().strip("'").strip('"')
@@ -41,7 +46,9 @@ def detect_system_theme() -> str:
                 try:
                     res = subprocess.run(
                         ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-                        capture_output=True, text=True, timeout=1
+                        capture_output=True,
+                        text=True,
+                        timeout=1,
                     )
                     if res.returncode == 0:
                         val = res.stdout.strip().strip("'").strip('"')
@@ -78,6 +85,7 @@ def detect_system_theme() -> str:
         _system_theme_cache["ts"] = now
         return result
 
+
 def open_file_or_folder(path: str, select_file: bool = False) -> None:
     """
     Opens target file or folder in OS file manager or default player.
@@ -86,13 +94,15 @@ def open_file_or_folder(path: str, select_file: bool = False) -> None:
     :param select_file: If True, selects the file inside parent directory (Windows explorer).
     """
     import subprocess
+
     path = os.path.abspath(os.path.normpath(path))
     if not os.path.exists(path):
         return
 
-    if select_file and sys.platform == 'win32':
+    if select_file and sys.platform == "win32":
         try:
             import ctypes
+
             ole32 = ctypes.oledll.ole32
             shell32 = ctypes.windll.shell32
             ole32.CoInitialize(None)
@@ -107,26 +117,28 @@ def open_file_or_folder(path: str, select_file: bool = False) -> None:
         subprocess.Popen(f'explorer /select,"{path}"')
         return
 
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         os.startfile(path)
-    elif sys.platform == 'linux':
+    elif sys.platform == "linux":
         target = os.path.dirname(path) if select_file and os.path.isfile(path) else path
-        subprocess.Popen(['xdg-open', target])
-    elif sys.platform == 'darwin':
+        subprocess.Popen(["xdg-open", target])
+    elif sys.platform == "darwin":
         if select_file:
-            subprocess.Popen(['open', '-R', path])
+            subprocess.Popen(["open", "-R", path])
         else:
-            subprocess.Popen(['open', path])
+            subprocess.Popen(["open", path])
+
 
 def trim_working_set_memory() -> None:
     """
     Trims physical RAM usage (Working Set) on Windows using EmptyWorkingSet.
     Safely reduces idle/background RAM consumption down to ~4-10 MB.
     """
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         try:
             import ctypes
             from ctypes import wintypes
+
             kernel32 = ctypes.windll.kernel32
             kernel32.GetCurrentProcess.restype = ctypes.c_void_p
             psapi = ctypes.windll.psapi

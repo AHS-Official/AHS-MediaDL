@@ -20,9 +20,7 @@ class GlobalDownloadProgressController:
         window._global_state_refresh_timer = QTimer(window)
         window._global_state_refresh_timer.setSingleShot(True)
         window._global_state_refresh_timer.setInterval(50)
-        window._global_state_refresh_timer.timeout.connect(
-            window._flush_global_download_state
-        )
+        window._global_state_refresh_timer.timeout.connect(window._flush_global_download_state)
         window._on_network_status_changed(window.network_manager.is_connected)
 
     @staticmethod
@@ -129,10 +127,13 @@ class GlobalDownloadProgressController:
 
         if hasattr(window, "btn_network_speed"):
             is_connected = window.network_manager.is_connected
-            total_speed_bps = sum(
-                float(getattr(worker, "current_speed_bps", 0) or 0)
-                for worker in active_workers
-            ) if is_connected else 0.0
+            total_speed_bps = (
+                sum(
+                    float(getattr(worker, "current_speed_bps", 0) or 0) for worker in active_workers
+                )
+                if is_connected
+                else 0.0
+            )
 
             tracker = window.network_tracker
             tracker.set_current_speed(total_speed_bps)

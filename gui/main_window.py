@@ -35,7 +35,6 @@ from utils.paths import get_data_path, resource_path
 
 
 class VideoDownloader(QWidget):
-
     def __init__(self, application_services):
         super().__init__()
         if application_services is None:
@@ -57,6 +56,7 @@ class VideoDownloader(QWidget):
         from gui.controllers.download_controller import DownloadController
         from gui.controllers.navigation_controller import NavigationController
         from gui.controllers.system_controller import SystemController
+
         self.navigation_controller = NavigationController(self)
         self.download_controller = DownloadController(self)
         self.system_controller = SystemController(self)
@@ -74,8 +74,8 @@ class VideoDownloader(QWidget):
         self.initUI()
 
     def initUI(self):
-        self.setWindowTitle('AHS-MediaDL')
-        icon_path = resource_path(os.path.join('assets', 'icon.ico'))
+        self.setWindowTitle("AHS-MediaDL")
+        icon_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.resize(1000, 720)
@@ -113,19 +113,26 @@ class VideoDownloader(QWidget):
         self.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
         self.lbl_logo.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_logo.mousePressEvent = lambda e: self.logo_clicked()
-        self.header_layout.addWidget(self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.header_layout.addWidget(
+            self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        )
 
         self.logo_text = QLabel("AHS-MediaDL")
-        self.logo_text.setStyleSheet(f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
+        self.logo_text.setStyleSheet(
+            f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;"
+        )
         self.header_layout.addWidget(self.logo_text)
         from PyQt6.QtWidgets import QSizePolicy
+
         self.header_spacer = QWidget()
         self.header_spacer.setStyleSheet("background: transparent; border: none;")
         self.header_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.header_layout.addWidget(self.header_spacer)
         self.btn_menu = QPushButton()
         self.btn_menu.setObjectName("btn_menu")
-        self.btn_menu.setIcon(get_colored_icon("assets/icons/collapse.svg", self.theme_manager.get_theme_color()))
+        self.btn_menu.setIcon(
+            get_colored_icon("assets/icons/collapse.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_menu.setIconSize(QSize(16, 16))
         self.btn_menu.setFixedSize(28, 28)
         self.btn_menu.clicked.connect(self.navigation_controller.toggle_sidebar)
@@ -196,17 +203,23 @@ class VideoDownloader(QWidget):
         """)
         top_header_layout.addWidget(self.page_title_lbl)
         top_header_layout.addStretch()
-        self.btn_network_speed = NetworkSpeedWidget(self, settings_provider=self.settings_manager, theme_manager=self.theme_manager)
+        self.btn_network_speed = NetworkSpeedWidget(
+            self, settings_provider=self.settings_manager, theme_manager=self.theme_manager
+        )
         self.btn_network_speed.clicked.connect(self.show_network_stats_dialog)
         top_header_layout.addWidget(self.btn_network_speed)
         self.btn_dl_progress = DownloadProgressButton(self, theme_manager=self.theme_manager)
-        self.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", self.theme_manager.get_theme_color()))
+        self.btn_dl_progress.setIcon(
+            get_colored_icon("assets/icons/download.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_dl_progress.setIconSize(QSize(18, 18))
         self.btn_dl_progress.setToolTip(tr("active_downloads_summary"))
         self.btn_dl_progress.clicked.connect(self.show_downloads_popup)
         top_header_layout.addWidget(self.btn_dl_progress)
         self.btn_bell = NotificationBellButton(self)
-        self.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", self.theme_manager.get_theme_color()))
+        self.btn_bell.setIcon(
+            get_colored_icon("assets/icons/bell.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_bell.setIconSize(QSize(18, 18))
         self.btn_bell.setToolTip(tr("notifications_title"))
         self.btn_bell.clicked.connect(self.show_bell_popup)
@@ -224,6 +237,7 @@ class VideoDownloader(QWidget):
         self.pages_stack.addWidget(self.page_downloads)
         self.pages_stack.addWidget(self.page_history)
         from gui.pages.onboarding_page import OnboardingPage
+
         self.page_onboarding = OnboardingPage(self)
         self.main_stack.addWidget(self.main_app_widget)
         self.main_stack.addWidget(self.page_settings)
@@ -253,8 +267,9 @@ class VideoDownloader(QWidget):
         super().resizeEvent(event)
 
     def show_network_stats_dialog(self):
-        if not hasattr(self, 'network_stats_dialog'):
+        if not hasattr(self, "network_stats_dialog"):
             from gui.components.dialogs import NetworkStatsDialog
+
             self.network_stats_dialog = NetworkStatsDialog(
                 self,
                 network_tracker=self.network_tracker,
@@ -262,6 +277,7 @@ class VideoDownloader(QWidget):
             )
 
         from PyQt6.QtCore import QPoint
+
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))
         dialog_x = btn_pos.x() - self.network_stats_dialog.width() + self.btn_network_speed.width()
         dialog_y = btn_pos.y() + 5
@@ -277,17 +293,16 @@ class VideoDownloader(QWidget):
     def logo_clicked(self):
         self.navigation_controller.toggle_sidebar()
 
-
     def _refresh_nav_icons(self):
         """Compatibility delegate to the dedicated main-window controller."""
         return MainWindowAppearanceController._refresh_nav_icons(self)
 
     def load_incomplete_downloads(self):
-        inc_file = get_data_path(os.path.join('data', 'incomplete_downloads.json'))
+        inc_file = get_data_path(os.path.join("data", "incomplete_downloads.json"))
         if not os.path.exists(inc_file):
             return
         try:
-            with open(inc_file, encoding='utf-8') as f:
+            with open(inc_file, encoding="utf-8") as f:
                 incomplete = json.load(f)
 
             if not isinstance(incomplete, list):
@@ -302,14 +317,14 @@ class VideoDownloader(QWidget):
             self.navigation_controller.change_page(1)
 
             for item in incomplete:
-                url = item.get('url')
-                format_code = item.get('format_code')
-                save_path = item.get('save_path')
-                sub_lang = item.get('sub_lang')
-                is_playlist_sub = item.get('is_playlist_sub', False)
-                title = item.get('title', 'Video')
-                media_type = item.get('media_type', 'video')
-                duration = item.get('duration', '00:00')
+                url = item.get("url")
+                format_code = item.get("format_code")
+                save_path = item.get("save_path")
+                sub_lang = item.get("sub_lang")
+                is_playlist_sub = item.get("is_playlist_sub", False)
+                title = item.get("title", "Video")
+                media_type = item.get("media_type", "video")
+                duration = item.get("duration", "00:00")
 
                 card, _worker = self.download_controller.create_download_card(
                     url=url,
@@ -358,15 +373,14 @@ class VideoDownloader(QWidget):
         """Compatibility delegate to the dedicated main-window controller."""
         return WindowTrayController.quit_application(self)
 
-
     def handle_incoming_url(self, url):
         self.system_controller.handle_incoming_url(url)
 
     def show_notification(self, title, message, icon=None):
-        """ إظهار إشعار سطح المكتب للمستخدم عند اكتمال التنزيل (إذا تم تفعيلها) """
-        tray = getattr(self, 'tray_icon', None)
+        """إظهار إشعار سطح المكتب للمستخدم عند اكتمال التنزيل (إذا تم تفعيلها)"""
+        tray = getattr(self, "tray_icon", None)
         self.notification_manager.add_notification(title, message, tray, icon)
-        if hasattr(self, 'btn_bell') and self.btn_bell:
+        if hasattr(self, "btn_bell") and self.btn_bell:
             self.btn_bell.set_has_notifications(self.notification_manager.has_unread())
 
     def _apply_layout_direction(self, is_rtl):
@@ -379,10 +393,12 @@ class VideoDownloader(QWidget):
 
     def apply_appearance(self, theme_name, font_family="System Default", font_size=12):
         """Compatibility delegate to the dedicated main-window controller."""
-        return MainWindowAppearanceController.apply_appearance(self, theme_name, font_family, font_size)
+        return MainWindowAppearanceController.apply_appearance(
+            self, theme_name, font_family, font_size
+        )
 
     def update_app_download_rules(self, data):
-        """ تحديث القواعد والحد الأقصى للتحميلات المتزامنة فوراً عند الضغط على حفظ """
+        """تحديث القواعد والحد الأقصى للتحميلات المتزامنة فوراً عند الضغط على حفظ"""
         c_type = data.get("concurrent_type", "3")
         if c_type == "custom":
             self.download_manager.max_concurrent = data.get("custom_concurrent_value", 3)
@@ -392,7 +408,7 @@ class VideoDownloader(QWidget):
         self.update_active_speed_limits()
 
     def update_active_speed_limits(self):
-        """ 🧠 إدارة النطاق الترددي التفاعلية من الذاكرة مباشرة دون قراءة القرص """
+        """🧠 إدارة النطاق الترددي التفاعلية من الذاكرة مباشرة دون قراءة القرص"""
         limit_bps = None
         speed_type = self.settings_manager.get("speed_limit_type", "unlimited")
         if speed_type == "2M":
@@ -420,7 +436,7 @@ class VideoDownloader(QWidget):
     def show_bell_popup(self):
         self.bell_popup = NotificationsPopup(self, self)
         btn_pos = self.btn_bell.mapToGlobal(self.btn_bell.rect().bottomLeft())
-        is_rtl = (self.layoutDirection() == Qt.LayoutDirection.RightToLeft)
+        is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
         if is_rtl:
             popup_x = btn_pos.x()
         else:
@@ -434,7 +450,7 @@ class VideoDownloader(QWidget):
     def show_downloads_popup(self):
         self.downloads_popup = DownloadsPopup(self, self)
         btn_pos = self.btn_dl_progress.mapToGlobal(self.btn_dl_progress.rect().bottomLeft())
-        is_rtl = (self.layoutDirection() == Qt.LayoutDirection.RightToLeft)
+        is_rtl = self.layoutDirection() == Qt.LayoutDirection.RightToLeft
         if is_rtl:
             popup_x = btn_pos.x()
         else:
@@ -481,11 +497,12 @@ class VideoDownloader(QWidget):
 
     def retranslate_app(self):
         from utils.locales import resolve_lang, set_current_language, tr
+
         lang = self.settings_manager.get("language", "system")
         set_current_language(lang)
 
         actual_lang = resolve_lang(lang)
-        is_rtl = (actual_lang == "ar")
+        is_rtl = actual_lang == "ar"
         self._apply_layout_direction(is_rtl)
         # Refresh QSS too: its sidebar text alignment and border side depend on RTL/LTR.
         self._refresh_directional_stylesheet(is_rtl)
@@ -509,15 +526,15 @@ class VideoDownloader(QWidget):
         WindowTrayController.retranslate(self)
 
         pages = [
-            getattr(self, 'page_search', None),
-            getattr(self, 'page_downloads', None),
-            getattr(self, 'page_history', None),
-            getattr(self, 'page_settings', None),
-            getattr(self, 'page_onboarding', None)
+            getattr(self, "page_search", None),
+            getattr(self, "page_downloads", None),
+            getattr(self, "page_history", None),
+            getattr(self, "page_settings", None),
+            getattr(self, "page_onboarding", None),
         ]
         for page in pages:
             if page:
-                if not hasattr(page, 'retranslate_ui'):
+                if not hasattr(page, "retranslate_ui"):
                     logger.warning(f"{page.__class__.__name__} is missing retranslate_ui method!")
                 else:
                     page.retranslate_ui()

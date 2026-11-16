@@ -17,21 +17,19 @@ class MainWindowAppearanceController:
         icon_color = window.theme_manager.get_theme_color()
         accent_color = window.theme_manager.get_accent_hex()
         nav_map = [
-            (window.btn_nav_home,      "assets/icons/search-lens.svg"),
+            (window.btn_nav_home, "assets/icons/search-lens.svg"),
             (window.btn_nav_downloads, "assets/icons/download.svg"),
-            (window.btn_nav_history,   "assets/icons/history.svg"),
-            (window.btn_nav_settings,  "assets/icons/settings.svg"),
+            (window.btn_nav_history, "assets/icons/history.svg"),
+            (window.btn_nav_settings, "assets/icons/settings.svg"),
         ]
         for btn, icon_path in nav_map:
             color = accent_color if btn.isChecked() else icon_color
             btn.setIcon(get_colored_icon(icon_path, color))
+
     @staticmethod
     def _apply_layout_direction(window, is_rtl):
         """Apply the selected language direction to the window and sidebar controls."""
-        direction = (
-            Qt.LayoutDirection.RightToLeft
-            if is_rtl else Qt.LayoutDirection.LeftToRight
-        )
+        direction = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
         window.setLayoutDirection(direction)
         app = QApplication.instance()
         if app is not None:
@@ -40,8 +38,12 @@ class MainWindowAppearanceController:
         # Explicitly set direction on the sidebar subtree. Some styles/platforms
         # keep QPushButton icon/text placement from the widget creation direction.
         for name in (
-            "main_app_widget", "sidebar", "btn_nav_home",
-            "btn_nav_downloads", "btn_nav_history", "btn_nav_settings",
+            "main_app_widget",
+            "sidebar",
+            "btn_nav_home",
+            "btn_nav_downloads",
+            "btn_nav_history",
+            "btn_nav_settings",
         ):
             widget = getattr(window, name, None)
             if widget is not None:
@@ -53,16 +55,14 @@ class MainWindowAppearanceController:
         font_family = window.settings_manager.get("font_family", "System Default")
         font_size = window.settings_manager.get("font_size", 12)
         try:
-            stylesheet = window.theme_manager.get_style(
-                font_family, font_size, is_rtl=is_rtl
-            )
+            stylesheet = window.theme_manager.get_style(font_family, font_size, is_rtl=is_rtl)
             window.setStyleSheet(stylesheet)
         except Exception as exc:
             logger.warning("Failed to refresh language-dependent styles: %s", exc)
 
     @staticmethod
     def apply_appearance(window, theme_name, font_family="System Default", font_size=12):
-        """ تطبيق الثيم ونوع وحجم الخط فوراً ديناميكياً من ملف بايثون الثيمات """
+        """تطبيق الثيم ونوع وحجم الخط فوراً ديناميكياً من ملف بايثون الثيمات"""
         if font_family == "System Default":
             font = QApplication.font()
             font.setPointSize(font_size)
@@ -71,10 +71,11 @@ class MainWindowAppearanceController:
         QApplication.setFont(font)
         lang = window.settings_manager.get("language", "system")
         from utils.locales import resolve_lang
+
         lang = resolve_lang(lang)
-        is_rtl = (lang == "ar")
+        is_rtl = lang == "ar"
         window._apply_layout_direction(is_rtl)
-        if hasattr(window, 'theme_manager'):
+        if hasattr(window, "theme_manager"):
             window.theme_manager.set_theme_mode(theme_name)
         try:
             qss_content = window.theme_manager.get_style(font_family, font_size, is_rtl=is_rtl)
@@ -84,45 +85,61 @@ class MainWindowAppearanceController:
         icon_color = window.theme_manager.get_theme_color()
         # Refresh nav icons with accent for active button
         window._refresh_nav_icons()
-        menu_icon = "assets/icons/collapse.svg" if window.sidebar_expanded else "assets/icons/expand.svg"
+        menu_icon = (
+            "assets/icons/collapse.svg" if window.sidebar_expanded else "assets/icons/expand.svg"
+        )
         window.btn_menu.setIcon(get_colored_icon(menu_icon, icon_color))
-        if hasattr(window, 'btn_dl_progress') and window.btn_dl_progress:
-            window.btn_dl_progress.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
-        if hasattr(window, 'btn_bell') and window.btn_bell:
+        if hasattr(window, "btn_dl_progress") and window.btn_dl_progress:
+            window.btn_dl_progress.setIcon(
+                get_colored_icon("assets/icons/download.svg", icon_color)
+            )
+        if hasattr(window, "btn_bell") and window.btn_bell:
             window.btn_bell.setIcon(get_colored_icon("assets/icons/bell.svg", icon_color))
-        if hasattr(window, 'btn_network_speed') and window.btn_network_speed:
+        if hasattr(window, "btn_network_speed") and window.btn_network_speed:
             window.btn_network_speed.update_style()
-        if hasattr(window, 'lbl_logo') and window.lbl_logo:
+        if hasattr(window, "lbl_logo") and window.lbl_logo:
             window.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
-        if hasattr(window, 'logo_text') and window.logo_text:
-            window.logo_text.setStyleSheet(f"color: {window.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;")
-        if hasattr(window, 'page_search') and hasattr(window.page_search, 'update_icon_colors'):
+        if hasattr(window, "logo_text") and window.logo_text:
+            window.logo_text.setStyleSheet(
+                f"color: {window.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;"
+            )
+        if hasattr(window, "page_search") and hasattr(window.page_search, "update_icon_colors"):
             window.page_search.update_icon_colors(icon_color)
-        if hasattr(window, 'page_downloads') and hasattr(window.page_downloads, 'update_icon_colors'):
+        if hasattr(window, "page_downloads") and hasattr(
+            window.page_downloads, "update_icon_colors"
+        ):
             window.page_downloads.update_icon_colors(icon_color)
-        if hasattr(window, 'page_history') and hasattr(window.page_history, 'update_icon_colors'):
+        if hasattr(window, "page_history") and hasattr(window.page_history, "update_icon_colors"):
             window.page_history.update_icon_colors(icon_color)
-        if hasattr(window, 'page_settings') and hasattr(window.page_settings, 'update_icon_colors'):
+        if hasattr(window, "page_settings") and hasattr(window.page_settings, "update_icon_colors"):
             window.page_settings.update_icon_colors(icon_color)
 
         # Update accent colors
-        if hasattr(window, 'page_search') and hasattr(window.page_search, 'update_accent_colors'):
+        if hasattr(window, "page_search") and hasattr(window.page_search, "update_accent_colors"):
             window.page_search.update_accent_colors()
-        if hasattr(window, 'page_downloads') and hasattr(window.page_downloads, 'update_accent_colors'):
+        if hasattr(window, "page_downloads") and hasattr(
+            window.page_downloads, "update_accent_colors"
+        ):
             window.page_downloads.update_accent_colors()
-        if hasattr(window, 'page_history') and hasattr(window.page_history, 'update_accent_colors'):
+        if hasattr(window, "page_history") and hasattr(window.page_history, "update_accent_colors"):
             window.page_history.update_accent_colors()
-        if hasattr(window, 'page_settings') and hasattr(window.page_settings, 'update_accent_colors'):
+        if hasattr(window, "page_settings") and hasattr(
+            window.page_settings, "update_accent_colors"
+        ):
             window.page_settings.update_accent_colors()
 
-        if hasattr(window, 'cards_layout') and window.cards_layout:
+        if hasattr(window, "cards_layout") and window.cards_layout:
             for i in range(window.cards_layout.count()):
                 widget = window.cards_layout.itemAt(i).widget()
-                if widget and hasattr(widget, 'update_icon_colors'):
+                if widget and hasattr(widget, "update_icon_colors"):
                     widget.update_icon_colors(icon_color)
-        if hasattr(window, 'page_history') and hasattr(window.page_history, 'cards_layout') and window.page_history.cards_layout:
+        if (
+            hasattr(window, "page_history")
+            and hasattr(window.page_history, "cards_layout")
+            and window.page_history.cards_layout
+        ):
             layout = window.page_history.cards_layout
             for i in range(layout.count()):
                 widget = layout.itemAt(i).widget()
-                if widget and hasattr(widget, 'update_icon_colors'):
+                if widget and hasattr(widget, "update_icon_colors"):
                     widget.update_icon_colors(icon_color)

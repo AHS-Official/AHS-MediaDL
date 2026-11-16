@@ -133,16 +133,16 @@ class TestDownloadCompletionSeparation(unittest.TestCase):
             self.assertEqual(item["thumb_path"], "")
 
     def test_download_card_completion_handler_is_presentation_only(self):
-        source = (PROJECT_ROOT / "gui/components/download_card.py").read_text(
-            encoding="utf-8"
-        )
+        source = (PROJECT_ROOT / "gui/components/download_card.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         card_class = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "DownloadCard"
         )
         completed_method = next(
-            node for node in card_class.body
+            node
+            for node in card_class.body
             if isinstance(node, ast.FunctionDef) and node.name == "_show_completed_state"
         )
         calls = {
@@ -159,11 +159,14 @@ class TestDownloadCompletionSeparation(unittest.TestCase):
             "makedirs",
         }
         self.assertTrue(calls.isdisjoint(forbidden), calls & forbidden)
-        source_names = {node.id for node in ast.walk(completed_method) if isinstance(node, ast.Name)}
+        source_names = {
+            node.id for node in ast.walk(completed_method) if isinstance(node, ast.Name)
+        }
         self.assertNotIn("hashlib", source_names)
 
         state_method = next(
-            node for node in card_class.body
+            node
+            for node in card_class.body
             if isinstance(node, ast.FunctionDef) and node.name == "update_download_state"
         )
         self.assertTrue(
@@ -177,16 +180,16 @@ class TestDownloadCompletionSeparation(unittest.TestCase):
         )
 
     def test_history_page_can_insert_an_already_persisted_item(self):
-        source = (PROJECT_ROOT / "gui/pages/history_page.py").read_text(
-            encoding="utf-8"
-        )
+        source = (PROJECT_ROOT / "gui/pages/history_page.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         history_class = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.ClassDef) and node.name == "HistoryPage"
         )
         method = next(
-            node for node in history_class.body
+            node
+            for node in history_class.body
             if isinstance(node, ast.FunctionDef) and node.name == "add_history_item"
         )
         calls = {
@@ -198,9 +201,10 @@ class TestDownloadCompletionSeparation(unittest.TestCase):
         self.assertNotIn("add_to_history", calls)
         names = {node.id for node in ast.walk(method) if isinstance(node, ast.Name)}
         self.assertNotIn("history_manager", names)
-        self.assertNotIn("add_to_history", {
-            node.name for node in history_class.body if isinstance(node, ast.FunctionDef)
-        })
+        self.assertNotIn(
+            "add_to_history",
+            {node.name for node in history_class.body if isinstance(node, ast.FunctionDef)},
+        )
 
 
 if __name__ == "__main__":

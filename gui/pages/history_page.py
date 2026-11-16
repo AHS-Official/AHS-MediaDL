@@ -17,7 +17,6 @@ from utils.theme import hex_to_rgb
 
 
 class HistoryPage(QWidget):
-
     def __init__(self, main_app):
         super().__init__()
         self.main_app = main_app
@@ -62,9 +61,9 @@ class HistoryPage(QWidget):
         self.selection_bar.hide()
         main_layout.addWidget(self.selection_bar)
 
-
         # Empty state widget
         from gui.components.common import EmptyStateWidget
+
         self.empty_state_widget = EmptyStateWidget(
             "assets/icons/inbox.svg",
             tr("empty_history_title"),
@@ -74,9 +73,7 @@ class HistoryPage(QWidget):
             theme_manager=self.main_app.theme_manager,
         )
         self.empty_state_widget.set_action(
-            tr("btn_start_downloading"),
-            self._go_to_search,
-            tr("empty_history_hint")
+            tr("btn_start_downloading"), self._go_to_search, tr("empty_history_hint")
         )
         main_layout.addWidget(self.empty_state_widget)
 
@@ -97,23 +94,23 @@ class HistoryPage(QWidget):
 
     def _go_to_search(self):
         """ينقل لصفحة البحث لبدء تحميل جديد."""
-        if hasattr(self.main_app, 'navigation_controller'):
+        if hasattr(self.main_app, "navigation_controller"):
             self.main_app.navigation_controller.change_page(0)
 
     def _create_history_card(self, item):
         card = HistoryCard(
-            title=item.get('title', tr("unknown_title")),
-            url=item.get('url', ''),
-            media_type=item.get('type', 'video'),
-            date_str=item.get('date', ''),
-            thumb_path=item.get('thumb_path', ''),
-            save_path=item.get('save_path', ''),
-            duration=item.get('duration', ''),
-            size=item.get('size', ''),
-            main_app=self.main_app
+            title=item.get("title", tr("unknown_title")),
+            url=item.get("url", ""),
+            media_type=item.get("type", "video"),
+            date_str=item.get("date", ""),
+            thumb_path=item.get("thumb_path", ""),
+            save_path=item.get("save_path", ""),
+            duration=item.get("duration", ""),
+            size=item.get("size", ""),
+            main_app=self.main_app,
         )
-        if 'id' in item:
-            card.item_data['id'] = item['id']
+        if "id" in item:
+            card.item_data["id"] = item["id"]
         card.selection_changed.connect(self.update_selection_bar_ui)
         card.request_selection_mode.connect(self.enter_selection_mode)
         card.request_delete.connect(self.delete_single_card)
@@ -193,9 +190,7 @@ class HistoryPage(QWidget):
         self.lbl_selection_count.setText(
             tr("sel_mode_count").format(count=selected_count, total=total_count)
         )
-        self.btn_delete_selected.setText(
-            tr("btn_delete_selected").format(count=selected_count)
-        )
+        self.btn_delete_selected.setText(tr("btn_delete_selected").format(count=selected_count))
         self.btn_delete_selected.setEnabled(selected_count > 0)
 
         if selected_count == total_count and total_count > 0:
@@ -216,13 +211,15 @@ class HistoryPage(QWidget):
         if not selected_cards:
             return
 
-        dlg = DeleteConfirmDialog(count=len(selected_cards), parent=self, theme_manager=self.main_app.theme_manager)
+        dlg = DeleteConfirmDialog(
+            count=len(selected_cards), parent=self, theme_manager=self.main_app.theme_manager
+        )
         if dlg.exec() == QDialog.DialogCode.Accepted and dlg.confirmed:
             entries_to_delete = [card.item_data for card in selected_cards]
             self.main_app.history_manager.remove_entries(
                 entries_to_delete,
                 delete_files=dlg.delete_files,
-                is_active_cb=self.main_app.download_manager.is_path_active
+                is_active_cb=self.main_app.download_manager.is_path_active,
             )
             self.load_history_ui()
 
@@ -232,7 +229,7 @@ class HistoryPage(QWidget):
             self.main_app.history_manager.remove_entries(
                 [card.item_data],
                 delete_files=dlg.delete_files,
-                is_active_cb=self.main_app.download_manager.is_path_active
+                is_active_cb=self.main_app.download_manager.is_path_active,
             )
             self.load_history_ui()
 
@@ -246,12 +243,12 @@ class HistoryPage(QWidget):
             card.update_icon_colors(icon_color)
 
     def update_accent_colors(self):
-        if hasattr(self, 'empty_state_widget') and self.empty_state_widget:
+        if hasattr(self, "empty_state_widget") and self.empty_state_widget:
             self.empty_state_widget.update_accent_color()
         self.update_selection_bar_style()
 
     def update_selection_bar_style(self):
-        if not hasattr(self, 'selection_bar'):
+        if not hasattr(self, "selection_bar"):
             return
 
         is_dark = self.main_app.theme_manager.is_dark()
@@ -334,17 +331,20 @@ class HistoryPage(QWidget):
         """)
 
     def retranslate_ui(self):
-        if hasattr(self, 'btn_select_all'):
+        if hasattr(self, "btn_select_all"):
             self.btn_select_all.setText(tr("btn_select_all"))
-        if hasattr(self, 'btn_cancel_selection'):
+        if hasattr(self, "btn_cancel_selection"):
             self.btn_cancel_selection.setText(tr("btn_cancel_selection"))
 
-        if hasattr(self, 'empty_state_widget'):
+        if hasattr(self, "empty_state_widget"):
             self.empty_state_widget.title_label.setText(tr("empty_history_title"))
-            if hasattr(self.empty_state_widget, 'subtitle_label'):
+            if hasattr(self.empty_state_widget, "subtitle_label"):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
-            if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
+            if (
+                hasattr(self.empty_state_widget, "_action_btn")
+                and self.empty_state_widget._action_btn
+            ):
                 self.empty_state_widget._action_btn.setText(tr("btn_start_downloading"))
 
-        if hasattr(self, 'update_selection_bar_ui'):
+        if hasattr(self, "update_selection_bar_ui"):
             self.update_selection_bar_ui()

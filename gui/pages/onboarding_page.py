@@ -46,10 +46,10 @@ class OnboardingPage(QWidget):
         main_layout.addWidget(self.stack, 1)
 
         # Build Slide Pages
-        self.create_slide_1() # Language & Welcome
-        self.create_slide_2() # Theme & Accent
-        self.create_slide_3() # Default Directory
-        self.create_slide_4() # Features Setup
+        self.create_slide_1()  # Language & Welcome
+        self.create_slide_2()  # Theme & Accent
+        self.create_slide_3()  # Default Directory
+        self.create_slide_4()  # Features Setup
 
         # Bottom Bar: dots indicators + Back + Next/Finish
         bottom_layout = QHBoxLayout()
@@ -152,17 +152,22 @@ class OnboardingPage(QWidget):
         """)
 
         # Style restart button with accent
-        if hasattr(self, 'btn_restart'):
-            self.btn_restart.setStyleSheet(f"background-color: {accent_hex}; color: #ffffff; font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;")
+        if hasattr(self, "btn_restart"):
+            self.btn_restart.setStyleSheet(
+                f"background-color: {accent_hex}; color: #ffffff; font-weight: bold; padding: 6px 14px; border-radius: 6px; font-size: 12px;"
+            )
             from gui.icons import get_colored_icon
+
             self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", "#ffffff"))
 
         # Style accent chooser buttons
-        if hasattr(self, 'accent_buttons'):
+        if hasattr(self, "accent_buttons"):
             for name, btn in self.accent_buttons.items():
-                active = (self.main_app.theme_manager.get_accent_theme_name() == name)
+                active = self.main_app.theme_manager.get_accent_theme_name() == name
                 border_style = f"3px solid {text_color}" if active else "1px solid #888888"
-                btn.setStyleSheet(f"background-color: {btn.property('color')}; border-radius: 18px; border: {border_style};")
+                btn.setStyleSheet(
+                    f"background-color: {btn.property('color')}; border-radius: 18px; border: {border_style};"
+                )
 
     # ───────────────────────────── SLIDE CREATION ─────────────────────────────
 
@@ -175,9 +180,16 @@ class OnboardingPage(QWidget):
 
         # Welcome Logo / Icon
         self.lbl_logo = QLabel(self)
-        logo_path = resource_path(os.path.join('assets', 'icon.ico'))
+        logo_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(logo_path):
-            self.lbl_logo.setPixmap(QPixmap(logo_path).scaled(100, 100, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            self.lbl_logo.setPixmap(
+                QPixmap(logo_path).scaled(
+                    100,
+                    100,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
         self.lbl_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.lbl_logo)
 
@@ -280,12 +292,7 @@ class OnboardingPage(QWidget):
         accent_btns_layout.setSpacing(15)
 
         self.accent_buttons = {}
-        colors = {
-            "orange": "#ff5e3a",
-            "blue": "#3b82f6",
-            "purple": "#8b5cf6",
-            "green": "#10b981"
-        }
+        colors = {"orange": "#ff5e3a", "blue": "#3b82f6", "purple": "#8b5cf6", "green": "#10b981"}
         for name, hex_val in colors.items():
             btn = QPushButton(self)
             btn.setFixedSize(36, 36)
@@ -367,7 +374,7 @@ class OnboardingPage(QWidget):
     def on_path_option_changed(self):
         option = self.path_combo.currentData()
         self.main_app.settings_manager.set("download_path_type", option)
-        is_custom = (option == "custom")
+        is_custom = option == "custom"
         self.btn_browse.setVisible(is_custom)
         self.lbl_path.setVisible(is_custom)
 
@@ -433,56 +440,58 @@ class OnboardingPage(QWidget):
         self.retranslate_ui()
 
     def restart_application(self):
-        """ Delegate to SystemController """
+        """Delegate to SystemController"""
         self.main_app.system_controller.restart_application()
 
     def retranslate_ui(self):
         lang = self.main_app.settings_manager.get("language", "system")
         actual_lang = resolve_lang(lang)
-        is_rtl = (actual_lang == "ar")
+        is_rtl = actual_lang == "ar"
 
-        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight)
+        self.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
+        )
 
-        if hasattr(self, 'header_title'):
+        if hasattr(self, "header_title"):
             self.header_title.setText(tr("onboarding_title"))
-        if hasattr(self, 'btn_back'):
+        if hasattr(self, "btn_back"):
             self.btn_back.setText(tr("btn_back"))
-        if hasattr(self, 'slide1_title'):
+        if hasattr(self, "slide1_title"):
             self.slide1_title.setText(tr("onboarding_welcome_title"))
-        if hasattr(self, 'slide1_sub'):
+        if hasattr(self, "slide1_sub"):
             self.slide1_sub.setText(tr("onboarding_welcome_sub"))
-        if hasattr(self, 'lang_label'):
+        if hasattr(self, "lang_label"):
             self.lang_label.setText(tr("lang_label"))
-        if hasattr(self, 'lang_combo'):
+        if hasattr(self, "lang_combo"):
             for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
                 self.lang_combo.setItemText(index, tr(translation_key))
-        if hasattr(self, 'slide2_title'):
+        if hasattr(self, "slide2_title"):
             self.slide2_title.setText(tr("onboarding_theme_title"))
-        if hasattr(self, 'theme_label'):
+        if hasattr(self, "theme_label"):
             self.theme_label.setText(tr("theme_label"))
-        if hasattr(self, 'accent_title'):
+        if hasattr(self, "accent_title"):
             self.accent_title.setText(tr("accent_label"))
-        if hasattr(self, 'slide3_title'):
+        if hasattr(self, "slide3_title"):
             self.slide3_title.setText(tr("onboarding_path_title"))
-        if hasattr(self, 'slide3_sub'):
+        if hasattr(self, "slide3_sub"):
             self.slide3_sub.setText(tr("onboarding_path_sub"))
-        if hasattr(self, 'path_label'):
+        if hasattr(self, "path_label"):
             self.path_label.setText(tr("path_label"))
-        if hasattr(self, 'path_combo'):
+        if hasattr(self, "path_combo"):
             self.path_combo.setItemText(0, tr("path_downloads"))
             self.path_combo.setItemText(1, tr("path_always_ask"))
             self.path_combo.setItemText(2, tr("path_custom"))
-        if hasattr(self, 'theme_combo'):
+        if hasattr(self, "theme_combo"):
             self.theme_combo.setItemText(0, tr("theme_system"))
             self.theme_combo.setItemText(1, tr("theme_light"))
             self.theme_combo.setItemText(2, tr("theme_dark"))
-        if hasattr(self, 'btn_browse'):
+        if hasattr(self, "btn_browse"):
             self.btn_browse.setText(tr("btn_browse"))
-        if hasattr(self, 'slide4_title'):
+        if hasattr(self, "slide4_title"):
             self.slide4_title.setText(tr("onboarding_features_title"))
-        if hasattr(self, 'bg_label'):
+        if hasattr(self, "bg_label"):
             self.bg_label.setText(tr("run_bg_label"))
-        if hasattr(self, 'clip_label'):
+        if hasattr(self, "clip_label"):
             self.clip_label.setText(tr("clipboard_monitor_label"))
 
         if self.current_step == 3:
@@ -496,7 +505,7 @@ class OnboardingPage(QWidget):
         self.main_app.apply_appearance(
             theme,
             self.main_app.settings_manager.get("font_family", "System Default"),
-            self.main_app.settings_manager.get("font_size", 12)
+            self.main_app.settings_manager.get("font_size", 12),
         )
         self.apply_theme_colors()
 
@@ -505,7 +514,7 @@ class OnboardingPage(QWidget):
         self.main_app.apply_appearance(
             self.main_app.settings_manager.get("theme", "auto"),
             self.main_app.settings_manager.get("font_family", "System Default"),
-            self.main_app.settings_manager.get("font_size", 12)
+            self.main_app.settings_manager.get("font_size", 12),
         )
         self.apply_theme_colors()
 
@@ -514,10 +523,9 @@ class OnboardingPage(QWidget):
         folder = QFileDialog.getExistingDirectory(self, tr("select_folder"), current)
         if folder:
             self.lbl_path.setText(folder)
-            self.main_app.settings_manager.set_many({
-                "last_save_dir": folder,
-                "custom_path": folder
-            })
+            self.main_app.settings_manager.set_many(
+                {"last_save_dir": folder, "custom_path": folder}
+            )
 
     # ───────────────────────────── NAVIGATION ─────────────────────────────────
 

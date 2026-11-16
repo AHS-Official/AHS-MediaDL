@@ -9,9 +9,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 class TestSearchResultsStructure(unittest.TestCase):
     def setUp(self):
-        self.page_source = (
-            PROJECT_ROOT / "gui" / "pages" / "search_page.py"
-        ).read_text(encoding="utf-8")
+        self.page_source = (PROJECT_ROOT / "gui" / "pages" / "search_page.py").read_text(
+            encoding="utf-8"
+        )
         self.controller_source = (
             PROJECT_ROOT / "gui" / "controllers" / "search_results_controller.py"
         ).read_text(encoding="utf-8")
@@ -20,9 +20,7 @@ class TestSearchResultsStructure(unittest.TestCase):
 
     def test_results_lifecycle_is_owned_by_controller(self):
         classes = {
-            node.name: node
-            for node in self.controller_tree.body
-            if isinstance(node, ast.ClassDef)
+            node.name: node for node in self.controller_tree.body if isinstance(node, ast.ClassDef)
         }
         self.assertIn("SearchResultsController", classes)
         methods = {
@@ -45,13 +43,12 @@ class TestSearchResultsStructure(unittest.TestCase):
 
     def test_search_page_delegates_worker_signals_to_controller(self):
         page_class = next(
-            node for node in self.page_tree.body
+            node
+            for node in self.page_tree.body
             if isinstance(node, ast.ClassDef) and node.name == "SearchPage"
         )
         page_methods = {
-            node.name: node
-            for node in page_class.body
-            if isinstance(node, ast.FunctionDef)
+            node.name: node for node in page_class.body if isinstance(node, ast.FunctionDef)
         }
         self.assertIn("search_results_controller", self.page_source)
         self.assertNotIn("def _append_search_cards(", self.page_source)

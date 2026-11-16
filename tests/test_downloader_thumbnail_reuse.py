@@ -10,6 +10,7 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from gui.workers.download_worker import DownloadWorker
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -58,10 +59,13 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         received = []
         worker.thumb_loaded_signal.connect(received.append)
 
-        with patch("gui.workers.download_worker.run_ytdlp_json") as extract, patch(
-            "gui.workers.download_worker.urllib.request.urlopen",
-            return_value=FakeResponse(b"thumbnail-bytes"),
-        ) as open_url:
+        with (
+            patch("gui.workers.download_worker.run_ytdlp_json") as extract,
+            patch(
+                "gui.workers.download_worker.urllib.request.urlopen",
+                return_value=FakeResponse(b"thumbnail-bytes"),
+            ) as open_url,
+        ):
             worker._execute_download([], "Video")
 
         extract.assert_not_called()
@@ -74,18 +78,19 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         received = []
         worker.thumb_loaded_signal.connect(received.append)
 
-        with patch(
-            "gui.workers.download_worker.run_ytdlp_json",
-            return_value={"thumbnail": "https://img.example.test/fallback.jpg"},
-        ) as extract, patch(
-            "gui.workers.download_worker.urllib.request.urlopen",
-            return_value=FakeResponse(b"fallback-bytes"),
-        ) as open_url:
+        with (
+            patch(
+                "gui.workers.download_worker.run_ytdlp_json",
+                return_value={"thumbnail": "https://img.example.test/fallback.jpg"},
+            ) as extract,
+            patch(
+                "gui.workers.download_worker.urllib.request.urlopen",
+                return_value=FakeResponse(b"fallback-bytes"),
+            ) as open_url,
+        ):
             worker._execute_download([], "Video")
 
-        extract.assert_called_once_with(
-            ["--flat-playlist", worker.url], settings=worker.settings
-        )
+        extract.assert_called_once_with(["--flat-playlist", worker.url], settings=worker.settings)
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, "https://img.example.test/fallback.jpg")
         self.assertEqual(received, [b"fallback-bytes"])
@@ -93,10 +98,13 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
     def test_protocol_relative_thumbnail_url_is_normalized_without_extraction(self):
         worker = self._make_worker("//img.example.test/video.jpg")
 
-        with patch("gui.workers.download_worker.run_ytdlp_json") as extract, patch(
-            "gui.workers.download_worker.urllib.request.urlopen",
-            return_value=FakeResponse(b"thumbnail-bytes"),
-        ) as open_url:
+        with (
+            patch("gui.workers.download_worker.run_ytdlp_json") as extract,
+            patch(
+                "gui.workers.download_worker.urllib.request.urlopen",
+                return_value=FakeResponse(b"thumbnail-bytes"),
+            ) as open_url,
+        ):
             worker._execute_download([], "Video")
 
         extract.assert_not_called()
@@ -114,9 +122,10 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         app.settings_manager = settings
         thumbnail_url = "https://img.example.test/from-metadata.jpg"
 
-        with patch("gui.components.cards.DownloadCard", return_value=card), patch(
-            "gui.workers.download_worker.DownloadWorker"
-        ) as worker_factory:
+        with (
+            patch("gui.components.cards.DownloadCard", return_value=card),
+            patch("gui.workers.download_worker.DownloadWorker") as worker_factory,
+        ):
             DownloadController(app).create_download_card(
                 url="https://example.test/video",
                 title="Video",

@@ -18,8 +18,5 @@ def build_media_save_filters(video_container: str, audio_container: str, is_audi
         for extension in VIDEO_FORMATS
     }
     preferred_filter = filters.get(video_container, filters["mp4"])
-    other_filters = [
-        label for extension, label in filters.items()
-        if extension != video_container
-    ]
+    other_filters = [label for extension, label in filters.items() if extension != video_container]
     return ";;".join((preferred_filter, *other_filters))

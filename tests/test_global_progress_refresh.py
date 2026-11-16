@@ -8,12 +8,14 @@ try:
 
     from gui.main_window import VideoDownloader
     from managers.download_manager import DownloadManager
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
 
 
 if PYQT6_AVAILABLE:
+
     class FakeWorker(QObject):
         state_changed = pyqtSignal()
 
@@ -28,14 +30,12 @@ if PYQT6_AVAILABLE:
         def isRunning(self):
             return self.running
 
-
     class FakeProgressButton:
         def __init__(self):
             self.calls = []
 
         def set_progress(self, value, is_active=False):
             self.calls.append((value, is_active))
-
 
     class FakeWindow(QWidget):
         def __init__(self):
@@ -48,7 +48,9 @@ if PYQT6_AVAILABLE:
             self.btn_dl_progress = FakeProgressButton()
             self.page_downloads = SimpleNamespace(
                 check_empty_state=MagicMock(),
-                get_download_cards=MagicMock(side_effect=AssertionError("card scan should not run")),
+                get_download_cards=MagicMock(
+                    side_effect=AssertionError("card scan should not run")
+                ),
             )
             self.state_refreshes = 0
 

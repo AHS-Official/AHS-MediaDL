@@ -48,15 +48,16 @@ class TestLoggingConfiguration(unittest.TestCase):
             second_path = configure_logging(directory)
 
             managed_handlers = [
-                handler for handler in self.root_logger.handlers
+                handler
+                for handler in self.root_logger.handlers
                 if getattr(handler, "_ahsd_managed_handler", False)
             ]
             file_handlers = [
-                handler for handler in managed_handlers
-                if isinstance(handler, RotatingFileHandler)
+                handler for handler in managed_handlers if isinstance(handler, RotatingFileHandler)
             ]
             stream_handlers = [
-                handler for handler in managed_handlers
+                handler
+                for handler in managed_handlers
                 if isinstance(handler, logging.StreamHandler)
                 and not isinstance(handler, RotatingFileHandler)
             ]
@@ -89,15 +90,16 @@ class TestLoggingConfiguration(unittest.TestCase):
             log_file = configure_logging(invalid_directory)
 
             managed_handlers = [
-                handler for handler in self.root_logger.handlers
+                handler
+                for handler in self.root_logger.handlers
                 if getattr(handler, "_ahsd_managed_handler", False)
             ]
             file_handlers = [
-                handler for handler in managed_handlers
-                if isinstance(handler, RotatingFileHandler)
+                handler for handler in managed_handlers if isinstance(handler, RotatingFileHandler)
             ]
             stream_handlers = [
-                handler for handler in managed_handlers
+                handler
+                for handler in managed_handlers
                 if isinstance(handler, logging.StreamHandler)
                 and not isinstance(handler, RotatingFileHandler)
             ]

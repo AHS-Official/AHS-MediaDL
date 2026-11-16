@@ -37,14 +37,22 @@ class OutputSettingsSection(SettingsSectionBase):
         self.embed_subtitles_lbl = QLabel(tr("embed_subtitles_label"))
         self.embed_subtitles_lbl.setStyleSheet("background: transparent;")
         self.embed_subtitles_info_icon = QLabel()
-        self.embed_subtitles_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(16, 16))
+        self.embed_subtitles_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                16, 16
+            )
+        )
         self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip"))
 
         self.autoplay_subtitles_cb = ToggleSwitch(theme_manager=self.theme_manager)
         self.autoplay_subtitles_lbl = QLabel(tr("autoplay_subtitles_label"))
         self.autoplay_subtitles_lbl.setStyleSheet("background: transparent;")
         self.autoplay_info_icon = QLabel()
-        self.autoplay_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(16, 16))
+        self.autoplay_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                16, 16
+            )
+        )
         self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip"))
 
         embed_layout.addWidget(self.embed_subtitles_cb)

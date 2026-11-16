@@ -1,4 +1,5 @@
 """AHS-MediaDL - Main entry point."""
+
 import logging
 import sys
 
@@ -36,6 +37,7 @@ def main() -> int:
 
     try:
         from app.bootstrap import run_main_app_mode
+
         run_main_app_mode()
         return 0
     except SystemExit:
@@ -44,6 +46,7 @@ def main() -> int:
         log.exception("Fatal error during application startup")
         try:
             from PyQt6.QtWidgets import QApplication, QMessageBox
+
             if QApplication.instance():
                 QMessageBox.critical(
                     None,

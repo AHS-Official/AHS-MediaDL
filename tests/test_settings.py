@@ -7,6 +7,7 @@ try:
     from PyQt6.QtWidgets import QApplication
 
     from managers.settings_manager import SettingsManager
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -14,7 +15,6 @@ except ImportError:
 
 @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is not installed in this environment")
 class TestSettingsManager(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.settings_file = os.path.join(self.temp_dir.name, "settings.json")

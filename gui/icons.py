@@ -9,6 +9,7 @@ from utils.paths import resource_path
 _icon_cache = {}
 _icon_cache_lock = threading.Lock()
 
+
 def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     """
     Reads an SVG icon file and dynamically recolors 'currentColor' to the given hex color.
@@ -31,21 +32,23 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
         return QIcon()
 
     try:
-        with open(path, encoding='utf-8') as f:
+        with open(path, encoding="utf-8") as f:
             svg_content = f.read()
-        colored_svg = svg_content.replace('currentColor', color_hex)
-        ba = QByteArray(colored_svg.encode('utf-8'))
+        colored_svg = svg_content.replace("currentColor", color_hex)
+        ba = QByteArray(colored_svg.encode("utf-8"))
         pixmap = QPixmap()
-        if pixmap.loadFromData(ba, 'SVG'):
+        if pixmap.loadFromData(ba, "SVG"):
             # احفظ الأيقونة في الكاش عشان المرة الجاية
             with _icon_cache_lock:
                 _icon_cache[cache_key] = pixmap
             return QIcon(pixmap)
     except Exception as e:
         from utils.logger import logger
+
         logger.warning(f"Error coloring icon {relative_path}: {e}")
 
     return QIcon(path)
+
 
 def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
     """
@@ -57,6 +60,7 @@ def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
     """
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QIcon, QPainter, QPainterPath, QPixmap
+
     ico_path = resource_path(os.path.join("assets", "icon.ico"))
     if not os.path.exists(ico_path):
         return QPixmap()

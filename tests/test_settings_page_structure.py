@@ -10,12 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 def class_methods(path: Path, class_name: str) -> set[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"))
     node = next(
-        item for item in tree.body
-        if isinstance(item, ast.ClassDef) and item.name == class_name
+        item for item in tree.body if isinstance(item, ast.ClassDef) and item.name == class_name
     )
     return {
-        item.name for item in node.body
-        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+        item.name for item in node.body if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
 
 
@@ -43,20 +41,19 @@ class TestSettingsPageStructure(unittest.TestCase):
         widget_path = ROOT / "gui/components/settings/engine_tools.py"
         tree = ast.parse(widget_path.read_text(encoding="utf-8"))
         widget = next(
-            item for item in tree.body
+            item
+            for item in tree.body
             if isinstance(item, ast.ClassDef) and item.name == "EngineToolsWidget"
         )
         initializer = next(
-            item for item in widget.body
+            item
+            for item in widget.body
             if isinstance(item, ast.FunctionDef) and item.name == "__init__"
         )
         args = [argument.arg for argument in initializer.args.args]
         self.assertEqual(args[:3], ["self", "download_manager", "theme_manager"])
 
-        modules = {
-            node.module for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom)
-        }
+        modules = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
         self.assertNotIn("managers.settings_manager", modules)
 
     def test_settings_page_forwards_theme_and_translation_updates(self):
@@ -67,10 +64,10 @@ class TestSettingsPageStructure(unittest.TestCase):
     def test_engine_worker_lifetime_is_cleaned_after_thread_finishes(self):
         widget_path = ROOT / "gui/components/settings/engine_tools.py"
         source = widget_path.read_text(encoding="utf-8")
-        self.assertIn('worker.finished.connect(self._on_worker_thread_finished)', source)
-        self.assertIn('worker.finished_signal.connect(self._on_ytdlp_update_finished)', source)
-        self.assertIn('worker.finished_signal.connect(self._on_ffmpeg_update_finished)', source)
-        self.assertIn('self._workers.pop(tool_name, None)', source)
+        self.assertIn("worker.finished.connect(self._on_worker_thread_finished)", source)
+        self.assertIn("worker.finished_signal.connect(self._on_ytdlp_update_finished)", source)
+        self.assertIn("worker.finished_signal.connect(self._on_ffmpeg_update_finished)", source)
+        self.assertIn("self._workers.pop(tool_name, None)", source)
         self.assertIn('self._tool_widgets[tool_name]["button"].setEnabled(True)', source)
 
 

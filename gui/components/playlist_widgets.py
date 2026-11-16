@@ -27,6 +27,7 @@ class PlaylistItemSkeleton(QFrame):
     كارت فيديو هيكلي نابض (Pulse Shimmer) يظهر داخل قائمة التشغيل أثناء جلب العناصر.
     يحاكي تصميم كارت الفيديو الحقيقي (مؤشر التحديد، رقم الترتيب، الصورة المصغرة، سطر العنوان والمدة).
     """
+
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -95,6 +96,7 @@ class PlaylistItemSkeleton(QFrame):
 
     def _get_is_dark(self):
         return self.theme_manager.is_dark()
+
     def _apply_style(self):
         is_dark = self._get_is_dark()
         a_frac = self._alpha / 255.0
@@ -115,11 +117,21 @@ class PlaylistItemSkeleton(QFrame):
                 border-radius: 10px;
             }}
         """)
-        self.check_box.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 9px;")
-        self.num_box.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 3px;")
-        self.thumb_box.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 6px;")
-        self.title_bar.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 4px;")
-        self.meta_bar.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 3px;")
+        self.check_box.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 9px;"
+        )
+        self.num_box.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 3px;"
+        )
+        self.thumb_box.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 6px;"
+        )
+        self.title_bar.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 4px;"
+        )
+        self.meta_bar.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 3px;"
+        )
 
     def showEvent(self, event):
         self._alpha = 90
@@ -131,6 +143,7 @@ class PlaylistItemSkeleton(QFrame):
     def hideEvent(self, event):
         self.timer.stop()
         super().hideEvent(event)
+
 
 class PlaylistListModel(QAbstractListModel):
     """Keeps the complete playlist data without creating one QWidget per entry."""
@@ -225,7 +238,9 @@ class PlaylistListModel(QAbstractListModel):
         self.selection_changed.emit()
 
     def selected_entries(self):
-        return [entry for entry, selected in zip(self._entries, self._selected, strict=True) if selected]
+        return [
+            entry for entry, selected in zip(self._entries, self._selected, strict=True) if selected
+        ]
 
     def selection_count(self):
         return self._selected_count
@@ -238,6 +253,7 @@ class PlaylistListModel(QAbstractListModel):
         index = self.index(row, 0)
         self.dataChanged.emit(index, index, [self.ThumbnailRole])
         return True
+
 
 class PlaylistThumbnailCallback(QObject):
     """Moves thumbnail worker callbacks back onto the GUI thread."""
@@ -254,6 +270,7 @@ class PlaylistThumbnailCallback(QObject):
     @pyqtSlot(int)
     def on_finished(self, index):
         self.panel._on_playlist_thumb_finished(index, self.generation)
+
 
 class PlaylistItemDelegate(QStyledItemDelegate):
     """Paints playlist rows on demand; off-screen rows have no QWidget instances."""
@@ -274,7 +291,9 @@ class PlaylistItemDelegate(QStyledItemDelegate):
             return str(raw_duration)
         minutes, seconds = divmod(max(0, seconds), 60)
         hours, minutes = divmod(minutes, 60)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+        return (
+            f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+        )
 
     def sizeHint(self, option, index):
         return QSize(option.rect.width(), 64)
@@ -315,31 +334,52 @@ class PlaylistItemDelegate(QStyledItemDelegate):
                     details_right = thumb_rect.left() - gap
                 else:
                     details_right = number_rect.left() - gap
-                details_rect = QRect(row_rect.left() + margin, row_rect.top(),
-                                     max(0, details_right - (row_rect.left() + margin)), row_rect.height())
+                details_rect = QRect(
+                    row_rect.left() + margin,
+                    row_rect.top(),
+                    max(0, details_right - (row_rect.left() + margin)),
+                    row_rect.height(),
+                )
             else:
                 check_x = row_rect.left() + margin
-                number_rect = QRect(check_x + check_size + gap, row_rect.top(), 24, row_rect.height())
+                number_rect = QRect(
+                    check_x + check_size + gap, row_rect.top(), 24, row_rect.height()
+                )
                 if show_thumbnail:
                     thumb_rect = QRect(number_rect.right() + gap, center_y - 22, 80, 45)
                     details_left = thumb_rect.right() + gap
                 else:
                     details_left = number_rect.right() + gap
-                details_rect = QRect(details_left, row_rect.top(),
-                                     max(0, row_rect.right() - margin - details_left), row_rect.height())
+                details_rect = QRect(
+                    details_left,
+                    row_rect.top(),
+                    max(0, row_rect.right() - margin - details_left),
+                    row_rect.height(),
+                )
 
             # Plain circular checkbox indicator.
             check_rect = QRect(check_x, center_y - check_size // 2, check_size, check_size)
-            painter.setPen(QPen(accent if selected else QColor("#475569" if is_dark else "#94a3b8"), 1.5))
+            painter.setPen(
+                QPen(accent if selected else QColor("#475569" if is_dark else "#94a3b8"), 1.5)
+            )
             painter.setBrush(accent if selected else QColor("#152238" if is_dark else "#e2e8f0"))
             painter.drawEllipse(check_rect)
             if selected:
-                painter.setPen(QPen(QColor("#ffffff"), 2.0, Qt.PenStyle.SolidLine,
-                                    Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-                painter.drawLine(check_rect.left() + 5, center_y,
-                                 check_rect.left() + 8, center_y + 3)
-                painter.drawLine(check_rect.left() + 8, center_y + 3,
-                                 check_rect.left() + 15, center_y - 5)
+                painter.setPen(
+                    QPen(
+                        QColor("#ffffff"),
+                        2.0,
+                        Qt.PenStyle.SolidLine,
+                        Qt.PenCapStyle.RoundCap,
+                        Qt.PenJoinStyle.RoundJoin,
+                    )
+                )
+                painter.drawLine(
+                    check_rect.left() + 5, center_y, check_rect.left() + 8, center_y + 3
+                )
+                painter.drawLine(
+                    check_rect.left() + 8, center_y + 3, check_rect.left() + 15, center_y - 5
+                )
 
             painter.setPen(secondary)
             number_font = QFont(option.font)
@@ -362,12 +402,13 @@ class PlaylistItemDelegate(QStyledItemDelegate):
             painter.setPen(primary)
             title_metrics = QFontMetrics(title_font)
             title = str(entry.get("title") or "")
-            title = title_metrics.elidedText(title, Qt.TextElideMode.ElideRight, details_rect.width())
+            title = title_metrics.elidedText(
+                title, Qt.TextElideMode.ElideRight, details_rect.width()
+            )
             text_alignment = Qt.AlignmentFlag.AlignVCenter | (
                 Qt.AlignmentFlag.AlignRight if rtl else Qt.AlignmentFlag.AlignLeft
             )
-            title_rect = QRect(details_rect.left(), row_rect.top() + 5,
-                               details_rect.width(), 24)
+            title_rect = QRect(details_rect.left(), row_rect.top() + 5, details_rect.width(), 24)
             painter.drawText(title_rect, text_alignment, title)
 
             uploader = entry.get("uploader") or entry.get("channel") or ""
@@ -379,14 +420,16 @@ class PlaylistItemDelegate(QStyledItemDelegate):
                 painter.setFont(meta_font)
                 painter.setPen(secondary)
                 meta_metrics = QFontMetrics(meta_font)
-                meta_text = meta_metrics.elidedText("  •  ".join(meta_parts),
-                                                   Qt.TextElideMode.ElideRight,
-                                                   details_rect.width())
-                meta_rect = QRect(details_rect.left(), row_rect.top() + 31,
-                                  details_rect.width(), 20)
+                meta_text = meta_metrics.elidedText(
+                    "  •  ".join(meta_parts), Qt.TextElideMode.ElideRight, details_rect.width()
+                )
+                meta_rect = QRect(
+                    details_rect.left(), row_rect.top() + 31, details_rect.width(), 20
+                )
                 painter.drawText(meta_rect, text_alignment, meta_text)
         finally:
             painter.restore()
+
 
 class PlaylistListView(QListView):
     """A model/view playlist viewport that reports scroll and resize changes."""

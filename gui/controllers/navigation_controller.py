@@ -11,7 +11,7 @@ class NavigationController:
 
     def toggle_sidebar(self):
         icon_color = self.mw.theme_manager.get_theme_color()
-        is_rtl = (self.mw.layoutDirection() == Qt.LayoutDirection.RightToLeft)
+        is_rtl = self.mw.layoutDirection() == Qt.LayoutDirection.RightToLeft
 
         target_width = 60 if self.mw.sidebar_expanded else 215
         start_width = self.mw.sidebar.width()
@@ -68,11 +68,15 @@ class NavigationController:
         animation.setDuration(300)
         animation.setStartValue(0.0)
         animation.setEndValue(1.0)
-        if not hasattr(self.mw, '_transitions'):
+        if not hasattr(self.mw, "_transitions"):
             self.mw._transitions = []
-        self.mw._transitions = [a for a in self.mw._transitions if a.state() != QPropertyAnimation.State.Stopped]
+        self.mw._transitions = [
+            a for a in self.mw._transitions if a.state() != QPropertyAnimation.State.Stopped
+        ]
+
         def on_finished(w=target_widget):
             w.setGraphicsEffect(None)
+
         animation.finished.connect(on_finished)
         self.mw._transitions.append(animation)
         animation.start()
@@ -98,14 +102,14 @@ class NavigationController:
             self.mw.btn_nav_downloads.setChecked(index == 1)
             self.mw.btn_nav_history.setChecked(index == 2)
             self.mw.btn_nav_settings.setChecked(False)
-            if hasattr(self.mw, 'page_title_lbl'):
+            if hasattr(self.mw, "page_title_lbl"):
                 if index == 0:
                     self.mw.page_title_lbl.setText(tr("nav_home"))
                 elif index == 1:
                     self.mw.page_title_lbl.setText(tr("nav_downloads"))
                 elif index == 2:
                     self.mw.page_title_lbl.setText(tr("nav_history"))
-            if index == 2 and hasattr(self.mw, 'page_history'):
+            if index == 2 and hasattr(self.mw, "page_history"):
                 self.mw.page_history.load_history_ui()
         self.mw._refresh_nav_icons()
 

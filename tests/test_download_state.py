@@ -5,7 +5,6 @@ from gui.download_state import is_download_card_finished
 
 
 class TestDownloadCardFinishedState(unittest.TestCase):
-
     def test_active_download_is_not_finished(self):
         self.assertFalse(is_download_card_finished(DownloadState.DOWNLOADING))
 
@@ -13,14 +12,10 @@ class TestDownloadCardFinishedState(unittest.TestCase):
         self.assertFalse(is_download_card_finished(DownloadState.PAUSED))
 
     def test_completed_download_is_finished(self):
-        self.assertTrue(
-            is_download_card_finished(DownloadState.COMPLETED)
-        )
+        self.assertTrue(is_download_card_finished(DownloadState.COMPLETED))
 
     def test_failed_download_is_finished_even_without_error_symbol(self):
-        self.assertTrue(
-            is_download_card_finished(DownloadState.FAILED)
-        )
+        self.assertTrue(is_download_card_finished(DownloadState.FAILED))
 
     def test_cancelled_download_is_finished(self):
         self.assertTrue(is_download_card_finished(DownloadState.CANCELLED))

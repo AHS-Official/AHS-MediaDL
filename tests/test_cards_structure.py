@@ -10,11 +10,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 def _top_level_classes(relative_path):
     source = (PROJECT_ROOT / relative_path).read_text(encoding="utf-8")
     tree = ast.parse(source)
-    return {
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.ClassDef)
-    }
+    return {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
 
 
 class TestCardsStructure(unittest.TestCase):
@@ -29,9 +25,7 @@ class TestCardsStructure(unittest.TestCase):
                 self.assertEqual(_top_level_classes(path), {class_name})
 
     def test_cards_module_is_a_compatibility_facade(self):
-        source = (PROJECT_ROOT / "gui/components/cards.py").read_text(
-            encoding="utf-8"
-        )
+        source = (PROJECT_ROOT / "gui/components/cards.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         self.assertFalse(
             any(isinstance(node, ast.ClassDef) for node in tree.body),
@@ -49,17 +43,14 @@ class TestCardsStructure(unittest.TestCase):
         )
 
     def test_all_legacy_card_names_are_exported(self):
-        source = (PROJECT_ROOT / "gui/components/cards.py").read_text(
-            encoding="utf-8"
-        )
+        source = (PROJECT_ROOT / "gui/components/cards.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         all_assignment = next(
             node
             for node in tree.body
             if isinstance(node, ast.Assign)
             and any(
-                isinstance(target, ast.Name) and target.id == "__all__"
-                for target in node.targets
+                isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
             )
         )
         exported = ast.literal_eval(all_assignment.value)

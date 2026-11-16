@@ -73,12 +73,11 @@ class TestMediaPanelSharedMixins(unittest.TestCase):
         ):
             tree = ast.parse((PROJECT_ROOT / relative_path).read_text(encoding="utf-8"))
             panel = next(
-                node for node in tree.body
+                node
+                for node in tree.body
                 if isinstance(node, ast.ClassDef) and node.name == class_name
             )
-            base_names = {
-                base.id for base in panel.bases if isinstance(base, ast.Name)
-            }
+            base_names = {base.id for base in panel.bases if isinstance(base, ast.Name)}
             self.assertIn("MediaPanelSharedMixin", base_names)
             defined_methods = {
                 node.name for node in panel.body if isinstance(node, ast.FunctionDef)
@@ -86,11 +85,13 @@ class TestMediaPanelSharedMixins(unittest.TestCase):
             self.assertTrue(SHARED_METHODS.isdisjoint(defined_methods))
 
             update_theme = next(
-                node for node in panel.body
+                node
+                for node in panel.body
                 if isinstance(node, ast.FunctionDef) and node.name == "update_theme"
             )
             shared_theme_calls = [
-                node for node in ast.walk(update_theme)
+                node
+                for node in ast.walk(update_theme)
                 if isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "_apply_shared_visual_theme"
@@ -99,24 +100,29 @@ class TestMediaPanelSharedMixins(unittest.TestCase):
 
     def test_shared_visual_theme_applies_common_controls(self):
         panel = MediaPanelSharedMixin()
-        panel.main_app = type(
-            "FakeApp", (), {"theme_manager": FakeThemeManager()}
-        )()
+        panel.main_app = type("FakeApp", (), {"theme_manager": FakeThemeManager()})()
         panel.is_dialog = False
         for name in (
-            "hero_card", "badge_frame", "divider_top", "divider_bottom",
-            "folder_path_input", "folder_change_btn", "cancel_btn",
-            "download_btn", "title_label", "folder_header_lbl",
-            "remember_choice_cb", "folder_header_icon", "tab_container",
+            "hero_card",
+            "badge_frame",
+            "divider_top",
+            "divider_bottom",
+            "folder_path_input",
+            "folder_change_btn",
+            "cancel_btn",
+            "download_btn",
+            "title_label",
+            "folder_header_lbl",
+            "remember_choice_cb",
+            "folder_header_icon",
+            "tab_container",
         ):
             setattr(panel, name, FakeControl())
         panel.tab_video_btn = FakeControl(checked=True)
         panel.tab_audio_btn = FakeControl(checked=False)
         badge_label = FakeControl()
 
-        with patch.object(
-            media_panel_mixins, "get_colored_icon", return_value=FakeIcon()
-        ):
+        with patch.object(media_panel_mixins, "get_colored_icon", return_value=FakeIcon()):
             result = panel._apply_shared_visual_theme(badge_label)
 
         self.assertTrue(result[0])
@@ -135,22 +141,26 @@ class TestMediaPanelSharedMixins(unittest.TestCase):
 
     def test_dialog_mode_keeps_hero_card_transparent(self):
         panel = MediaPanelSharedMixin()
-        panel.main_app = type(
-            "FakeApp", (), {"theme_manager": FakeThemeManager()}
-        )()
+        panel.main_app = type("FakeApp", (), {"theme_manager": FakeThemeManager()})()
         panel.is_dialog = True
         for name in (
-            "hero_card", "badge_frame", "divider_top", "folder_path_input",
-            "folder_change_btn", "cancel_btn", "download_btn", "title_label",
-            "folder_header_lbl", "remember_choice_cb", "folder_header_icon",
+            "hero_card",
+            "badge_frame",
+            "divider_top",
+            "folder_path_input",
+            "folder_change_btn",
+            "cancel_btn",
+            "download_btn",
+            "title_label",
+            "folder_header_lbl",
+            "remember_choice_cb",
+            "folder_header_icon",
             "tab_container",
         ):
             setattr(panel, name, FakeControl())
         panel.tab_video_btn = FakeControl(checked=True)
         panel.tab_audio_btn = FakeControl()
-        with patch.object(
-            media_panel_mixins, "get_colored_icon", return_value=FakeIcon()
-        ):
+        with patch.object(media_panel_mixins, "get_colored_icon", return_value=FakeIcon()):
             panel._apply_shared_visual_theme(FakeControl())
         self.assertIn("background-color: transparent", panel.hero_card.stylesheet)
 

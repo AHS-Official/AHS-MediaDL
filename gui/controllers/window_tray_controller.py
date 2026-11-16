@@ -16,6 +16,7 @@ class WindowTrayController:
         window.tray_icon = QSystemTrayIcon(window)
         if icon_path and os.path.exists(icon_path):
             from PyQt6.QtGui import QIcon
+
             window.tray_icon.setIcon(QIcon(icon_path))
         window.tray_icon.setToolTip("AHS-MediaDL")
 
@@ -43,10 +44,11 @@ class WindowTrayController:
         window.showNormal()
         window.activateWindow()
         window.raise_()
-        if sys.platform == 'win32':
+        if sys.platform == "win32":
             try:
                 import ctypes
                 from ctypes import wintypes
+
                 user32 = ctypes.windll.user32
                 hwnd = wintypes.HWND(int(window.winId()))
                 user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
@@ -63,13 +65,17 @@ class WindowTrayController:
         if window.isVisible() and not window.isMinimized():
             window.hide()
             from utils.platform import trim_working_set_memory
+
             trim_working_set_memory()
         else:
             window.restore_window()
 
     @staticmethod
     def on_tray_activated(window, reason):
-        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
             window.toggle_window_visibility()
 
     @staticmethod

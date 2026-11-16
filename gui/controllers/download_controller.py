@@ -34,7 +34,9 @@ class DownloadController:
 
         main_app = self.main_app
 
-        card = DownloadCard(title, thumbnail_pixmap, save_path, theme_manager=main_app.theme_manager)
+        card = DownloadCard(
+            title, thumbnail_pixmap, save_path, theme_manager=main_app.theme_manager
+        )
         card.url = url
         card.format_code = format_code
         card.sub_lang = sub_lang
@@ -58,8 +60,9 @@ class DownloadController:
         self._connect_completion_handling(card)
 
         card.btn_reload.clicked.connect(
-            lambda checked=False, c=card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url:
-            self.reload_download(c, u, f, s, sb, ips, thumb)
+            lambda checked=False, c=card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url: (
+                self.reload_download(c, u, f, s, sb, ips, thumb)
+            )
         )
 
         main_app.download_manager.add_worker(worker)
@@ -98,13 +101,11 @@ class DownloadController:
         media_type = getattr(card, "media_type", "video")
 
         try:
-            size_bytes = os.path.getsize(save_path) if save_path and os.path.exists(save_path) else 0
-            size_mb = size_bytes / (1024 * 1024)
-            size_text = (
-                f"{size_bytes / 1024:.1f} KB"
-                if size_mb < 1
-                else f"{size_mb:.1f} MB"
+            size_bytes = (
+                os.path.getsize(save_path) if save_path and os.path.exists(save_path) else 0
             )
+            size_mb = size_bytes / (1024 * 1024)
+            size_text = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
             set_completed_size = getattr(card, "set_completed_size", None)
             if callable(set_completed_size):
                 set_completed_size(size_text)
@@ -115,23 +116,30 @@ class DownloadController:
                 return
 
             row_id = history_manager.add_to_history(
-                title, duration, size_text, url, media_type,
-                thumb_path=thumbnail_path, save_path=save_path,
+                title,
+                duration,
+                size_text,
+                url,
+                media_type,
+                thumb_path=thumbnail_path,
+                save_path=save_path,
             )
 
             history_page = getattr(main_app, "page_history", None)
             if history_page is not None:
-                history_page.add_history_item({
-                    "id": row_id,
-                    "title": title,
-                    "url": url,
-                    "type": media_type,
-                    "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                    "thumb_path": thumbnail_path,
-                    "save_path": save_path,
-                    "duration": duration,
-                    "size": size_text,
-                })
+                history_page.add_history_item(
+                    {
+                        "id": row_id,
+                        "title": title,
+                        "url": url,
+                        "type": media_type,
+                        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        "thumb_path": thumbnail_path,
+                        "save_path": save_path,
+                        "duration": duration,
+                        "size": size_text,
+                    }
+                )
 
                 show_notification = getattr(main_app, "show_notification", None)
                 if callable(show_notification):
@@ -157,8 +165,14 @@ class DownloadController:
         return thumbnail_path if pixmap.save(thumbnail_path, "PNG") else ""
 
     def reload_download(
-        self, card, url, format_code, save_path, sub_lang=None,
-        is_playlist_sub=False, thumbnail_url=None,
+        self,
+        card,
+        url,
+        format_code,
+        save_path,
+        sub_lang=None,
+        is_playlist_sub=False,
+        thumbnail_url=None,
     ):
         """Reset a download card and ask the manager to restart its worker."""
         card.reset_for_retry()
@@ -167,8 +181,13 @@ class DownloadController:
             thumbnail_url = getattr(card, "thumbnail_url", None)
 
         worker = self.main_app.download_manager.restart_download(
-            old_worker, url, format_code, save_path, sub_lang,
-            is_playlist_sub, thumbnail_url,
+            old_worker,
+            url,
+            format_code,
+            save_path,
+            sub_lang,
+            is_playlist_sub,
+            thumbnail_url,
         )
         card.attach_worker(worker)
         return worker

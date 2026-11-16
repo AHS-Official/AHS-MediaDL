@@ -9,7 +9,20 @@ from utils.locales import tr
 
 
 class SearchResultCard(QFrame):
-    def __init__(self, title, url, uploader, duration_sec, view_count, thumbnail_url, download_callback, is_playlist=False, parent=None, inspect_callback=None, main_app=None):
+    def __init__(
+        self,
+        title,
+        url,
+        uploader,
+        duration_sec,
+        view_count,
+        thumbnail_url,
+        download_callback,
+        is_playlist=False,
+        parent=None,
+        inspect_callback=None,
+        main_app=None,
+    ):
         super().__init__(parent)
         self.url = url
         self.thumbnail_url = thumbnail_url
@@ -33,10 +46,14 @@ class SearchResultCard(QFrame):
         layout.setSpacing(12)
 
         # Thumbnail label
-        self.thumb_lbl = ResponsiveImage(min_height=56, spinner_size=18, theme_manager=self.theme_manager)
+        self.thumb_lbl = ResponsiveImage(
+            min_height=56, spinner_size=18, theme_manager=self.theme_manager
+        )
         self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(100, 56)
-        self.thumb_lbl.setStyleSheet("border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;")
+        self.thumb_lbl.setStyleSheet(
+            "border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;"
+        )
         self.thumb_lbl.show_loading()
         layout.addWidget(self.thumb_lbl)
 
@@ -61,6 +78,7 @@ class SearchResultCard(QFrame):
         if is_playlist:
             self.badge.setText(tr("badge_playlist"))
             from utils.theme import hex_to_rgb
+
             acc = self.theme_manager.get_accent_hex()
             rgb = hex_to_rgb(acc)
             self.badge.setStyleSheet(f"""
@@ -75,6 +93,7 @@ class SearchResultCard(QFrame):
         else:
             self.badge.setText(tr("badge_video"))
             from utils.theme import hex_to_rgb
+
             _acc = self.theme_manager.get_accent_hex()
             _rgb = hex_to_rgb(_acc)
             self.badge.setStyleSheet(f"""
@@ -119,9 +138,9 @@ class SearchResultCard(QFrame):
                 try:
                     vc = int(view_count)
                     if vc >= 1_000_000:
-                        views_str = f"{vc/1_000_000:.1f}M views"
+                        views_str = f"{vc / 1_000_000:.1f}M views"
                     elif vc >= 1_000:
-                        views_str = f"{vc/1_000:.1f}K views"
+                        views_str = f"{vc / 1_000:.1f}K views"
                     else:
                         views_str = f"{vc} views"
                 except (TypeError, ValueError, OverflowError):
@@ -158,7 +177,9 @@ class SearchResultCard(QFrame):
                 border-color: #3b82f6;
             }
         """)
-        self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", self.theme_manager.get_theme_color()))
+        self.btn_inspect.setIcon(
+            get_colored_icon("assets/icons/settings.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_inspect.setIconSize(QSize(17, 17))
         self.btn_inspect.clicked.connect(self.action_inspect)
         actions_layout.addWidget(self.btn_inspect)
@@ -196,34 +217,60 @@ class SearchResultCard(QFrame):
     def action_download(self):
         if self.download_callback:
             extra = {
-                'uploader': self.uploader_lbl.text() if hasattr(self, 'uploader_lbl') else '',
-                'view_count': self.views_lbl.text() if hasattr(self, 'views_lbl') else (str(self.view_count) if getattr(self, 'view_count', None) else ''),
-                'duration': getattr(self, 'duration_sec', 0),
-                'entries_count': str(self.view_count) if getattr(self, 'is_playlist', False) else '',
-                'thumbnail_url': self.thumbnail_url,
+                "uploader": self.uploader_lbl.text() if hasattr(self, "uploader_lbl") else "",
+                "view_count": self.views_lbl.text()
+                if hasattr(self, "views_lbl")
+                else (str(self.view_count) if getattr(self, "view_count", None) else ""),
+                "duration": getattr(self, "duration_sec", 0),
+                "entries_count": str(self.view_count)
+                if getattr(self, "is_playlist", False)
+                else "",
+                "thumbnail_url": self.thumbnail_url,
             }
 
             import inspect
+
             try:
                 # نتحقق من بصمة الدالة بأمان قبل النداء بدل ما نمسك TypeError
                 sig = inspect.signature(self.download_callback)
                 params = list(sig.parameters.values())
-                accepts_extra = any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params) or len(params) >= 5
+                accepts_extra = (
+                    any(p.kind == inspect.Parameter.VAR_POSITIONAL for p in params)
+                    or len(params) >= 5
+                )
 
                 if accepts_extra:
-                    self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist, extra)
+                    self.download_callback(
+                        self.url,
+                        self.title_label._full_text,
+                        self.thumb_lbl.pixmap(),
+                        self.is_playlist,
+                        extra,
+                    )
                 else:
-                    self.download_callback(self.url, self.title_label._full_text, self.thumb_lbl.pixmap(), self.is_playlist)
+                    self.download_callback(
+                        self.url,
+                        self.title_label._full_text,
+                        self.thumb_lbl.pixmap(),
+                        self.is_playlist,
+                    )
             except Exception as e:
                 from utils.logger import logger
+
                 logger.error(f"Error calling download_callback: {e}")
 
     def update_thumbnail(self, image_data):
         if image_data:
             from PyQt6.QtGui import QPixmap
+
             pixmap = QPixmap()
             if pixmap.loadFromData(image_data):
-                scaled_thumb = pixmap.scaled(100, 56, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+                scaled_thumb = pixmap.scaled(
+                    100,
+                    56,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
                 self.thumb_lbl.setPixmap(scaled_thumb)
                 self.has_real_thumbnail = True
                 self.update_theme()
@@ -231,7 +278,9 @@ class SearchResultCard(QFrame):
 
         self.thumb_lbl.hide_loading()
         icon_name = "package.svg" if self.is_playlist else "video.svg"
-        placeholder_icon = get_colored_icon(f"assets/icons/{icon_name}", self.theme_manager.get_theme_color())
+        placeholder_icon = get_colored_icon(
+            f"assets/icons/{icon_name}", self.theme_manager.get_theme_color()
+        )
         self.thumb_lbl.setPixmap(placeholder_icon.pixmap(QSize(24, 24)))
 
     def update_icon_colors(self, icon_color=None):
@@ -239,6 +288,7 @@ class SearchResultCard(QFrame):
 
     def update_theme(self, is_dark=None):
         from utils.theme import hex_to_rgb
+
         if is_dark is None:
             is_dark = self.theme_manager.is_dark()
 
@@ -286,18 +336,28 @@ class SearchResultCard(QFrame):
             }}
         """)
 
-        self.title_label.setStyleSheet(f"color: {title_color}; font-weight: bold; background: transparent; border: none;")
-        self.uploader_lbl.setStyleSheet(f"color: {meta_color}; font-size: 11px; background: transparent; border: none;")
-        if hasattr(self, 'views_lbl'):
-            self.views_lbl.setStyleSheet(f"color: {meta_color}; font-size: 11px; background: transparent; border: none;")
+        self.title_label.setStyleSheet(
+            f"color: {title_color}; font-weight: bold; background: transparent; border: none;"
+        )
+        self.uploader_lbl.setStyleSheet(
+            f"color: {meta_color}; font-size: 11px; background: transparent; border: none;"
+        )
+        if hasattr(self, "views_lbl"):
+            self.views_lbl.setStyleSheet(
+                f"color: {meta_color}; font-size: 11px; background: transparent; border: none;"
+            )
 
-        if hasattr(self, 'thumb_lbl'):
-            self.thumb_lbl.setStyleSheet(f"border-radius: 6px; border: 1px solid {thumb_border}; background-color: {'#111827' if is_dark else '#f1f5f9'};")
+        if hasattr(self, "thumb_lbl"):
+            self.thumb_lbl.setStyleSheet(
+                f"border-radius: 6px; border: 1px solid {thumb_border}; background-color: {'#111827' if is_dark else '#f1f5f9'};"
+            )
             if not self.has_real_thumbnail and not self.thumb_lbl.spinner.isVisible():
                 icon_name = "package.svg" if self.is_playlist else "video.svg"
-                self.thumb_lbl.setPixmap(get_colored_icon(f"assets/icons/{icon_name}", meta_color).pixmap(QSize(24, 24)))
+                self.thumb_lbl.setPixmap(
+                    get_colored_icon(f"assets/icons/{icon_name}", meta_color).pixmap(QSize(24, 24))
+                )
 
-        if hasattr(self, 'btn_inspect'):
+        if hasattr(self, "btn_inspect"):
             self.btn_inspect.setObjectName("btn_search_inspect")
             self.btn_inspect.setStyleSheet(f"""
                 QPushButton#btn_search_inspect {{
@@ -312,7 +372,7 @@ class SearchResultCard(QFrame):
             """)
             self.btn_inspect.setIcon(get_colored_icon("assets/icons/settings.svg", meta_color))
 
-        if hasattr(self, 'btn_download'):
+        if hasattr(self, "btn_download"):
             self.btn_download.setObjectName("btn_search_download")
             self.btn_download.setStyleSheet(f"""
                 QPushButton#btn_search_download {{
@@ -327,7 +387,7 @@ class SearchResultCard(QFrame):
             """)
             self.btn_download.setIcon(get_colored_icon("assets/icons/download.svg", accent))
 
-        if hasattr(self, 'badge'):
+        if hasattr(self, "badge"):
             badge_text = tr("badge_playlist") if self.is_playlist else tr("badge_video")
             self.badge.setText(badge_text)
             self.badge.setStyleSheet(f"""

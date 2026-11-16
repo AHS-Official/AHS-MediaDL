@@ -49,9 +49,7 @@ class SearchWorkflowController:
         self._disconnect_worker_signals(worker, signal_names)
         if attribute == "search_worker":
             try:
-                worker.finished.disconnect(
-                    self.search_results_controller.on_search_finished
-                )
+                worker.finished.disconnect(self.search_results_controller.on_search_finished)
             except (TypeError, RuntimeError):
                 pass
 
@@ -91,9 +89,7 @@ class SearchWorkflowController:
         worker.error_signal.connect(error_callback)
         worker.thumbnail_signal.connect(thumbnail_callback)
         worker.finished.connect(
-            lambda current=worker: self._release_finished_worker(
-                self, "inspect_worker", current
-            )
+            lambda current=worker: self._release_finished_worker(self, "inspect_worker", current)
         )
         worker.finished.connect(worker.deleteLater)
         self.inspect_worker = worker
@@ -127,9 +123,7 @@ class SearchWorkflowController:
         worker.error_signal.connect(self.search_results_controller.on_search_error)
         worker.finished.connect(self.search_results_controller.on_search_finished)
         worker.finished.connect(
-            lambda current=worker: self._release_finished_worker(
-                self, "search_worker", current
-            )
+            lambda current=worker: self._release_finished_worker(self, "search_worker", current)
         )
         worker.finished.connect(worker.deleteLater)
         self.search_worker = worker

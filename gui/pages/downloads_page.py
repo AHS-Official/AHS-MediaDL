@@ -28,7 +28,6 @@ from utils.theme import hex_to_rgb
 
 
 class DownloadsPage(QWidget):
-
     def __init__(self, main_app):
         super().__init__()
         self.main_app = main_app
@@ -115,9 +114,7 @@ class DownloadsPage(QWidget):
             theme_manager=self.main_app.theme_manager,
         )
         self.empty_state_widget.set_action(
-            tr("btn_start_new_download"),
-            self._go_to_search,
-            tr("empty_downloads_hint")
+            tr("btn_start_new_download"), self._go_to_search, tr("empty_downloads_hint")
         )
         empty_container_layout.addWidget(self.empty_state_widget)
 
@@ -125,13 +122,17 @@ class DownloadsPage(QWidget):
         self.btn_clipboard_download.setObjectName("btn_clipboard_quick")
         self.btn_clipboard_download.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_clipboard_download.setIcon(
-            get_colored_icon("assets/icons/clipboard.svg", self.main_app.theme_manager.get_theme_color())
+            get_colored_icon(
+                "assets/icons/clipboard.svg", self.main_app.theme_manager.get_theme_color()
+            )
         )
         self.btn_clipboard_download.setIconSize(QSize(16, 16))
         self.btn_clipboard_download.setFixedHeight(40)
         self.btn_clipboard_download.hide()
         self.btn_clipboard_download.clicked.connect(self.on_clipboard_download_clicked)
-        empty_container_layout.addWidget(self.btn_clipboard_download, alignment=Qt.AlignmentFlag.AlignCenter)
+        empty_container_layout.addWidget(
+            self.btn_clipboard_download, alignment=Qt.AlignmentFlag.AlignCenter
+        )
 
         queue_layout.addWidget(self.empty_container)
 
@@ -145,29 +146,35 @@ class DownloadsPage(QWidget):
 
     def _go_to_search(self):
         """ينقل لصفحة البحث لبدء تحميل جديد."""
-        if hasattr(self.main_app, 'navigation_controller'):
+        if hasattr(self.main_app, "navigation_controller"):
             self.main_app.navigation_controller.change_page(0)
 
     def check_clipboard_link(self):
         try:
             cb = QApplication.clipboard()
             text = cb.text().strip()
-            if text and (text.startswith("http://") or text.startswith("https://")) and len(text) > 10:
+            if (
+                text
+                and (text.startswith("http://") or text.startswith("https://"))
+                and len(text) > 10
+            ):
                 self._cached_clipboard_url = text
-                if hasattr(self, 'btn_clipboard_download'):
+                if hasattr(self, "btn_clipboard_download"):
                     short_url = text if len(text) < 42 else text[:39] + "..."
-                    self.btn_clipboard_download.setText(f"{tr('clipboard_quick_download')} ({short_url})")
+                    self.btn_clipboard_download.setText(
+                        f"{tr('clipboard_quick_download')} ({short_url})"
+                    )
                     self.btn_clipboard_download.show()
                 return
         except Exception:
             pass
         self._cached_clipboard_url = ""
-        if hasattr(self, 'btn_clipboard_download'):
+        if hasattr(self, "btn_clipboard_download"):
             self.btn_clipboard_download.hide()
 
     def on_clipboard_download_clicked(self):
-        if getattr(self, '_cached_clipboard_url', ''):
-            if hasattr(self.main_app, 'system_controller'):
+        if getattr(self, "_cached_clipboard_url", ""):
+            if hasattr(self.main_app, "system_controller"):
                 self.main_app.system_controller.handle_incoming_url(self._cached_clipboard_url)
 
     def showEvent(self, event):
@@ -184,9 +191,9 @@ class DownloadsPage(QWidget):
 
         has_active = any(not card.btn_cancel.isHidden() for card in cards)
         any_finished = any(
-            (hasattr(card, 'btn_open') and not card.btn_open.isHidden()) or
-            (hasattr(card, 'btn_reload') and not card.btn_reload.isHidden()) or
-            (hasattr(card, 'btn_play') and not card.btn_play.isHidden())
+            (hasattr(card, "btn_open") and not card.btn_open.isHidden())
+            or (hasattr(card, "btn_reload") and not card.btn_reload.isHidden())
+            or (hasattr(card, "btn_play") and not card.btn_play.isHidden())
             for card in cards
         )
         self.btn_pause_all.setVisible(has_active)
@@ -202,17 +209,18 @@ class DownloadsPage(QWidget):
         if not self.isVisible():
             return
         from PyQt6 import sip
+
         cards = self.get_download_cards()
         active_count = 0
         total_speed_bps = 0.0
         for card in cards:
-            if hasattr(card, 'btn_cancel') and not card.btn_cancel.isHidden():
+            if hasattr(card, "btn_cancel") and not card.btn_cancel.isHidden():
                 active_count += 1
-                worker = getattr(card, 'worker', None)
-                if worker and getattr(worker, 'is_paused', False):
+                worker = getattr(card, "worker", None)
+                if worker and getattr(worker, "is_paused", False):
                     continue
                 if worker and not sip.isdeleted(worker):
-                    total_speed_bps += float(getattr(worker, 'current_speed_bps', 0) or 0)
+                    total_speed_bps += float(getattr(worker, "current_speed_bps", 0) or 0)
 
         if active_count > 0:
             if total_speed_bps > 0:
@@ -244,19 +252,18 @@ class DownloadsPage(QWidget):
     def action_pause_resume_all(self):
         self._is_pausing_all = not self._is_pausing_all
         self.btn_pause_all.setText(
-            tr("btn_resume_all") if self._is_pausing_all
-            else tr("btn_pause_all")
+            tr("btn_resume_all") if self._is_pausing_all else tr("btn_pause_all")
         )
         for widget in self.get_download_cards():
             if not widget.btn_pause.isHidden():
-                is_widget_paused = getattr(widget, '_is_paused', False)
+                is_widget_paused = getattr(widget, "_is_paused", False)
                 if self._is_pausing_all and not is_widget_paused:
                     widget.btn_pause.click()
                 elif not self._is_pausing_all and is_widget_paused:
                     widget.btn_pause.click()
 
     def action_cancel_all(self):
-        if hasattr(self.main_app, 'download_manager'):
+        if hasattr(self.main_app, "download_manager"):
             self.main_app.download_manager.waiting_workers.clear()
         for widget in self.get_download_cards():
             if widget.btn_cancel.isVisible():
@@ -268,19 +275,20 @@ class DownloadsPage(QWidget):
             is_finished = is_download_card_finished(
                 getattr(widget, "download_state", None),
                 open_button_visible=(
-                    hasattr(widget, 'btn_open') and not widget.btn_open.isHidden()
+                    hasattr(widget, "btn_open") and not widget.btn_open.isHidden()
                 ),
                 reload_button_visible=(
-                    hasattr(widget, 'btn_reload') and not widget.btn_reload.isHidden()
+                    hasattr(widget, "btn_reload") and not widget.btn_reload.isHidden()
                 ),
                 play_button_visible=(
-                    hasattr(widget, 'btn_play') and not widget.btn_play.isHidden()
+                    hasattr(widget, "btn_play") and not widget.btn_play.isHidden()
                 ),
             )
             if is_finished:
-                if hasattr(widget, 'worker') and widget.worker:
+                if hasattr(widget, "worker") and widget.worker:
                     worker = widget.worker
                     from PyQt6 import sip
+
                     if not sip.isdeleted(worker):
                         try:
                             worker.progress_signal.disconnect()
@@ -315,7 +323,7 @@ class DownloadsPage(QWidget):
         border_bar = "rgba(51, 65, 85, 0.7)" if is_dark else "#e2e8f0"
         text_color = "#f8fafc" if is_dark else "#0f172a"
 
-        if hasattr(self, 'top_toolbar'):
+        if hasattr(self, "top_toolbar"):
             self.top_toolbar.setStyleSheet(f"""
                 QFrame#DownloadsTopToolbar {{
                     background-color: {bg_bar};
@@ -324,10 +332,12 @@ class DownloadsPage(QWidget):
                 }}
             """)
 
-        if hasattr(self, 'lbl_queue_title'):
-            self.lbl_queue_title.setStyleSheet(f"font-size: 13.5px; font-weight: bold; color: {text_color}; background: transparent; border: none;")
+        if hasattr(self, "lbl_queue_title"):
+            self.lbl_queue_title.setStyleSheet(
+                f"font-size: 13.5px; font-weight: bold; color: {text_color}; background: transparent; border: none;"
+            )
 
-        if hasattr(self, 'lbl_total_speed'):
+        if hasattr(self, "lbl_total_speed"):
             self.lbl_total_speed.setStyleSheet(f"""
                 QLabel {{
                     background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12);
@@ -342,7 +352,7 @@ class DownloadsPage(QWidget):
 
         btn_style = f"""
             QPushButton {{
-                background-color: {'rgba(15, 23, 42, 0.5)' if is_dark else '#f1f5f9'};
+                background-color: {"rgba(15, 23, 42, 0.5)" if is_dark else "#f1f5f9"};
                 color: {text_color};
                 border: 1px solid {border_bar};
                 border-radius: 8px;
@@ -356,11 +366,15 @@ class DownloadsPage(QWidget):
                 color: {accent};
             }}
         """
-        for btn in [getattr(self, 'btn_pause_all', None), getattr(self, 'btn_cancel_all', None), getattr(self, 'btn_clear_all', None)]:
+        for btn in [
+            getattr(self, "btn_pause_all", None),
+            getattr(self, "btn_cancel_all", None),
+            getattr(self, "btn_clear_all", None),
+        ]:
             if btn:
                 btn.setStyleSheet(btn_style)
 
-        if hasattr(self, 'btn_clipboard_download'):
+        if hasattr(self, "btn_clipboard_download"):
             self.btn_clipboard_download.setStyleSheet(f"""
                 QPushButton#btn_clipboard_quick {{
                     background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.12);
@@ -379,41 +393,48 @@ class DownloadsPage(QWidget):
 
     def update_icon_colors(self, icon_color):
         self.empty_state_widget.update_icon_color("assets/icons/download.svg", icon_color)
-        if hasattr(self, 'btn_pause_all'):
+        if hasattr(self, "btn_pause_all"):
             is_pausing = self.btn_pause_all.text() == tr("btn_pause_all")
             icon_name = "assets/icons/pause.svg" if is_pausing else "assets/icons/play.svg"
             self.btn_pause_all.setIcon(get_colored_icon(icon_name, icon_color))
-        if hasattr(self, 'btn_cancel_all'):
+        if hasattr(self, "btn_cancel_all"):
             self.btn_cancel_all.setIcon(get_colored_icon("assets/icons/cancel.svg", icon_color))
-        if hasattr(self, 'btn_clear_all'):
+        if hasattr(self, "btn_clear_all"):
             self.btn_clear_all.setIcon(get_colored_icon("assets/icons/broom.svg", icon_color))
-        if hasattr(self, 'btn_clipboard_download'):
+        if hasattr(self, "btn_clipboard_download"):
             self.btn_clipboard_download.setIcon(
                 get_colored_icon("assets/icons/clipboard.svg", icon_color)
             )
         for card in self.get_download_cards():
-            if hasattr(card, 'update_icon_colors'):
+            if hasattr(card, "update_icon_colors"):
                 card.update_icon_colors(icon_color)
         self.update_theme()
 
     def update_accent_colors(self):
-        if hasattr(self, 'empty_state_widget') and self.empty_state_widget:
+        if hasattr(self, "empty_state_widget") and self.empty_state_widget:
             self.empty_state_widget.update_accent_color()
         self.update_theme()
 
     def retranslate_ui(self):
-        if hasattr(self, 'btn_pause_all'):
-            self.btn_pause_all.setText(tr("btn_pause_all") if getattr(self, '_is_pausing_all', True) else tr("btn_resume_all"))
-        if hasattr(self, 'btn_cancel_all'):
+        if hasattr(self, "btn_pause_all"):
+            self.btn_pause_all.setText(
+                tr("btn_pause_all")
+                if getattr(self, "_is_pausing_all", True)
+                else tr("btn_resume_all")
+            )
+        if hasattr(self, "btn_cancel_all"):
             self.btn_cancel_all.setText(tr("btn_cancel_all"))
-        if hasattr(self, 'btn_clear_all'):
+        if hasattr(self, "btn_clear_all"):
             self.btn_clear_all.setText(tr("btn_clear_finished"))
 
-        if hasattr(self, 'empty_state_widget'):
+        if hasattr(self, "empty_state_widget"):
             self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
-            if hasattr(self.empty_state_widget, 'subtitle_label'):
+            if hasattr(self.empty_state_widget, "subtitle_label"):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
-            if hasattr(self.empty_state_widget, '_action_btn') and self.empty_state_widget._action_btn:
+            if (
+                hasattr(self.empty_state_widget, "_action_btn")
+                and self.empty_state_widget._action_btn
+            ):
                 self.empty_state_widget._action_btn.setText(tr("btn_start_new_download"))
 
         self.check_empty_state()

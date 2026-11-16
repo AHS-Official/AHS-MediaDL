@@ -41,10 +41,11 @@ MimeType=x-scheme-handler/ahs-mediadl;
 
 
 def register_protocol_handler():
-    if sys.platform != 'win32':
+    if sys.platform != "win32":
         return
     try:
         import winreg
+
         executable = sys.executable
         app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         main_py_path = os.path.join(app_dir, "main.py")
@@ -65,12 +66,19 @@ def register_protocol_handler():
 
 
 def register_start_menu_shortcut():
-    if sys.platform != 'win32':
+    if sys.platform != "win32":
         return
     try:
         app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        icon_path = os.path.join(app_dir, 'assets', 'icon.ico')
-        shortcut_path = os.path.join(os.environ['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'AHS-MediaDL.lnk')
+        icon_path = os.path.join(app_dir, "assets", "icon.ico")
+        shortcut_path = os.path.join(
+            os.environ["APPDATA"],
+            "Microsoft",
+            "Windows",
+            "Start Menu",
+            "Programs",
+            "AHS-MediaDL.lnk",
+        )
         if os.path.exists(shortcut_path):
             return
         target = sys.executable
@@ -96,14 +104,14 @@ def register_start_menu_shortcut():
             f"using System; \n"
             f"using System.Runtime.InteropServices; \n"
             f"namespace ShellUtils {{ \n"
-            f"    [ComImport, Guid(\"886D8EE6-8580-47A5-9C4A-44B473189C21\"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] \n"
+            f'    [ComImport, Guid("886D8EE6-8580-47A5-9C4A-44B473189C21"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] \n'
             f"    public interface IPropertyStore {{ int GetCount(out uint c); int GetAt(uint i, out IntPtr k); int GetValue(IntPtr k, out IntPtr v); int SetValue(ref PROPERTYKEY k, ref PROPVARIANT v); int Commit(); }} \n"
             f"    [StructLayout(LayoutKind.Sequential)] public struct PROPERTYKEY {{ public Guid fmtid; public uint pid; }} \n"
             f"    [StructLayout(LayoutKind.Explicit)] public struct PROPVARIANT {{ [FieldOffset(0)] public ushort vt; [FieldOffset(8)] public IntPtr pwszVal; }} \n"
             f"    public class ShortcutAppID {{ \n"
-            f"        [DllImport(\"shell32.dll\", CharSet = CharSet.Unicode, SetLastError = true)] private static extern int SHGetPropertyStoreFromParsingName([MarshalAs(UnmanagedType.LPWStr)] string p, IntPtr b, uint f, ref Guid r, out IPropertyStore s); \n"
+            f'        [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern int SHGetPropertyStoreFromParsingName([MarshalAs(UnmanagedType.LPWStr)] string p, IntPtr b, uint f, ref Guid r, out IPropertyStore s); \n'
             f"        public static void SetID(string path, string id) {{ \n"
-            f"            try {{ IPropertyStore s; Guid g = new Guid(\"886D8EE6-8580-47A5-9C4A-44B473189C21\"); if (SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref g, out s) == 0 && s != null) {{ PROPERTYKEY k = new PROPERTYKEY(); k.fmtid = new Guid(\"9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3\"); k.pid = 5; PROPVARIANT v = new PROPVARIANT(); v.vt = 31; v.pwszVal = Marshal.StringToCoTaskMemUni(id); s.SetValue(ref k, ref v); s.Commit(); Marshal.FreeCoTaskMem(v.pwszVal); }} }} catch {{}} \n"
+            f'            try {{ IPropertyStore s; Guid g = new Guid("886D8EE6-8580-47A5-9C4A-44B473189C21"); if (SHGetPropertyStoreFromParsingName(path, IntPtr.Zero, 2, ref g, out s) == 0 && s != null) {{ PROPERTYKEY k = new PROPERTYKEY(); k.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"); k.pid = 5; PROPVARIANT v = new PROPVARIANT(); v.vt = 31; v.pwszVal = Marshal.StringToCoTaskMemUni(id); s.SetValue(ref k, ref v); s.Commit(); Marshal.FreeCoTaskMem(v.pwszVal); }} }} catch {{}} \n'
             f"        }} \n"
             f"    }} \n"
             f"}} \n"
@@ -112,18 +120,23 @@ def register_start_menu_shortcut():
         )
         startupinfo = subprocess.STARTUPINFO()
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps_cmd], creationflags=0x08000000, startupinfo=startupinfo)
+        subprocess.Popen(
+            ["powershell", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+            creationflags=0x08000000,
+            startupinfo=startupinfo,
+        )
     except Exception as e:
         logger.error(f"Failed to register start menu shortcut: {e}")
 
 
 def set_app_user_model_id(app_id):
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
             import winreg
+
             app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            icon_path = os.path.abspath(os.path.join(app_dir, 'assets', 'icon.ico'))
+            icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
             key_path = f"Software\\Classes\\AppUserModelId\\{app_id}"
             with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
                 winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, "AHS-MediaDL")
@@ -134,12 +147,14 @@ def set_app_user_model_id(app_id):
 
 
 def update_startup_shortcut(enabled):
-    if sys.platform == 'win32':
+    if sys.platform == "win32":
         try:
             app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-            icon_path = os.path.join(app_dir, 'assets', 'icon.ico')
-            startup_dir = os.path.join(os.environ['APPDATA'], 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup')
-            shortcut_path = os.path.join(startup_dir, 'AHS-MediaDL.lnk')
+            icon_path = os.path.join(app_dir, "assets", "icon.ico")
+            startup_dir = os.path.join(
+                os.environ["APPDATA"], "Microsoft", "Windows", "Start Menu", "Programs", "Startup"
+            )
+            shortcut_path = os.path.join(startup_dir, "AHS-MediaDL.lnk")
             if enabled:
                 target = sys.executable
                 base_exec = os.path.basename(target).lower()
@@ -150,8 +165,8 @@ def update_startup_shortcut(enabled):
                         target = pythonw
                     arguments = f'"{os.path.join(app_dir, "main.py")}" --startup'
                 else:
-                    arguments = '--startup'
-                cmd = f'powershell -WindowStyle Hidden -Command "$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut(\'{shortcut_path}\');$s.TargetPath=\'{target}\';$s.Arguments=\'{arguments}\';$s.WorkingDirectory=\'{app_dir}\';$s.IconLocation=\'{icon_path}\';$s.WindowStyle=7;$s.Save()"'
+                    arguments = "--startup"
+                cmd = f"powershell -WindowStyle Hidden -Command \"$w=New-Object -ComObject WScript.Shell;$s=$w.CreateShortcut('{shortcut_path}');$s.TargetPath='{target}';$s.Arguments='{arguments}';$s.WorkingDirectory='{app_dir}';$s.IconLocation='{icon_path}';$s.WindowStyle=7;$s.Save()\""
                 startupinfo = subprocess.STARTUPINFO()
                 startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 subprocess.Popen(cmd, shell=True, creationflags=0x08000000, startupinfo=startupinfo)
@@ -160,7 +175,7 @@ def update_startup_shortcut(enabled):
                     os.remove(shortcut_path)
         except Exception as e:
             logger.warning(f"Error updating startup shortcut: {e}")
-    elif sys.platform.startswith('linux'):
+    elif sys.platform.startswith("linux"):
         try:
             home = os.path.expanduser("~")
             autostart_dir = os.path.join(home, ".config", "autostart")

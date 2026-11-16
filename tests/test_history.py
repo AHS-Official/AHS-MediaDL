@@ -6,7 +6,6 @@ from managers.history_manager import HistoryManager
 
 
 class TestHistoryManager(unittest.TestCase):
-
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.tmp_path = self.temp_dir.name

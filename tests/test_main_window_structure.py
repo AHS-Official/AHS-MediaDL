@@ -8,9 +8,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MAIN_WINDOW_PATH = PROJECT_ROOT / "gui" / "main_window.py"
 CONTROLLERS = {
     "WindowTrayController": PROJECT_ROOT / "gui/controllers/window_tray_controller.py",
-    "MainWindowAppearanceController": PROJECT_ROOT / "gui/controllers/window_appearance_controller.py",
-    "GlobalDownloadProgressController": PROJECT_ROOT / "gui/controllers/global_download_progress_controller.py",
-    "MainWindowShutdownController": PROJECT_ROOT / "gui/controllers/main_window_shutdown_controller.py",
+    "MainWindowAppearanceController": PROJECT_ROOT
+    / "gui/controllers/window_appearance_controller.py",
+    "GlobalDownloadProgressController": PROJECT_ROOT
+    / "gui/controllers/global_download_progress_controller.py",
+    "MainWindowShutdownController": PROJECT_ROOT
+    / "gui/controllers/main_window_shutdown_controller.py",
 }
 
 
@@ -19,16 +22,12 @@ def _parse(path: Path) -> ast.Module:
 
 
 def _find_class(tree: ast.Module, name: str) -> ast.ClassDef:
-    return next(
-        node for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == name
-    )
+    return next(node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == name)
 
 
 def _find_method(class_node: ast.ClassDef, name: str) -> ast.FunctionDef:
     return next(
-        node for node in class_node.body
-        if isinstance(node, ast.FunctionDef) and node.name == name
+        node for node in class_node.body if isinstance(node, ast.FunctionDef) and node.name == name
     )
 
 
@@ -37,9 +36,7 @@ class TestMainWindowStructure(unittest.TestCase):
     def setUpClass(cls):
         cls.main_tree = _parse(MAIN_WINDOW_PATH)
         cls.main_class = _find_class(cls.main_tree, "VideoDownloader")
-        cls.controller_trees = {
-            name: _parse(path) for name, path in CONTROLLERS.items()
-        }
+        cls.controller_trees = {name: _parse(path) for name, path in CONTROLLERS.items()}
 
     def test_main_window_delegates_tray_actions(self):
         expected = {
@@ -98,31 +95,44 @@ class TestMainWindowStructure(unittest.TestCase):
     def test_controller_classes_own_the_moved_methods(self):
         expected = {
             "WindowTrayController": {
-                "setup", "retranslate", "restore_window", "toggle_window_visibility",
-                "on_tray_activated", "quit_application",
+                "setup",
+                "retranslate",
+                "restore_window",
+                "toggle_window_visibility",
+                "on_tray_activated",
+                "quit_application",
             },
             "MainWindowAppearanceController": {
-                "_refresh_nav_icons", "_apply_layout_direction",
-                "_refresh_directional_stylesheet", "apply_appearance",
+                "_refresh_nav_icons",
+                "_apply_layout_direction",
+                "_refresh_directional_stylesheet",
+                "apply_appearance",
             },
             "GlobalDownloadProgressController": {
-                "install", "_get_live_active_workers", "_sync_global_progress_timer",
-                "_on_global_worker_added", "_schedule_global_download_state_refresh",
-                "_on_global_worker_state_changed", "_on_global_download_activity_changed",
-                "_flush_global_download_state", "_on_network_status_changed",
+                "install",
+                "_get_live_active_workers",
+                "_sync_global_progress_timer",
+                "_on_global_worker_added",
+                "_schedule_global_download_state_refresh",
+                "_on_global_worker_state_changed",
+                "_on_global_download_activity_changed",
+                "_flush_global_download_state",
+                "_on_network_status_changed",
                 "update_global_progress_ui",
             },
             "MainWindowShutdownController": {
-                "_has_pending_downloads", "_confirm_exit_with_downloads", "closeEvent",
-                "_begin_graceful_shutdown", "_poll_graceful_shutdown",
+                "_has_pending_downloads",
+                "_confirm_exit_with_downloads",
+                "closeEvent",
+                "_begin_graceful_shutdown",
+                "_poll_graceful_shutdown",
             },
         }
         for class_name, expected_methods in expected.items():
             with self.subTest(controller=class_name):
                 controller_class = _find_class(self.controller_trees[class_name], class_name)
                 actual = {
-                    node.name for node in controller_class.body
-                    if isinstance(node, ast.FunctionDef)
+                    node.name for node in controller_class.body if isinstance(node, ast.FunctionDef)
                 }
                 self.assertTrue(expected_methods.issubset(actual))
 
@@ -131,8 +141,10 @@ class TestMainWindowStructure(unittest.TestCase):
             with self.subTest(method=method_name):
                 method = _find_method(self.main_class, method_name)
                 calls = [
-                    node for node in ast.walk(method)
-                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    node
+                    for node in ast.walk(method)
+                    if isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
                     and isinstance(node.func.value, ast.Name)
                 ]
                 self.assertTrue(

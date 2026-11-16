@@ -164,9 +164,7 @@ class EngineToolsWidget(QFrame):
             widgets["version"].setText(tr("tools_current_version").format(version))
             widgets["path"].setText(f"({path})")
             widgets["status"].setText(tr("engine_update_success").format(version))
-            widgets["status"].setStyleSheet(
-                "color: #10b981; font-weight: bold;"
-            )
+            widgets["status"].setStyleSheet("color: #10b981; font-weight: bold;")
         else:
             widgets["status"].setText(tr("engine_update_fail").format(result[:50]))
             widgets["status"].setStyleSheet("color: #ef4444;")
@@ -194,9 +192,7 @@ class EngineToolsWidget(QFrame):
             widgets["button"].setText(tr("tools_btn_check_update"))
             current_status = widgets["status"].text()
             if current_status in ("", tr("engine_checking")):
-                widgets["status"].setText(
-                    tr("engine_checking") if current_status else ""
-                )
+                widgets["status"].setText(tr("engine_checking") if current_status else "")
 
     def update_accent_colors(self):
         accent = self.theme_manager.get_accent_hex()

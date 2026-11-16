@@ -13,7 +13,6 @@ from utils.subtitles import resolve_best_subtitle
 
 
 class TestHelpers(unittest.TestCase):
-
     def test_clean_and_shorten_title_removes_illegal_chars(self):
         raw = 'My/Video: Title *With* "Illegal" <Chars>| ?'
         cleaned = clean_and_shorten_title(raw)

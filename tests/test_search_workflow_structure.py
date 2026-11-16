@@ -10,17 +10,15 @@ ROOT = Path(__file__).resolve().parents[1]
 class TestSearchWorkflowStructure(unittest.TestCase):
     def setUp(self):
         self.page_source = (ROOT / "gui/pages/search_page.py").read_text(encoding="utf-8")
-        self.controller_source = (
-            ROOT / "gui/controllers/search_workflow_controller.py"
-        ).read_text(encoding="utf-8")
+        self.controller_source = (ROOT / "gui/controllers/search_workflow_controller.py").read_text(
+            encoding="utf-8"
+        )
         self.page_tree = ast.parse(self.page_source)
         self.controller_tree = ast.parse(self.controller_source)
 
     def test_workflow_controller_owns_worker_creation_and_state(self):
         classes = {
-            node.name: node
-            for node in self.controller_tree.body
-            if isinstance(node, ast.ClassDef)
+            node.name: node for node in self.controller_tree.body if isinstance(node, ast.ClassDef)
         }
         self.assertIn("SearchWorkflowController", classes)
         methods = {
@@ -41,7 +39,8 @@ class TestSearchWorkflowStructure(unittest.TestCase):
 
     def test_search_page_delegates_worker_creation(self):
         page_class = next(
-            node for node in self.page_tree.body
+            node
+            for node in self.page_tree.body
             if isinstance(node, ast.ClassDef) and node.name == "SearchPage"
         )
         methods = {
@@ -72,9 +71,7 @@ class TestSearchWorkflowStructure(unittest.TestCase):
             self.assertIn(attribute, self.controller_source)
 
     def test_search_results_controller_does_not_own_worker_references(self):
-        source = (ROOT / "gui/controllers/search_results_controller.py").read_text(
-            encoding="utf-8"
-        )
+        source = (ROOT / "gui/controllers/search_results_controller.py").read_text(encoding="utf-8")
         self.assertNotIn("page.search_worker", source)
 
 

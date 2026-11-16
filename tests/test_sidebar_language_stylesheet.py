@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 try:
     from gui.main_window import VideoDownloader
+
     PYQT6_AVAILABLE = True
 except ImportError:
     VideoDownloader = None
@@ -12,6 +13,7 @@ except ImportError:
 
 
 if PYQT6_AVAILABLE:
+
     class _Settings:
         def get(self, key, default=None):
             values = {
@@ -20,7 +22,6 @@ if PYQT6_AVAILABLE:
                 "font_size": 12,
             }
             return values.get(key, default)
-
 
     class _StyleHarness:
         _refresh_directional_stylesheet = VideoDownloader._refresh_directional_stylesheet
@@ -34,7 +35,6 @@ if PYQT6_AVAILABLE:
         def setStyleSheet(self, stylesheet):
             self.applied_stylesheet = stylesheet
 
-
     class _Button:
         def __init__(self):
             self.text = None
@@ -45,7 +45,6 @@ if PYQT6_AVAILABLE:
 
         def setToolTip(self, text):
             self.tooltip = text
-
 
     class _LanguageHarness:
         retranslate_app = VideoDownloader.retranslate_app
@@ -80,9 +79,7 @@ class TestSidebarLanguageStylesheet(unittest.TestCase):
         )
         harness._refresh_directional_stylesheet(True)
 
-        harness.theme_manager.get_style.assert_called_once_with(
-            "System Default", 12, is_rtl=True
-        )
+        harness.theme_manager.get_style.assert_called_once_with("System Default", 12, is_rtl=True)
         self.assertIn("text-align: right", harness.applied_stylesheet)
 
     def test_refresh_builds_ltr_stylesheet_when_language_is_not_arabic(self):
@@ -92,9 +89,7 @@ class TestSidebarLanguageStylesheet(unittest.TestCase):
         )
         harness._refresh_directional_stylesheet(False)
 
-        harness.theme_manager.get_style.assert_called_once_with(
-            "System Default", 12, is_rtl=False
-        )
+        harness.theme_manager.get_style.assert_called_once_with("System Default", 12, is_rtl=False)
         self.assertIn("text-align: left", harness.applied_stylesheet)
 
     def test_retranslate_refreshes_directional_stylesheet_for_arabic_and_english(self):

@@ -1,6 +1,5 @@
 """Shared inspection-worker lifecycle helpers for selection dialogs."""
 
-
 _INSPECTION_SIGNAL_NAMES = (
     "result_signal",
     "playlist_signal",
@@ -41,12 +40,8 @@ def center_dialog_on_parent(dialog):
     if top_level:
         parent_geometry = top_level.geometry()
         dialog_geometry = dialog.geometry()
-        x = parent_geometry.x() + (
-            parent_geometry.width() - dialog_geometry.width()
-        ) // 2
-        y = parent_geometry.y() + (
-            parent_geometry.height() - dialog_geometry.height()
-        ) // 2
+        x = parent_geometry.x() + (parent_geometry.width() - dialog_geometry.width()) // 2
+        y = parent_geometry.y() + (parent_geometry.height() - dialog_geometry.height()) // 2
         dialog.move(x, y)
 
 

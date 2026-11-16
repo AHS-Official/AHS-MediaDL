@@ -7,6 +7,7 @@ popups.py
   3. InteractiveToast   — إشعار تفاعلي عائم لروابط الحافظة
   4. NetworkStatsDialog — نافذة إحصائيات ورسم بياني للشبكة
 """
+
 from PyQt6.QtCore import QPropertyAnimation, Qt, QTimer
 from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
@@ -27,7 +28,6 @@ from utils.theme import hex_to_rgb
 
 
 class NotificationsPopup(QFrame):
-
     def __init__(self, main_app, parent=None):
         super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
@@ -78,18 +78,24 @@ class NotificationsPopup(QFrame):
             item = self.list_layout.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        notifs = getattr(self.main_app, 'notifications_list', [])
+        notifs = getattr(self.main_app, "notifications_list", [])
         if not notifs:
             empty_lbl = QLabel(tr("no_new_notifications"))
             empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty_lbl.setStyleSheet("color: #64748b; margin-top: 20px; background: transparent; border: none;")
+            empty_lbl.setStyleSheet(
+                "color: #64748b; margin-top: 20px; background: transparent; border: none;"
+            )
             self.list_layout.addWidget(empty_lbl)
         else:
             for item in notifs:
                 card = QWidget()
                 card.setObjectName("NotifCard")
-                card_color = "rgba(128, 128, 128, 0.15)" if not item.get("read", False) else "transparent"
-                card.setStyleSheet(f"QWidget#NotifCard {{ background-color: {card_color}; border-radius: 8px; padding: 8px; }}")
+                card_color = (
+                    "rgba(128, 128, 128, 0.15)" if not item.get("read", False) else "transparent"
+                )
+                card.setStyleSheet(
+                    f"QWidget#NotifCard {{ background-color: {card_color}; border-radius: 8px; padding: 8px; }}"
+                )
                 card_layout = QVBoxLayout(card)
                 card_layout.setContentsMargins(8, 8, 8, 8)
                 card_layout.setSpacing(4)
@@ -101,7 +107,9 @@ class NotificationsPopup(QFrame):
                 t_lbl.setFont(font)
                 t_lbl.setStyleSheet("background: transparent; border: none;")
                 time_lbl = QLabel(item.get("time", ""))
-                time_lbl.setStyleSheet("color: #64748b; font-size: 10px; background: transparent; border: none;")
+                time_lbl.setStyleSheet(
+                    "color: #64748b; font-size: 10px; background: transparent; border: none;"
+                )
                 time_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 top_layout.addWidget(t_lbl)
                 top_layout.addStretch()
@@ -117,7 +125,6 @@ class NotificationsPopup(QFrame):
 
 
 class DownloadsPopup(QFrame):
-
     def __init__(self, main_app, parent=None):
         super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
@@ -137,7 +144,7 @@ class DownloadsPopup(QFrame):
         self.update_timer.start(500)
 
     def hideEvent(self, event):
-        if hasattr(self, 'update_timer') and self.update_timer.isActive():
+        if hasattr(self, "update_timer") and self.update_timer.isActive():
             self.update_timer.stop()
         super().hideEvent(event)
 
@@ -147,15 +154,23 @@ class DownloadsPopup(QFrame):
         layout.setSpacing(12)
         self.empty_lbl = QLabel(tr("no_downloads"))
         self.empty_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty_lbl.setStyleSheet("color: #64748b; font-weight: bold; font-size: 14px; background: transparent; border: none; padding: 15px 0px;")
+        self.empty_lbl.setStyleSheet(
+            "color: #64748b; font-weight: bold; font-size: 14px; background: transparent; border: none; padding: 15px 0px;"
+        )
         layout.addWidget(self.empty_lbl)
         self.empty_lbl.hide()
         top_layout = QHBoxLayout()
         self.ratio_lbl = QLabel("0 / 0")
-        self.ratio_lbl.setStyleSheet("font-weight: bold; font-size: 13px; background: transparent; border: none;")
+        self.ratio_lbl.setStyleSheet(
+            "font-weight: bold; font-size: 13px; background: transparent; border: none;"
+        )
         self.percentage_lbl = QLabel("0%")
-        self.percentage_lbl.setStyleSheet("font-weight: bold; font-size: 13px; background: transparent; border: none;")
-        self.percentage_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.percentage_lbl.setStyleSheet(
+            "font-weight: bold; font-size: 13px; background: transparent; border: none;"
+        )
+        self.percentage_lbl.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
         top_layout.addWidget(self.ratio_lbl)
         top_layout.addStretch()
         top_layout.addWidget(self.percentage_lbl)
@@ -178,9 +193,13 @@ class DownloadsPopup(QFrame):
         layout.addWidget(self.p_bar)
         bottom_layout = QHBoxLayout()
         self.speed_lbl = QLabel(tr("total_speed"))
-        self.speed_lbl.setStyleSheet("font-size: 11px; color: gray; background: transparent; border: none;")
+        self.speed_lbl.setStyleSheet(
+            "font-size: 11px; color: gray; background: transparent; border: none;"
+        )
         self.eta_lbl = QLabel(tr("time_left"))
-        self.eta_lbl.setStyleSheet("font-size: 11px; color: gray; background: transparent; border: none;")
+        self.eta_lbl.setStyleSheet(
+            "font-size: 11px; color: gray; background: transparent; border: none;"
+        )
         self.eta_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         bottom_layout.addWidget(self.speed_lbl)
         bottom_layout.addStretch()
@@ -190,6 +209,7 @@ class DownloadsPopup(QFrame):
 
     def update_info(self):
         from PyQt6 import sip
+
         cards = self.main_app.page_downloads.get_download_cards()
         total_count = len(cards)
         completed_count = 0
@@ -197,18 +217,16 @@ class DownloadsPopup(QFrame):
         total_speed_bytes = 0.0
         max_eta_seconds = 0
         for card in cards:
-            if hasattr(card, 'p_bar'):
+            if hasattr(card, "p_bar"):
                 val = card.p_bar.value()
-                if val == 100 or (hasattr(card, 'btn_open') and not card.btn_open.isHidden()):
+                if val == 100 or (hasattr(card, "btn_open") and not card.btn_open.isHidden()):
                     completed_count += 1
-                elif hasattr(card, 'btn_cancel') and not card.btn_cancel.isHidden():
+                elif hasattr(card, "btn_cancel") and not card.btn_cancel.isHidden():
                     active_count += 1
-            if hasattr(card, 'worker') and card.worker and not sip.isdeleted(card.worker):
-                if card.worker.isRunning() and not getattr(card.worker, 'is_paused', False):
-                    total_speed_bytes += float(getattr(card.worker, 'current_speed_bps', 0) or 0)
-            max_eta_seconds = max(
-                max_eta_seconds, int(getattr(card, "eta_seconds", 0) or 0)
-            )
+            if hasattr(card, "worker") and card.worker and not sip.isdeleted(card.worker):
+                if card.worker.isRunning() and not getattr(card.worker, "is_paused", False):
+                    total_speed_bytes += float(getattr(card.worker, "current_speed_bps", 0) or 0)
+            max_eta_seconds = max(max_eta_seconds, int(getattr(card, "eta_seconds", 0) or 0))
         if total_count == 0:
             self.empty_lbl.show()
             self.ratio_lbl.hide()
@@ -259,7 +277,6 @@ class DownloadsPopup(QFrame):
 
 
 class InteractiveToast(QWidget):
-
     def __init__(self, title, message, url, callback, parent_win=None, theme_manager=None):
         super().__init__()
         self.url = url
@@ -271,7 +288,11 @@ class InteractiveToast(QWidget):
         self.initUI(title, message)
 
     def initUI(self, title, message):
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
         self.setFixedSize(320, 130)
@@ -308,10 +329,14 @@ class InteractiveToast(QWidget):
         frame_layout.setContentsMargins(12, 12, 12, 12)
         frame_layout.setSpacing(8)
         title_lbl = QLabel(title)
-        title_lbl.setStyleSheet(f"font-size: 13px; font-weight: bold; color: {acc_hex}; background: transparent; border: none;")
+        title_lbl.setStyleSheet(
+            f"font-size: 13px; font-weight: bold; color: {acc_hex}; background: transparent; border: none;"
+        )
         msg_lbl = QLabel(message)
         msg_lbl.setWordWrap(True)
-        msg_lbl.setStyleSheet(f"font-size: 11px; color: {sub_color}; background: transparent; border: none;")
+        msg_lbl.setStyleSheet(
+            f"font-size: 11px; color: {sub_color}; background: transparent; border: none;"
+        )
         frame_layout.addWidget(title_lbl)
         frame_layout.addWidget(msg_lbl)
         btn_layout = QHBoxLayout()
@@ -475,7 +500,11 @@ class NetworkStatsDialog(QFrame):
         self.theme_manager = theme_manager or getattr(parent, "theme_manager", None)
         if self.tracker is None or self.theme_manager is None:
             raise ValueError("NetworkStatsDialog requires network tracker and theme providers")
-        self.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
+        self.setWindowFlags(
+            Qt.WindowType.Popup
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.NoDropShadowWindowHint
+        )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setFixedWidth(300)
 
@@ -573,14 +602,14 @@ class NetworkStatsDialog(QFrame):
 
     def refresh_stats(self):
         stats = self.tracker.get_stats()
-        self.chart.update_data(stats['rx_history'])
+        self.chart.update_data(stats["rx_history"])
         self.lbl_rx_speed.setText(f"↓ {self.format_size(stats['rx_speed'])}/s")
         self.lbl_tx_speed.setText(f"↑ {self.format_size(stats['tx_speed'])}/s")
 
-        total_session = stats['session_rx'] + stats['session_tx']
+        total_session = stats["session_rx"] + stats["session_tx"]
         self.lbl_session_data.setText(self.format_size(total_session))
 
-        total_all_time = stats['all_time_rx'] + stats['all_time_tx']
+        total_all_time = stats["all_time_rx"] + stats["all_time_tx"]
         self.lbl_alltime_data.setText(self.format_size(total_all_time))
 
     def paintEvent(self, event):

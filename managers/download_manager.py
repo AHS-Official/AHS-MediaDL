@@ -8,9 +8,9 @@ from managers.download_queue import take_next_startable_worker
 
 class DownloadManager(QObject):
     queue_updated = pyqtSignal()
-    download_finished = pyqtSignal(object) # worker
-    download_started = pyqtSignal(object) # worker
-    worker_added = pyqtSignal(object) # worker
+    download_finished = pyqtSignal(object)  # worker
+    download_started = pyqtSignal(object)  # worker
+    worker_added = pyqtSignal(object)  # worker
     network_paused = pyqtSignal()
     network_resumed = pyqtSignal()
 
@@ -42,7 +42,16 @@ class DownloadManager(QObject):
             except Exception:
                 self.max_concurrent = 3
 
-    def restart_download(self, old_worker, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
+    def restart_download(
+        self,
+        old_worker,
+        url,
+        format_code,
+        save_path,
+        sub_lang=None,
+        is_playlist_sub=False,
+        thumbnail_url=None,
+    ):
         """
         Safely cancels and detaches the old worker, creates a replacement
         through the injected factory, and puts it at the front of the queue.
@@ -78,8 +87,13 @@ class DownloadManager(QObject):
                 pass
 
         worker = self.worker_factory(
-            url, format_code, save_path, sub_lang, is_playlist_sub,
-            thumbnail_url=thumbnail_url, settings=self.settings,
+            url,
+            format_code,
+            save_path,
+            sub_lang,
+            is_playlist_sub,
+            thumbnail_url=thumbnail_url,
+            settings=self.settings,
         )
         self._track_worker(worker)
         self.waiting_workers.insert(0, worker)
@@ -166,7 +180,7 @@ class DownloadManager(QObject):
         def is_path_in_use(path):
             norm_p = os.path.normpath(path)
             for w in self.active_workers + self.waiting_workers:
-                w_p = getattr(w, 'save_path', None)
+                w_p = getattr(w, "save_path", None)
                 if w_p and os.path.normpath(w_p) == norm_p:
                     return True
             return False
@@ -229,7 +243,7 @@ class DownloadManager(QObject):
             self._on_worker_finished_cleanup_for(worker)
             return
 
-        is_conn_err = getattr(worker, 'is_connection_error', False)
+        is_conn_err = getattr(worker, "is_connection_error", False)
 
         self.remove_worker(worker)
         self.download_finished.emit(worker)
@@ -387,7 +401,7 @@ class DownloadManager(QObject):
     def is_path_active(self, path):
         norm_path = os.path.normpath(path)
         for w in self.active_workers + self.waiting_workers:
-            w_path = getattr(w, 'save_path', None)
+            w_path = getattr(w, "save_path", None)
             if w_path and os.path.normpath(w_path) == norm_path:
                 return True
         return False

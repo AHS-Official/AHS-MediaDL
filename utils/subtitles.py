@@ -63,6 +63,7 @@ def resolve_best_subtitle(
 
     return None, None
 
+
 def get_full_language_name(code: str) -> str:
     """
     Converts 2-letter language code (e.g., 'ar', 'en') to human-readable language name.
@@ -71,6 +72,7 @@ def get_full_language_name(code: str) -> str:
     :return: Full language name string.
     """
     from utils.locales import tr
+
     lang_names = {
         "ar": tr("lang_ar_name"),
         "en": tr("lang_en_name"),
@@ -78,52 +80,200 @@ def get_full_language_name(code: str) -> str:
         "es": tr("lang_es_name"),
         "de": tr("lang_de_name"),
         "ru": tr("lang_ru_name"),
-        "zh": tr("lang_zh_name")
+        "zh": tr("lang_zh_name"),
     }
-    base_code = code.split('-')[0].lower()
+    base_code = code.split("-")[0].lower()
     iso_languages = {
-        "aa": "Afar", "ab": "Abkhazian", "ae": "Avestan", "af": "Afrikaans", "ak": "Akan",
-        "am": "Amharic", "an": "Aragonese", "ar": "Arabic", "as": "Assamese", "av": "Avaric",
-        "ay": "Aymara", "az": "Azerbaijani", "ba": "Bashkir", "be": "Belarusian", "bg": "Bulgarian",
-        "bh": "Bihari", "bi": "Bislama", "bm": "Bambara", "bn": "Bengali", "bo": "Tibetan",
-        "br": "Breton", "bs": "Bosnian", "ca": "Catalan", "ce": "Chechen", "ch": "Chamorro",
-        "co": "Corsican", "cr": "Cree", "cs": "Czech", "cu": "Church Slavic", "cv": "Chuvash",
-        "cy": "Welsh", "da": "Danish", "de": "German", "dv": "Divehi", "dz": "Dzongkha",
-        "ee": "Ewe", "el": "Greek", "en": "English", "eo": "Esperanto", "es": "Spanish",
-        "et": "Estonian", "eu": "Basque", "fa": "Persian", "ff": "Fulah", "fi": "Finnish",
-        "fj": "Fijian", "fo": "Faroese", "fr": "French", "fy": "Western Frisian", "ga": "Irish",
-        "gd": "Scottish Gaelic", "gl": "Galician", "gn": "Guarani", "gu": "Gujarati", "gv": "Manx",
-        "ha": "Hausa", "he": "Hebrew", "hi": "Hindi", "ho": "Hiri Motu", "hr": "Croatian",
-        "ht": "Haitian", "hu": "Hungarian", "hy": "Armenian", "hz": "Herero", "ia": "Interlingua",
-        "id": "Indonesian", "ie": "Interlingue", "ig": "Igbo", "ii": "Sichuan Yi", "ik": "Inupiaq",
-        "io": "Ido", "is": "Icelandic", "it": "Italian", "iu": "Inuktitut", "ja": "Japanese",
-        "jv": "Javanese", "ka": "Georgian", "kg": "Kongo", "ki": "Kikuyu", "kj": "Kuanyama",
-        "kk": "Kazakh", "kl": "Kalaallisut", "km": "Khmer", "kn": "Kannada", "ko": "Korean",
-        "kr": "Kanuri", "ks": "Kashmiri", "ku": "Kurdish", "kv": "Komi", "kw": "Cornish",
-        "ky": "Kirghiz", "la": "Latin", "lb": "Luxembourgish", "lg": "Ganda", "li": "Limburgish",
-        "ln": "Lingala", "lo": "Lao", "lt": "Lithuanian", "lu": "Luba-Katanga", "lv": "Latvian",
-        "mg": "Malagasy", "mh": "Marshallese", "mi": "Maori", "mk": "Macedonian", "ml": "Malayalam",
-        "mn": "Mongolian", "mr": "Marathi", "ms": "Malay", "mt": "Maltese", "my": "Burmese",
-        "na": "Nauru", "nb": "Norwegian Bokmål", "nd": "North Ndebele", "ne": "Nepali", "ng": "Ndonga",
-        "nl": "Dutch", "nn": "Norwegian Nynorsk", "no": "Norwegian", "nr": "South Ndebele", "nv": "Navajo",
-        "ny": "Chichewa", "oc": "Occitan", "oj": "Ojibwa", "om": "Oromo", "or": "Oriya",
-        "os": "Ossetian", "pa": "Panjabi", "pi": "Pali", "pl": "Polish", "ps": "Pashto",
-        "pt": "Portuguese", "qu": "Quechua", "rm": "Romansh", "rn": "Rundi", "ro": "Romanian",
-        "ru": "Russian", "rw": "Kinyarwanda", "sa": "Sanskrit", "sc": "Sardinian", "sd": "Sindhi",
-        "se": "Northern Sami", "sg": "Sango", "si": "Sinhala", "sk": "Slovak", "sl": "Slovenian",
-        "sm": "Samoan", "sn": "Shona", "so": "Somali", "sq": "Albanian", "sr": "Serbian",
-        "ss": "Swati", "st": "Southern Sotho", "su": "Sundanese", "sv": "Swedish", "sw": "Swahili",
-        "ta": "Tamil", "te": "Telugu", "tg": "Tajik", "th": "Thai", "ti": "Tigrinya",
-        "tk": "Turkmen", "tl": "Tagalog", "tn": "Tswana", "to": "Tonga", "tr": "Turkish",
-        "ts": "Tsonga", "tt": "Tatar", "tw": "Twi", "ty": "Tahitian", "ug": "Uighur",
-        "uk": "Ukrainian", "ur": "Urdu", "uz": "Uzbek", "ve": "Venda", "vi": "Vietnamese",
-        "vo": "Volapük", "wa": "Walloon", "wo": "Wolof", "xh": "Xhosa", "yi": "Yiddish",
-        "yo": "Yoruba", "za": "Zhuang", "zh": "Chinese", "zu": "Zulu"
+        "aa": "Afar",
+        "ab": "Abkhazian",
+        "ae": "Avestan",
+        "af": "Afrikaans",
+        "ak": "Akan",
+        "am": "Amharic",
+        "an": "Aragonese",
+        "ar": "Arabic",
+        "as": "Assamese",
+        "av": "Avaric",
+        "ay": "Aymara",
+        "az": "Azerbaijani",
+        "ba": "Bashkir",
+        "be": "Belarusian",
+        "bg": "Bulgarian",
+        "bh": "Bihari",
+        "bi": "Bislama",
+        "bm": "Bambara",
+        "bn": "Bengali",
+        "bo": "Tibetan",
+        "br": "Breton",
+        "bs": "Bosnian",
+        "ca": "Catalan",
+        "ce": "Chechen",
+        "ch": "Chamorro",
+        "co": "Corsican",
+        "cr": "Cree",
+        "cs": "Czech",
+        "cu": "Church Slavic",
+        "cv": "Chuvash",
+        "cy": "Welsh",
+        "da": "Danish",
+        "de": "German",
+        "dv": "Divehi",
+        "dz": "Dzongkha",
+        "ee": "Ewe",
+        "el": "Greek",
+        "en": "English",
+        "eo": "Esperanto",
+        "es": "Spanish",
+        "et": "Estonian",
+        "eu": "Basque",
+        "fa": "Persian",
+        "ff": "Fulah",
+        "fi": "Finnish",
+        "fj": "Fijian",
+        "fo": "Faroese",
+        "fr": "French",
+        "fy": "Western Frisian",
+        "ga": "Irish",
+        "gd": "Scottish Gaelic",
+        "gl": "Galician",
+        "gn": "Guarani",
+        "gu": "Gujarati",
+        "gv": "Manx",
+        "ha": "Hausa",
+        "he": "Hebrew",
+        "hi": "Hindi",
+        "ho": "Hiri Motu",
+        "hr": "Croatian",
+        "ht": "Haitian",
+        "hu": "Hungarian",
+        "hy": "Armenian",
+        "hz": "Herero",
+        "ia": "Interlingua",
+        "id": "Indonesian",
+        "ie": "Interlingue",
+        "ig": "Igbo",
+        "ii": "Sichuan Yi",
+        "ik": "Inupiaq",
+        "io": "Ido",
+        "is": "Icelandic",
+        "it": "Italian",
+        "iu": "Inuktitut",
+        "ja": "Japanese",
+        "jv": "Javanese",
+        "ka": "Georgian",
+        "kg": "Kongo",
+        "ki": "Kikuyu",
+        "kj": "Kuanyama",
+        "kk": "Kazakh",
+        "kl": "Kalaallisut",
+        "km": "Khmer",
+        "kn": "Kannada",
+        "ko": "Korean",
+        "kr": "Kanuri",
+        "ks": "Kashmiri",
+        "ku": "Kurdish",
+        "kv": "Komi",
+        "kw": "Cornish",
+        "ky": "Kirghiz",
+        "la": "Latin",
+        "lb": "Luxembourgish",
+        "lg": "Ganda",
+        "li": "Limburgish",
+        "ln": "Lingala",
+        "lo": "Lao",
+        "lt": "Lithuanian",
+        "lu": "Luba-Katanga",
+        "lv": "Latvian",
+        "mg": "Malagasy",
+        "mh": "Marshallese",
+        "mi": "Maori",
+        "mk": "Macedonian",
+        "ml": "Malayalam",
+        "mn": "Mongolian",
+        "mr": "Marathi",
+        "ms": "Malay",
+        "mt": "Maltese",
+        "my": "Burmese",
+        "na": "Nauru",
+        "nb": "Norwegian Bokmål",
+        "nd": "North Ndebele",
+        "ne": "Nepali",
+        "ng": "Ndonga",
+        "nl": "Dutch",
+        "nn": "Norwegian Nynorsk",
+        "no": "Norwegian",
+        "nr": "South Ndebele",
+        "nv": "Navajo",
+        "ny": "Chichewa",
+        "oc": "Occitan",
+        "oj": "Ojibwa",
+        "om": "Oromo",
+        "or": "Oriya",
+        "os": "Ossetian",
+        "pa": "Panjabi",
+        "pi": "Pali",
+        "pl": "Polish",
+        "ps": "Pashto",
+        "pt": "Portuguese",
+        "qu": "Quechua",
+        "rm": "Romansh",
+        "rn": "Rundi",
+        "ro": "Romanian",
+        "ru": "Russian",
+        "rw": "Kinyarwanda",
+        "sa": "Sanskrit",
+        "sc": "Sardinian",
+        "sd": "Sindhi",
+        "se": "Northern Sami",
+        "sg": "Sango",
+        "si": "Sinhala",
+        "sk": "Slovak",
+        "sl": "Slovenian",
+        "sm": "Samoan",
+        "sn": "Shona",
+        "so": "Somali",
+        "sq": "Albanian",
+        "sr": "Serbian",
+        "ss": "Swati",
+        "st": "Southern Sotho",
+        "su": "Sundanese",
+        "sv": "Swedish",
+        "sw": "Swahili",
+        "ta": "Tamil",
+        "te": "Telugu",
+        "tg": "Tajik",
+        "th": "Thai",
+        "ti": "Tigrinya",
+        "tk": "Turkmen",
+        "tl": "Tagalog",
+        "tn": "Tswana",
+        "to": "Tonga",
+        "tr": "Turkish",
+        "ts": "Tsonga",
+        "tt": "Tatar",
+        "tw": "Twi",
+        "ty": "Tahitian",
+        "ug": "Uighur",
+        "uk": "Ukrainian",
+        "ur": "Urdu",
+        "uz": "Uzbek",
+        "ve": "Venda",
+        "vi": "Vietnamese",
+        "vo": "Volapük",
+        "wa": "Walloon",
+        "wo": "Wolof",
+        "xh": "Xhosa",
+        "yi": "Yiddish",
+        "yo": "Yoruba",
+        "za": "Zhuang",
+        "zh": "Chinese",
+        "zu": "Zulu",
     }
     name = lang_names.get(base_code) or iso_languages.get(base_code)
     if name:
         return name
     return base_code.upper()
+
 
 def convert_to_lrc(subtitle_path: str, lrc_path: str) -> bool:
     """
@@ -136,10 +286,10 @@ def convert_to_lrc(subtitle_path: str, lrc_path: str) -> bool:
     if not os.path.exists(subtitle_path):
         return False
     try:
-        with open(subtitle_path, encoding='utf-8', errors='ignore') as f:
+        with open(subtitle_path, encoding="utf-8", errors="ignore") as f:
             lines = f.readlines()
         lrc_lines = []
-        timestamp_regex = re.compile(r'(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{2,3})')
+        timestamp_regex = re.compile(r"(?:(\d{2}):)?(\d{2}):(\d{2})[.,](\d{2,3})")
         current_text = []
         current_time_str = None
         for line in lines:
@@ -166,17 +316,18 @@ def convert_to_lrc(subtitle_path: str, lrc_path: str) -> bool:
                 continue
             if line_str.isdigit() or line_str.upper() == "WEBVTT" or line_str.startswith("NOTE"):
                 continue
-            clean_line = re.sub(r'<[^>]*>', '', line_str)
+            clean_line = re.sub(r"<[^>]*>", "", line_str)
             if clean_line:
                 current_text.append(clean_line)
         if current_time_str and current_text:
             clean_text = " ".join(current_text)
             if clean_text:
                 lrc_lines.append(f"{current_time_str}{clean_text}")
-        with open(lrc_path, 'w', encoding='utf-8') as f:
+        with open(lrc_path, "w", encoding="utf-8") as f:
             f.write("\n".join(lrc_lines))
         return True
     except Exception as e:
         from utils.logger import logger
+
         logger.warning(f"Error converting to LRC: {e}")
         return False

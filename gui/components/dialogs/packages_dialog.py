@@ -3,6 +3,7 @@ packages_dialog.py
 ──────────────────
 PackagesDialog — صندوق جمع الروابط المطور (Collected Links Box)
 """
+
 import re
 
 from PyQt6.QtCore import QSize, Qt, QUrl
@@ -28,6 +29,7 @@ from utils.locales import tr
 
 class LinkItemWidget(QWidget):
     """عنصر مخصص لعرض الرابط مع أيقونة المنصة وزر الحذف المباشر."""
+
     def __init__(self, url, on_delete_fn, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -50,12 +52,16 @@ class LinkItemWidget(QWidget):
             icon_file = "assets/icons/video.svg"
 
         icon_lbl = QLabel()
-        icon_lbl.setPixmap(get_colored_icon(icon_file, self.theme_manager.get_accent_hex()).pixmap(18, 18))
+        icon_lbl.setPixmap(
+            get_colored_icon(icon_file, self.theme_manager.get_accent_hex()).pixmap(18, 18)
+        )
         layout.addWidget(icon_lbl)
 
         # URL Label
         url_lbl = QLabel(url)
-        url_lbl.setStyleSheet(f"color: {self.theme_manager.get_theme_color()}; font-size: 12px; background: transparent; border: none;")
+        url_lbl.setStyleSheet(
+            f"color: {self.theme_manager.get_theme_color()}; font-size: 12px; background: transparent; border: none;"
+        )
         url_lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(url_lbl, 1)
 
@@ -80,7 +86,6 @@ class LinkItemWidget(QWidget):
 
 
 class PackagesDialog(QDialog):
-
     def __init__(self, parent_page=None):
         super().__init__(parent_page)
         self.parent_page = parent_page
@@ -101,7 +106,7 @@ class PackagesDialog(QDialog):
             event.accept()
 
     def mouseMoveEvent(self, event):
-        if event.buttons() == Qt.MouseButton.LeftButton and hasattr(self, '_drag_pos'):
+        if event.buttons() == Qt.MouseButton.LeftButton and hasattr(self, "_drag_pos"):
             self.move(event.globalPosition().toPoint() - self._drag_pos)
             event.accept()
 
@@ -178,7 +183,9 @@ class PackagesDialog(QDialog):
         top_layout.addWidget(pkg_icon)
 
         self.title_lbl = QLabel(tr("packages_title"))
-        self.title_lbl.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {acc}; background: transparent; border: none;")
+        self.title_lbl.setStyleSheet(
+            f"font-size: 15px; font-weight: bold; color: {acc}; background: transparent; border: none;"
+        )
         top_layout.addWidget(self.title_lbl)
 
         top_layout.addStretch()
@@ -186,10 +193,12 @@ class PackagesDialog(QDialog):
         # Auto-collect Checkbox Switch
         is_auto_collect = False
         self._settings_connected = False
-        if hasattr(self.parent_page.main_app, 'settings_manager'):
+        if hasattr(self.parent_page.main_app, "settings_manager"):
             mgr = self.parent_page.main_app.settings_manager
             is_auto_collect = mgr.get("auto_collect_links", True)
-            mgr.setting_changed.connect(self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection)
+            mgr.setting_changed.connect(
+                self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection
+            )
             self._settings_connected = True
 
         self.auto_collect_sw = QCheckBox(tr("auto_collect_links_label"))
@@ -220,7 +229,9 @@ class PackagesDialog(QDialog):
         self.input_url.returnPressed.connect(self.add_link)
 
         self.btn_add = QPushButton()
-        self.btn_add.setIcon(get_colored_icon("assets/icons/save.svg", self.theme_manager.get_theme_color()))
+        self.btn_add.setIcon(
+            get_colored_icon("assets/icons/save.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_add.setIconSize(QSize(16, 16))
         self.btn_add.setFixedWidth(40)
         self.btn_add.clicked.connect(self.add_link)
@@ -233,13 +244,17 @@ class PackagesDialog(QDialog):
         action_bar = QHBoxLayout()
 
         self.btn_paste_clip = QPushButton(tr("btn_paste_clipboard_links"))
-        self.btn_paste_clip.setIcon(get_colored_icon("assets/icons/clipboard.svg", self.theme_manager.get_theme_color()))
+        self.btn_paste_clip.setIcon(
+            get_colored_icon("assets/icons/clipboard.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_paste_clip.setIconSize(QSize(14, 14))
         self.btn_paste_clip.clicked.connect(self.paste_clipboard_links)
         action_bar.addWidget(self.btn_paste_clip)
 
         self.btn_copy_all = QPushButton(tr("btn_copy_all_links"))
-        self.btn_copy_all.setIcon(get_colored_icon("assets/icons/clipboard.svg", self.theme_manager.get_theme_color()))
+        self.btn_copy_all.setIcon(
+            get_colored_icon("assets/icons/clipboard.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_copy_all.setIconSize(QSize(14, 14))
         self.btn_copy_all.clicked.connect(self.copy_all_links)
         action_bar.addWidget(self.btn_copy_all)
@@ -255,12 +270,16 @@ class PackagesDialog(QDialog):
         # Bottom Footer (Clear All + Cancel + Download All)
         btn_layout = QHBoxLayout()
         self.btn_clear = QPushButton(tr("btn_clear_all"))
-        self.btn_clear.setIcon(get_colored_icon("assets/icons/trash.svg", self.theme_manager.get_theme_color()))
+        self.btn_clear.setIcon(
+            get_colored_icon("assets/icons/trash.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_clear.setIconSize(QSize(14, 14))
         self.btn_clear.clicked.connect(self.clear_all)
 
         self.btn_cancel = QPushButton(tr("btn_cancel"))
-        self.btn_cancel.setIcon(get_colored_icon("assets/icons/cancel.svg", self.theme_manager.get_theme_color()))
+        self.btn_cancel.setIcon(
+            get_colored_icon("assets/icons/cancel.svg", self.theme_manager.get_theme_color())
+        )
         self.btn_cancel.setIconSize(QSize(14, 14))
         self.btn_cancel.clicked.connect(self.reject)
 
@@ -277,11 +296,13 @@ class PackagesDialog(QDialog):
         layout.addLayout(btn_layout)
 
     def contextMenuEvent(self, event):
-        item = self.list_widget.itemAt(self.list_widget.mapFromGlobal(event.globalPosition().toPoint()))
+        item = self.list_widget.itemAt(
+            self.list_widget.mapFromGlobal(event.globalPosition().toPoint())
+        )
         if not item:
             return
         widget = self.list_widget.itemWidget(item)
-        if not widget or not hasattr(widget, 'url'):
+        if not widget or not hasattr(widget, "url"):
             return
 
         url = widget.url
@@ -309,30 +330,36 @@ class PackagesDialog(QDialog):
             }}
         """)
 
-        copy_act = QAction(get_colored_icon("assets/icons/clipboard.svg", "#ffffff"), tr("ctx_copy_link"), self)
+        copy_act = QAction(
+            get_colored_icon("assets/icons/clipboard.svg", "#ffffff"), tr("ctx_copy_link"), self
+        )
         copy_act.triggered.connect(lambda: QApplication.clipboard().setText(url))
         menu.addAction(copy_act)
 
-        open_act = QAction(get_colored_icon("assets/icons/globe.svg", "#ffffff"), tr("ctx_open_in_browser"), self)
+        open_act = QAction(
+            get_colored_icon("assets/icons/globe.svg", "#ffffff"), tr("ctx_open_in_browser"), self
+        )
         open_act.triggered.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
         menu.addAction(open_act)
 
         menu.addSeparator()
 
-        del_act = QAction(get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete_link"), self)
+        del_act = QAction(
+            get_colored_icon("assets/icons/trash.svg", "#ef4444"), tr("ctx_delete_link"), self
+        )
         del_act.triggered.connect(lambda: self.remove_url(url))
         menu.addAction(del_act)
 
         menu.exec(event.globalPosition().toPoint())
 
     def _on_setting_changed_externally(self, key, value):
-        if key == "auto_collect_links" and hasattr(self, 'auto_collect_sw'):
+        if key == "auto_collect_links" and hasattr(self, "auto_collect_sw"):
             self.auto_collect_sw.blockSignals(True)
             self.auto_collect_sw.setChecked(bool(value))
             self.auto_collect_sw.blockSignals(False)
 
     def _on_auto_collect_toggled(self, checked):
-        if hasattr(self.parent_page.main_app, 'settings_manager'):
+        if hasattr(self.parent_page.main_app, "settings_manager"):
             self.parent_page.main_app.settings_manager.set("auto_collect_links", checked)
 
     def _get_saved_links(self):
@@ -391,7 +418,7 @@ class PackagesDialog(QDialog):
         if not clip_text:
             return
         urls = re.findall(r'https?://[^\s"\']+', clip_text)
-        if not urls and clip_text.startswith(('http://', 'https://')):
+        if not urls and clip_text.startswith(("http://", "https://")):
             urls = [clip_text]
 
         if urls:
@@ -411,10 +438,9 @@ class PackagesDialog(QDialog):
         links = self._get_saved_links()
         if links:
             QApplication.clipboard().setText("\n".join(links))
-            if hasattr(self.parent_page.main_app, 'show_notification'):
+            if hasattr(self.parent_page.main_app, "show_notification"):
                 self.parent_page.main_app.show_notification(
-                    tr("btn_copy_all_links"),
-                    tr("details_link_copied")
+                    tr("btn_copy_all_links"), tr("details_link_copied")
                 )
 
     def remove_url(self, url):
@@ -439,7 +465,7 @@ class PackagesDialog(QDialog):
             self.close()
 
     def closeEvent(self, event):
-        if getattr(self, '_settings_connected', False):
+        if getattr(self, "_settings_connected", False):
             try:
                 self.parent_page.main_app.settings_manager.setting_changed.disconnect(
                     self._on_setting_changed_externally

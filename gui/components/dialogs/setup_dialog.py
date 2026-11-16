@@ -36,7 +36,9 @@ class SetupDialog(QDialog):
         self.worker = None
         self.setWindowTitle(tr("setup_title"))
         self.setMinimumSize(520, 310)
-        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint)
+        self.setWindowFlags(
+            Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint
+        )
 
         icon_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(icon_path):
@@ -70,7 +72,7 @@ class SetupDialog(QDialog):
             QProgressBar {{
                 border: 1px solid {border_color};
                 border-radius: 6px;
-                background-color: {'#1e293b' if is_dark else '#e2e8f0'};
+                background-color: {"#1e293b" if is_dark else "#e2e8f0"};
                 text-align: center;
                 color: {text_color};
                 font-weight: bold;
@@ -106,7 +108,12 @@ class SetupDialog(QDialog):
         icon_path = resource_path(os.path.join("assets", "icon.ico"))
         if os.path.exists(icon_path):
             logo_lbl = QLabel(self)
-            pix = QPixmap(icon_path).scaled(42, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            pix = QPixmap(icon_path).scaled(
+                42,
+                42,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
             logo_lbl.setPixmap(pix)
             header_layout.addWidget(logo_lbl)
 
@@ -140,19 +147,25 @@ class SetupDialog(QDialog):
         self.btn_layout.setSpacing(10)
 
         self.btn_retry = QPushButton(tr("setup_retry"), self)
-        self.btn_retry.setStyleSheet(f"background-color: {self.theme_manager.get_accent_hex()}; color: white; border: none;")
+        self.btn_retry.setStyleSheet(
+            f"background-color: {self.theme_manager.get_accent_hex()}; color: white; border: none;"
+        )
         self.btn_retry.clicked.connect(self.start_download)
         self.btn_retry.hide()
         self.btn_layout.addWidget(self.btn_retry)
 
         self.btn_browse = QPushButton(tr("setup_browse"), self)
-        self.btn_browse.setStyleSheet(f"background-color: {'#1e293b' if is_dark else '#e2e8f0'}; color: {text_color}; border: none;")
+        self.btn_browse.setStyleSheet(
+            f"background-color: {'#1e293b' if is_dark else '#e2e8f0'}; color: {text_color}; border: none;"
+        )
         self.btn_browse.clicked.connect(self.browse_folder)
         self.btn_browse.hide()
         self.btn_layout.addWidget(self.btn_browse)
 
         self.btn_cancel = QPushButton(tr("btn_cancel"), self)
-        self.btn_cancel.setStyleSheet("background-color: transparent; color: #ef4444; border: 1px solid #ef4444;")
+        self.btn_cancel.setStyleSheet(
+            "background-color: transparent; color: #ef4444; border: 1px solid #ef4444;"
+        )
         self.btn_cancel.clicked.connect(self.reject)
         self.btn_layout.addWidget(self.btn_cancel)
 
@@ -176,7 +189,9 @@ class SetupDialog(QDialog):
         self.lbl_status.setStyleSheet("font-size: 11px;")
         self.p_bar.setValue(5)
 
-        self.worker = BinaryDownloaderWorker(download_yt_dlp=needs_ytdlp, download_ffmpeg=needs_ffmpeg, parent=self)
+        self.worker = BinaryDownloaderWorker(
+            download_yt_dlp=needs_ytdlp, download_ffmpeg=needs_ffmpeg, parent=self
+        )
         self.worker.progress_signal.connect(self.on_progress)
         self.worker.finished_signal.connect(self.on_finished)
         self.worker.start()
@@ -206,9 +221,7 @@ class SetupDialog(QDialog):
         success, copied = BinaryManager.import_binaries_from_folder(folder)
         if success:
             QMessageBox.information(
-                self,
-                tr("setup_title"),
-                tr("setup_browse_success").format(", ".join(copied))
+                self, tr("setup_title"), tr("setup_browse_success").format(", ".join(copied))
             )
             # Check if all tools are now available
             if BinaryManager.are_all_tools_available():
@@ -216,11 +229,7 @@ class SetupDialog(QDialog):
             else:
                 self.start_download()
         else:
-            QMessageBox.warning(
-                self,
-                tr("setup_title"),
-                tr("setup_browse_none")
-            )
+            QMessageBox.warning(self, tr("setup_title"), tr("setup_browse_none"))
 
     def closeEvent(self, event):
         if self.worker and self.worker.isRunning():

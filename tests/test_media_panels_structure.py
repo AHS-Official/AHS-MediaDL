@@ -14,11 +14,7 @@ def _module_tree(relative_path):
 
 def _top_level_classes(relative_path):
     tree = _module_tree(relative_path)
-    return {
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.ClassDef)
-    }
+    return {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
 
 
 class TestMediaPanelsStructure(unittest.TestCase):
@@ -64,9 +60,7 @@ class TestMediaPanelsStructure(unittest.TestCase):
                 for node in tree.body
                 if isinstance(node, ast.ClassDef) and node.name == class_name
             )
-            base_names = {
-                base.id for base in panel_class.bases if isinstance(base, ast.Name)
-            }
+            base_names = {base.id for base in panel_class.bases if isinstance(base, ast.Name)}
             self.assertIn(
                 "FormatPreferencesMixin",
                 base_names,
@@ -97,8 +91,7 @@ class TestMediaPanelsStructure(unittest.TestCase):
             for node in tree.body
             if isinstance(node, ast.Assign)
             and any(
-                isinstance(target, ast.Name) and target.id == "__all__"
-                for target in node.targets
+                isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets
             )
         )
         self.assertEqual(
@@ -115,9 +108,7 @@ class TestMediaPanelsStructure(unittest.TestCase):
             and node.module in {"PyQt6.QtWidgets", "PyQt6.QtCore", "PyQt6.QtGui"}
             for alias in node.names
         }
-        self.assertTrue(
-            {"QListView", "QPoint", "QPainter", "QRect"}.issubset(imported_names)
-        )
+        self.assertTrue({"QListView", "QPoint", "QPainter", "QRect"}.issubset(imported_names))
 
     def test_format_preferences_have_a_dedicated_module(self):
         self.assertEqual(

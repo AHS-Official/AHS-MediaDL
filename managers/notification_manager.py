@@ -12,12 +12,9 @@ class NotificationManager:
 
     def add_notification(self, title, message, tray_icon=None, icon=None):
         now_str = datetime.now().strftime("%I:%M %p")
-        self.notifications_list.insert(0, {
-            "title": title,
-            "message": message,
-            "time": now_str,
-            "read": False
-        })
+        self.notifications_list.insert(
+            0, {"title": title, "message": message, "time": now_str, "read": False}
+        )
         self.has_unread_notifications = True
 
         # Check if system tray notifications are enabled
@@ -36,19 +33,14 @@ class NotificationManager:
                         qicon = icon
 
                 if qicon is None or qicon.isNull():
-                    icon_path = resource_path(os.path.join('assets', 'icon.ico'))
+                    icon_path = resource_path(os.path.join("assets", "icon.ico"))
                     if os.path.exists(icon_path):
                         qicon = QIcon(icon_path)
                     else:
                         qicon = QSystemTrayIcon.MessageIcon.Information
 
                 # Show system notification with video thumbnail image
-                tray_icon.showMessage(
-                    title,
-                    message,
-                    qicon,
-                    5000
-                )
+                tray_icon.showMessage(title, message, qicon, 5000)
             except Exception as e:
                 logger.warning(f"Error showing tray message: {e}")
 

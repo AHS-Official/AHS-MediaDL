@@ -25,31 +25,31 @@ from utils.locales import tr
 # ── Module-level parsers (shared by QualityTileWidget and SingleVideoPanel) ────
 
 _SIZE_PATTERN = re.compile(
-    r'(?:[-–—~]|\s)*\(?\s*~?\s*(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB|Bytes))\s*\)?\s*$',
-    re.IGNORECASE
+    r"(?:[-–—~]|\s)*\(?\s*~?\s*(\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB|KiB|MiB|GiB|Bytes))\s*\)?\s*$",
+    re.IGNORECASE,
 )
-_UNKNOWN_PATTERN = re.compile(
-    r'(?:[-–—~]|\s)*\(?\s*(?:Size\s+)?Unknown\s*\)?\s*$',
-    re.IGNORECASE
-)
+_UNKNOWN_PATTERN = re.compile(r"(?:[-–—~]|\s)*\(?\s*(?:Size\s+)?Unknown\s*\)?\s*$", re.IGNORECASE)
+
 
 def parse_format_title(format_info):
     """Extracts a clean display title (e.g. '1080p', 'M4A (128kbps)') from a format_info dict."""
-    label = format_info.get('label', '')
+    label = format_info.get("label", "")
     clean = label.strip()
     m = _SIZE_PATTERN.search(clean)
     if m:
-        title_raw = clean[:m.start()].rstrip(' -–—~')
+        title_raw = clean[: m.start()].rstrip(" -–—~")
     else:
         m_unk = _UNKNOWN_PATTERN.search(clean)
         if m_unk:
-            title_raw = clean[:m_unk.start()].rstrip(' -–—~')
+            title_raw = clean[: m_unk.start()].rstrip(" -–—~")
         else:
             title_raw = clean
 
-    is_audio = (format_info.get('type') == 'audio' or str(format_info.get('format_code', '')).startswith('audio:'))
+    is_audio = format_info.get("type") == "audio" or str(
+        format_info.get("format_code", "")
+    ).startswith("audio:")
     if is_audio:
-        m_audio = re.search(r'([A-Za-z0-9]+)\s*\(([^)]+)\)', title_raw, re.IGNORECASE)
+        m_audio = re.search(r"([A-Za-z0-9]+)\s*\(([^)]+)\)", title_raw, re.IGNORECASE)
         if m_audio:
             codec = m_audio.group(1).upper()
             bitrate = m_audio.group(2).strip()
@@ -72,7 +72,7 @@ def parse_format_title(format_info):
         if res in title_raw:
             return clean_name
 
-    m_res = re.search(r'(\d{3,4})p?', title_raw)
+    m_res = re.search(r"(\d{3,4})p?", title_raw)
     if m_res:
         res_num = m_res.group(1)
         if res_num in mapping:
@@ -80,13 +80,13 @@ def parse_format_title(format_info):
         return f"{res_num}p"
 
     clean_fallback = title_raw.replace("-", " ").strip()
-    clean_fallback = re.sub(r'\s+', ' ', clean_fallback)
+    clean_fallback = re.sub(r"\s+", " ", clean_fallback)
     return clean_fallback if clean_fallback else label
 
 
 def parse_format_size(format_info):
     """Extracts a clean size string (e.g. '155.7 MB') from a format_info dict."""
-    label = format_info.get('label', '')
+    label = format_info.get("label", "")
     clean = label.strip()
     m = _SIZE_PATTERN.search(clean)
     if m:
@@ -102,6 +102,7 @@ class QualityTileWidget(QFrame):
     مربع / كارت تفاعلي يمثل دقة أو جودة واحدة (فيديو أو صوت).
     يعرض: الدقة بخط عريض، حجم الملف التقريبي، وأيقونة التحديد والنوع.
     """
+
     clicked = pyqtSignal(int)
 
     def __init__(self, index, format_info, is_selected=False, parent=None, theme_manager=None):
@@ -187,7 +188,9 @@ class QualityTileWidget(QFrame):
                     border: none;
                 }}
             """)
-            self.check_lbl.setPixmap(get_colored_icon("assets/icons/check.svg", "#ffffff").pixmap(QSize(10, 10)))
+            self.check_lbl.setPixmap(
+                get_colored_icon("assets/icons/check.svg", "#ffffff").pixmap(QSize(10, 10))
+            )
             self.check_lbl.show()
         else:
             self.check_lbl.clear()
@@ -259,12 +262,14 @@ class QualityTileWidget(QFrame):
                 border: none;
             }}
         """)
-        if hasattr(self, 'title_lbl'):
+        if hasattr(self, "title_lbl"):
             self.title_lbl.setStyleSheet(f"color: {title_color}; font-weight: bold;")
-        if hasattr(self, 'size_lbl'):
+        if hasattr(self, "size_lbl"):
             self.size_lbl.setStyleSheet(f"color: {size_color};")
-        if hasattr(self, 'type_icon_lbl'):
-            is_audio = self.format_info.get('type') == 'audio' or str(self.format_info.get('format_code', '')).startswith('audio:')
+        if hasattr(self, "type_icon_lbl"):
+            is_audio = self.format_info.get("type") == "audio" or str(
+                self.format_info.get("format_code", "")
+            ).startswith("audio:")
             icon_path = "assets/icons/music.svg" if is_audio else "assets/icons/video.svg"
             if self._is_selected:
                 icon_color = accent
@@ -272,7 +277,9 @@ class QualityTileWidget(QFrame):
                 icon_color = "#f8fafc" if is_dark else "#0f172a"
             else:
                 icon_color = "#64748b" if is_dark else "#94a3b8"
-            self.type_icon_lbl.setPixmap(get_colored_icon(icon_path, icon_color).pixmap(QSize(14, 14)))
+            self.type_icon_lbl.setPixmap(
+                get_colored_icon(icon_path, icon_color).pixmap(QSize(14, 14))
+            )
 
 
 class QualityTileSkeleton(QFrame):
@@ -280,6 +287,7 @@ class QualityTileSkeleton(QFrame):
     مربع جودة هيكلي نابض (Pulse Shimmer) يظهر أثناء عملية جلب الصيغ.
     يحاكي شكل وتوزيع مربع الجودة الحقيقي (أيقونة، عنوان الجودة، حجم الملف).
     """
+
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:
@@ -373,9 +381,13 @@ class QualityTileSkeleton(QFrame):
         """)
         inner_style = f"background-color: {inner_fill}; border: none; border-radius: 4px;"
         self.icon_box.setStyleSheet(inner_style)
-        self.check_box.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 7px;")
+        self.check_box.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 7px;"
+        )
         self.title_bar.setStyleSheet(inner_style)
-        self.size_bar.setStyleSheet(f"background-color: {inner_fill}; border: none; border-radius: 3px;")
+        self.size_bar.setStyleSheet(
+            f"background-color: {inner_fill}; border: none; border-radius: 3px;"
+        )
 
     def showEvent(self, event):
         self._alpha = 90
@@ -394,6 +406,7 @@ class QualityGridWidget(QWidget):
     شبكة تفاعلية منظمة تحتوي على مربعات الجودة، مع دعم التبديل السلس
     بين جودات الفيديو والصوت والترتيب التلقائي في صفوف متجاوبة.
     """
+
     quality_selected = pyqtSignal(int, dict)
 
     def __init__(self, parent=None, theme_manager=None):
@@ -442,12 +455,12 @@ class QualityGridWidget(QWidget):
 
     def set_formats(self, format_list):
         self.all_formats = format_list
-        self.video_formats = [f for f in format_list if f.get('type') == 'video']
-        self.audio_formats = [f for f in format_list if f.get('type') == 'audio']
+        self.video_formats = [f for f in format_list if f.get("type") == "video"]
+        self.audio_formats = [f for f in format_list if f.get("type") == "audio"]
         if self.video_formats and not self.selected_video_code:
-            self.selected_video_code = self.video_formats[0].get('format_code', '')
+            self.selected_video_code = self.video_formats[0].get("format_code", "")
         if self.audio_formats and not self.selected_audio_code:
-            self.selected_audio_code = self.audio_formats[0].get('format_code', '')
+            self.selected_audio_code = self.audio_formats[0].get("format_code", "")
         self.render_mode(self.current_mode)
 
     def set_mode(self, mode: str):
@@ -471,9 +484,9 @@ class QualityGridWidget(QWidget):
 
         # Determine target selected code for this mode
         target_code = self.selected_video_code if mode == "video" else self.selected_audio_code
-        available_codes = [f.get('format_code') for f in formats]
+        available_codes = [f.get("format_code") for f in formats]
         if target_code not in available_codes:
-            target_code = formats[0].get('format_code', '')
+            target_code = formats[0].get("format_code", "")
             if mode == "video":
                 self.selected_video_code = target_code
             else:
@@ -490,22 +503,26 @@ class QualityGridWidget(QWidget):
             row = i // columns
             col = i % columns
             global_idx = self.all_formats.index(fmt) if fmt in self.all_formats else i
-            is_sel = (fmt.get('format_code') == self.selected_format_code)
+            is_sel = fmt.get("format_code") == self.selected_format_code
 
-            tile = QualityTileWidget(global_idx, fmt, is_selected=is_sel, parent=self, theme_manager=self.theme_manager)
+            tile = QualityTileWidget(
+                global_idx, fmt, is_selected=is_sel, parent=self, theme_manager=self.theme_manager
+            )
             tile.clicked.connect(self._on_tile_clicked)
             self.grid_layout.addWidget(tile, row, col)
             self.tile_widgets.append(tile)
 
         # Always emit the currently selected format info so the badge and backend sync
-        selected_fmt = next((f for f in formats if f.get('format_code') == self.selected_format_code), formats[0])
+        selected_fmt = next(
+            (f for f in formats if f.get("format_code") == self.selected_format_code), formats[0]
+        )
         global_idx = self.all_formats.index(selected_fmt) if selected_fmt in self.all_formats else 0
         self.quality_selected.emit(global_idx, selected_fmt)
 
     def _on_tile_clicked(self, global_idx):
         if 0 <= global_idx < len(self.all_formats):
             fmt = self.all_formats[global_idx]
-            self.selected_format_code = fmt.get('format_code', '')
+            self.selected_format_code = fmt.get("format_code", "")
             if self.current_mode == "video":
                 self.selected_video_code = self.selected_format_code
             else:
@@ -516,7 +533,7 @@ class QualityGridWidget(QWidget):
 
     def select_by_format_code(self, format_code: str):
         self.selected_format_code = format_code
-        is_audio = any(f.get('format_code') == format_code for f in self.audio_formats)
+        is_audio = any(f.get("format_code") == format_code for f in self.audio_formats)
         if is_audio:
             self.selected_audio_code = format_code
         else:
@@ -527,7 +544,7 @@ class QualityGridWidget(QWidget):
             self.render_mode(desired_mode)
         else:
             for tile in self.tile_widgets:
-                is_match = (tile.format_info.get('format_code') == format_code)
+                is_match = tile.format_info.get("format_code") == format_code
                 tile.set_selected(is_match)
                 if is_match:
                     self.quality_selected.emit(tile.index, tile.format_info)
@@ -535,7 +552,7 @@ class QualityGridWidget(QWidget):
     def update_theme(self):
         """تحديث ثيم ومظهر كافة مربعات الجودة الحالية."""
         for tile in self.tile_widgets:
-            if hasattr(tile, '_apply_style'):
+            if hasattr(tile, "_apply_style"):
                 tile._apply_style()
 
 
@@ -544,6 +561,7 @@ class SkeletonVideoCard(QFrame):
     كارت هيكلي عصري ونابض (Skeleton Shimmer Card) يظهر أثناء عملية فحص الرابط
     وجلب بيانات الفيديو، ليمنح المستخدم شعوراً بالحداثة والسرعة ويثبت مكان الكارت في الشاشة.
     """
+
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)
         if theme_manager is None:

@@ -37,13 +37,19 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         sub_secondary_layout.addStretch()
         box_pref_layout.addLayout(sub_secondary_layout)
         subtitles_layout.addWidget(box_pref)
-        box_sub_fallback, box_sub_fallback_layout = self.create_group_box(tr("subtitle_fallback_policy"))
+        box_sub_fallback, box_sub_fallback_layout = self.create_group_box(
+            tr("subtitle_fallback_policy")
+        )
         fallback_layout = QHBoxLayout()
         self.fallback_cb = ToggleSwitch(theme_manager=self.theme_manager)
         self.fallback_lbl = QLabel(tr("sub_fallback_label"))
         self.fallback_lbl.setStyleSheet("background: transparent;")
         self.fallback_info_icon = QLabel()
-        self.fallback_info_icon.setPixmap(get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(16, 16))
+        self.fallback_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                16, 16
+            )
+        )
         self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip"))
         fallback_layout.addWidget(self.fallback_cb)
         fallback_layout.addWidget(self.fallback_lbl)

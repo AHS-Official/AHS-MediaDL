@@ -21,9 +21,9 @@ class TestSettingsSectionsStructure(unittest.TestCase):
             path = SECTIONS / filename
             self.assertTrue(path.is_file(), filename)
             tree = ast.parse(path.read_text(encoding="utf-8"))
-            self.assertIn(class_name, {
-                node.name for node in tree.body if isinstance(node, ast.ClassDef)
-            })
+            self.assertIn(
+                class_name, {node.name for node in tree.body if isinstance(node, ast.ClassDef)}
+            )
 
     def test_settings_page_composes_sections_instead_of_building_controls(self):
         source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")

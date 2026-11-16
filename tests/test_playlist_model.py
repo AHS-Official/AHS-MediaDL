@@ -12,6 +12,7 @@ try:
     from PyQt6.QtWidgets import QApplication, QStyleOptionViewItem
 
     from gui.components.playlist_widgets import PlaylistItemDelegate, PlaylistListModel
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False

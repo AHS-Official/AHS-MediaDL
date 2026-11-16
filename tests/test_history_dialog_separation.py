@@ -14,11 +14,7 @@ def _parse(path: Path) -> ast.Module:
 
 
 def _classes(tree: ast.Module) -> dict[str, ast.ClassDef]:
-    return {
-        node.name: node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef)
-    }
+    return {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
 
 
 class TestHistoryDialogSeparation(unittest.TestCase):
@@ -49,9 +45,7 @@ class TestHistoryDialogSeparation(unittest.TestCase):
 
     def test_history_dialog_module_does_not_depend_on_history_page(self):
         imported_modules = {
-            node.module
-            for node in self.dialog_tree.body
-            if isinstance(node, ast.ImportFrom)
+            node.module for node in self.dialog_tree.body if isinstance(node, ast.ImportFrom)
         }
         self.assertNotIn("gui.pages.history_page", imported_modules)
 

@@ -14,9 +14,7 @@ class SettingsProvider(Protocol):
 class MutableSettingsProvider(SettingsProvider, Protocol):
     """Settings contract for components that also persist configuration."""
 
-    def set(
-        self, key: str, value: Any, save_immediately: bool = True
-    ) -> None:
+    def set(self, key: str, value: Any, save_immediately: bool = True) -> None:
         """Update a setting and optionally persist it immediately."""
         ...
 

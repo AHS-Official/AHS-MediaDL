@@ -10,6 +10,7 @@ try:
     from PyQt6.QtWidgets import QApplication, QWidget
 
     from gui.controllers.search_results_controller import SearchResultsController
+
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -47,6 +48,7 @@ class FakeThreadPool:
 
 
 if PYQT6_AVAILABLE:
+
     class SearchThumbnailHarness(QWidget):
         def __init__(self):
             super().__init__()
@@ -134,12 +136,8 @@ class TestSearchThumbnailLifecycle(unittest.TestCase):
         self.assertEqual(len(self.controller._thumb_runnables), 3)
 
     def test_stale_queued_requests_are_discarded(self):
-        self.controller._thumb_queue.append(
-            (-1, 0, "https://example.test/stale.jpg")
-        )
-        self.controller._thumb_queue.append(
-            (0, 1, "https://example.test/current.jpg")
-        )
+        self.controller._thumb_queue.append((-1, 0, "https://example.test/stale.jpg"))
+        self.controller._thumb_queue.append((0, 1, "https://example.test/current.jpg"))
 
         self.controller.schedule_thumbnails()
 

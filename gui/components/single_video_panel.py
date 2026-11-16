@@ -34,6 +34,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     تجمع تفاصيل الفيديو، أزرار التبديل بين الفيديو والموسيقى، شبكة كروت الجودات،
     خيارات الترجمة، مسار الحفظ، وأزرار الإجراءات في إطار أنيق وموحد.
     """
+
     download_requested = pyqtSignal()
     cancel_requested = pyqtSignal()
 
@@ -71,10 +72,14 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         header_layout.setSpacing(16)
 
         # Thumbnail with duration overlay on the LEFT (200x112, 16:9 ratio)
-        self.thumb_label = ResponsiveImage(min_height=112, theme_manager=self.main_app.theme_manager)
+        self.thumb_label = ResponsiveImage(
+            min_height=112, theme_manager=self.main_app.theme_manager
+        )
         self.thumb_label.setFixedSize(200, 112)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        header_layout.addWidget(self.thumb_label, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        header_layout.addWidget(
+            self.thumb_label, alignment=Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft
+        )
 
         # Video info on the RIGHT
         info_side_layout = QVBoxLayout()
@@ -86,7 +91,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.setSpacing(8)
 
-        self.title_label = QLabel('', self.hero_card)
+        self.title_label = QLabel("", self.hero_card)
         self.title_label.setWordWrap(True)
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop)
         title_font = QFont()
@@ -101,7 +106,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.btn_rename.setFixedSize(28, 28)
         self.btn_rename.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_rename.setToolTip(tr("rename_btn_tooltip"))
-        self.btn_rename.setIcon(get_colored_icon("assets/icons/edit.svg", self.main_app.theme_manager.get_theme_color()))
+        self.btn_rename.setIcon(
+            get_colored_icon("assets/icons/edit.svg", self.main_app.theme_manager.get_theme_color())
+        )
         self.btn_rename.setIconSize(QSize(15, 15))
         self.btn_rename.clicked.connect(self._on_rename_clicked)
         title_row.addWidget(self.btn_rename, alignment=Qt.AlignmentFlag.AlignTop)
@@ -118,33 +125,33 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         self.channel_icon_lbl = QLabel(self.hero_card)
         self.channel_icon_lbl.setFixedSize(14, 14)
-        self.channel_label = QLabel('', self.hero_card)
+        self.channel_label = QLabel("", self.hero_card)
         self.channel_label.setFont(meta_font)
         self.meta_row.addWidget(self.channel_icon_lbl)
         self.meta_row.addWidget(self.channel_label)
 
-        self.views_sep_lbl = QLabel('•', self.hero_card)
+        self.views_sep_lbl = QLabel("•", self.hero_card)
         self.views_sep_lbl.setFont(meta_font)
         self.views_icon_lbl = QLabel(self.hero_card)
         self.views_icon_lbl.setFixedSize(14, 14)
-        self.views_label = QLabel('', self.hero_card)
+        self.views_label = QLabel("", self.hero_card)
         self.views_label.setFont(meta_font)
         self.meta_row.addWidget(self.views_sep_lbl)
         self.meta_row.addWidget(self.views_icon_lbl)
         self.meta_row.addWidget(self.views_label)
 
-        self.date_sep_lbl = QLabel('•', self.hero_card)
+        self.date_sep_lbl = QLabel("•", self.hero_card)
         self.date_sep_lbl.setFont(meta_font)
         self.date_icon_lbl = QLabel(self.hero_card)
         self.date_icon_lbl.setFixedSize(14, 14)
-        self.date_label = QLabel('', self.hero_card)
+        self.date_label = QLabel("", self.hero_card)
         self.date_label.setFont(meta_font)
         self.meta_row.addWidget(self.date_sep_lbl)
         self.meta_row.addWidget(self.date_icon_lbl)
         self.meta_row.addWidget(self.date_label)
 
         # Dummy hidden label for backwards compatibility
-        self.meta_label = QLabel('', self.hero_card)
+        self.meta_label = QLabel("", self.hero_card)
         self.meta_label.hide()
 
         self.meta_row.addStretch()
@@ -179,7 +186,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         header_layout.addLayout(info_side_layout, stretch=1)
 
-        self.duration_label = QLabel('', self.hero_card)
+        self.duration_label = QLabel("", self.hero_card)
         self.duration_label.hide()
 
         card_layout.addWidget(header_widget)
@@ -199,7 +206,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         tab_layout.setContentsMargins(3, 3, 3, 3)
         tab_layout.setSpacing(6)
 
-        self.tab_video_btn = QPushButton(tr('tab_video'), self.tab_container)
+        self.tab_video_btn = QPushButton(tr("tab_video"), self.tab_container)
         self.tab_video_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_video_btn.setCheckable(True)
         self.tab_video_btn.setChecked(True)
@@ -208,7 +215,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.tab_video_btn.clicked.connect(lambda: self._on_tab_changed("video"))
         tab_layout.addWidget(self.tab_video_btn)
 
-        self.tab_audio_btn = QPushButton(tr('tab_music'), self.tab_container)
+        self.tab_audio_btn = QPushButton(tr("tab_music"), self.tab_container)
         self.tab_audio_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.tab_audio_btn.setCheckable(True)
         self.tab_audio_btn.setFixedHeight(30)
@@ -227,7 +234,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.quality_header_icon.setFixedSize(16, 16)
         quality_header_layout.addWidget(self.quality_header_icon)
 
-        self.quality_section_header = QLabel(tr('choose_video_quality'), self.hero_card)
+        self.quality_section_header = QLabel(tr("choose_video_quality"), self.hero_card)
         q_hdr_font = QFont()
         q_hdr_font.setPointSize(10)
         q_hdr_font.setBold(True)
@@ -237,7 +244,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         card_layout.addLayout(quality_header_layout)
 
-        self.quality_grid = QualityGridWidget(self.hero_card, theme_manager=self.main_app.theme_manager)
+        self.quality_grid = QualityGridWidget(
+            self.hero_card, theme_manager=self.main_app.theme_manager
+        )
         self.quality_grid.quality_selected.connect(self._on_quality_tile_selected)
         card_layout.addWidget(self.quality_grid)
 
@@ -264,7 +273,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.sub_header_icon.setFixedSize(16, 16)
         sub_header_layout.addWidget(self.sub_header_icon)
 
-        self.sub_header_lbl = QLabel(tr('subtitles_header'), self.sub_section)
+        self.sub_header_lbl = QLabel(tr("subtitles_header"), self.sub_section)
         sub_hdr_font = QFont()
         sub_hdr_font.setPointSize(10)
         sub_hdr_font.setBold(True)
@@ -302,7 +311,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.folder_header_icon.setFixedSize(16, 16)
         folder_header_layout.addWidget(self.folder_header_icon)
 
-        self.folder_header_lbl = QLabel(tr('save_directory_label'), self.folder_section)
+        self.folder_header_lbl = QLabel(tr("save_directory_label"), self.folder_section)
         f_hdr_font = QFont()
         f_hdr_font.setPointSize(10)
         f_hdr_font.setBold(True)
@@ -321,7 +330,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.folder_path_input.setFixedHeight(34)
         folder_row.addWidget(self.folder_path_input, stretch=1)
 
-        self.folder_change_btn = QPushButton(tr('btn_change_folder'), self.folder_section)
+        self.folder_change_btn = QPushButton(tr("btn_change_folder"), self.folder_section)
         self.folder_change_btn.setObjectName("FolderChangeBtn")
         self.folder_change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.folder_change_btn.setFixedHeight(34)
@@ -351,7 +360,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         controls_layout.addStretch()
 
-        self.cancel_btn = QPushButton(tr('btn_cancel'), self.hero_card)
+        self.cancel_btn = QPushButton(tr("btn_cancel"), self.hero_card)
         self.cancel_btn.setObjectName("btn_cancel_hero")
         self.cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.cancel_btn.setFixedHeight(38)
@@ -359,7 +368,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.cancel_btn.clicked.connect(self._on_cancel_clicked)
         controls_layout.addWidget(self.cancel_btn)
 
-        self.download_btn = QPushButton(tr('start_download'), self.hero_card)
+        self.download_btn = QPushButton(tr("start_download"), self.hero_card)
         self.download_btn.setObjectName("btn_download_hero")
         self.download_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.download_btn.setFixedHeight(38)
@@ -373,29 +382,36 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.update_theme()
 
     def _on_tab_changed(self, mode: str):
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         text_primary = "#f1f5f9" if is_dark else "#0f172a"
         if mode == "video":
             self.tab_video_btn.setChecked(True)
             self.tab_audio_btn.setChecked(False)
-            self.quality_section_header.setText(tr('choose_video_quality'))
-            self.quality_header_icon.setPixmap(get_colored_icon("assets/icons/clapperboard.svg", text_primary).pixmap(16, 16))
+            self.quality_section_header.setText(tr("choose_video_quality"))
+            self.quality_header_icon.setPixmap(
+                get_colored_icon("assets/icons/clapperboard.svg", text_primary).pixmap(16, 16)
+            )
         else:
             self.tab_video_btn.setChecked(False)
             self.tab_audio_btn.setChecked(True)
-            self.quality_section_header.setText(tr('choose_audio_quality'))
-            self.quality_header_icon.setPixmap(get_colored_icon("assets/icons/music.svg", text_primary).pixmap(16, 16))
+            self.quality_section_header.setText(tr("choose_audio_quality"))
+            self.quality_header_icon.setPixmap(
+                get_colored_icon("assets/icons/music.svg", text_primary).pixmap(16, 16)
+            )
         self.quality_grid.set_mode(mode)
         self._apply_tab_styles()
 
     def _on_quality_tile_selected(self, global_idx, fmt_info):
         self._current_selected_format = fmt_info
         from gui.components.quality_tiles import parse_format_size, parse_format_title
+
         title_name = parse_format_title(fmt_info)
         size_str = parse_format_size(fmt_info)
-        badge_prefix = tr('selected_quality_badge')
+        badge_prefix = tr("selected_quality_badge")
         accent = self.main_app.theme_manager.get_accent_hex()
-        self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14))
+        self.badge_icon_lbl.setPixmap(
+            get_colored_icon("assets/icons/sparkles.svg", accent).pixmap(14, 14)
+        )
         self.badge_icon_lbl.show()
         if size_str and size_str != tr("size_unknown") and "Unknown" not in size_str:
             badge_text = f"{badge_prefix} {title_name} (~{size_str})"
@@ -419,34 +435,39 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 self.save_format_preference()
 
     def _on_change_folder_clicked(self):
-        current_dir = self.main_app.last_save_dir or os.path.join(os.path.expanduser("~"), "Downloads")
+        current_dir = self.main_app.last_save_dir or os.path.join(
+            os.path.expanduser("~"), "Downloads"
+        )
         new_dir = QFileDialog.getExistingDirectory(self, tr("dialog_save_media_as"), current_dir)
         if new_dir:
             self.main_app.last_save_dir = new_dir
             self.folder_path_input.setText(new_dir)
             self.folder_path_input.setToolTip(new_dir)
-            if hasattr(self.main_app, 'save_settings'):
+            if hasattr(self.main_app, "save_settings"):
                 self.main_app.save_settings(new_dir)
 
     def _on_rename_clicked(self):
         from PyQt6.QtWidgets import QInputDialog, QLineEdit
+
         current_title = self.title_label.text().strip() or self.clean_title
         new_title, ok = QInputDialog.getText(
             self,
             tr("rename_dialog_title"),
             tr("rename_dialog_prompt"),
             QLineEdit.EchoMode.Normal,
-            current_title
+            current_title,
         )
         if ok and new_title.strip():
             cleaned_text = new_title.strip()
             self.title_label.setText(cleaned_text)
             self.title_label.setToolTip(cleaned_text)
             self.clean_title = clean_and_shorten_title(cleaned_text)
-            if hasattr(self.main_app, 'page_search'):
+            if hasattr(self.main_app, "page_search"):
                 self.main_app.page_search.clean_title = self.clean_title
 
-    def populate(self, title, duration_secs, image_data, format_list, subtitles_dict, extra_info=None):
+    def populate(
+        self, title, duration_secs, image_data, format_list, subtitles_dict, extra_info=None
+    ):
         self.thumbnail_url = (extra_info or {}).get("thumbnail_url")
         self.clean_title = clean_and_shorten_title(title)
         self._format_list = format_list
@@ -454,16 +475,18 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.title_label.setText(title)
         self.title_label.setToolTip(title)
 
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         sec_color = "#94a3b8" if is_dark else "#64748b"
 
         if extra_info:
-            uploader = extra_info.get('uploader', '')
-            view_count = extra_info.get('view_count')
-            upload_date = extra_info.get('upload_date', '')
+            uploader = extra_info.get("uploader", "")
+            view_count = extra_info.get("view_count")
+            upload_date = extra_info.get("upload_date", "")
 
             if uploader:
-                self.channel_icon_lbl.setPixmap(get_colored_icon("assets/icons/user.svg", sec_color).pixmap(14, 14))
+                self.channel_icon_lbl.setPixmap(
+                    get_colored_icon("assets/icons/user.svg", sec_color).pixmap(14, 14)
+                )
                 self.channel_label.setText(uploader)
                 self.channel_icon_lbl.show()
                 self.channel_label.show()
@@ -476,7 +499,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
             if views_str:
                 self.views_sep_lbl.setVisible(bool(uploader))
-                self.views_icon_lbl.setPixmap(get_colored_icon("assets/icons/eye.svg", sec_color).pixmap(14, 14))
+                self.views_icon_lbl.setPixmap(
+                    get_colored_icon("assets/icons/eye.svg", sec_color).pixmap(14, 14)
+                )
                 self.views_label.setText(views_str)
                 self.views_icon_lbl.show()
                 self.views_label.show()
@@ -487,7 +512,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
             if date_str:
                 self.date_sep_lbl.setVisible(bool(uploader or views_str))
-                self.date_icon_lbl.setPixmap(get_colored_icon("assets/icons/calendar.svg", sec_color).pixmap(14, 14))
+                self.date_icon_lbl.setPixmap(
+                    get_colored_icon("assets/icons/calendar.svg", sec_color).pixmap(14, 14)
+                )
                 self.date_label.setText(date_str)
                 self.date_icon_lbl.show()
                 self.date_label.show()
@@ -521,10 +548,10 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.format_combo.blockSignals(True)
         self.format_combo.clear()
         for item in format_list:
-            if item.get('type') == 'separator':
+            if item.get("type") == "separator":
                 self.format_combo.insertSeparator(self.format_combo.count())
             else:
-                self.format_combo.addItem(item.get('label', ''), item.get('format_code', ''))
+                self.format_combo.addItem(item.get("label", ""), item.get("format_code", ""))
         self.format_combo.hide()
         self.format_combo.setEnabled(True)
         self.format_combo.blockSignals(False)
@@ -542,7 +569,11 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.folder_section.hide()
         else:
             self.folder_section.show()
-            current_dir = self.main_app.last_save_dir or mgr.get("custom_path") or os.path.join(os.path.expanduser("~"), "Downloads")
+            current_dir = (
+                self.main_app.last_save_dir
+                or mgr.get("custom_path")
+                or os.path.join(os.path.expanduser("~"), "Downloads")
+            )
             self.folder_path_input.setText(current_dir)
             self.folder_path_input.setToolTip(current_dir)
 
@@ -572,24 +603,28 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         else:
             self.thumb_label.show_loading()
 
-        is_dark = (self.main_app.theme_manager.get_actual_theme() == "dark")
+        is_dark = self.main_app.theme_manager.get_actual_theme() == "dark"
         sec_color = "#94a3b8" if is_dark else "#64748b"
 
         if extra_info:
-            uploader = extra_info.get('uploader', '')
+            uploader = extra_info.get("uploader", "")
             if uploader:
-                self.channel_icon_lbl.setPixmap(get_colored_icon("assets/icons/user.svg", sec_color).pixmap(14, 14))
+                self.channel_icon_lbl.setPixmap(
+                    get_colored_icon("assets/icons/user.svg", sec_color).pixmap(14, 14)
+                )
                 self.channel_label.setText(uploader)
                 self.channel_icon_lbl.show()
                 self.channel_label.show()
-            views_str = extra_info.get('view_count', '')
+            views_str = extra_info.get("view_count", "")
             if views_str:
                 self.views_sep_lbl.setVisible(bool(uploader))
-                self.views_icon_lbl.setPixmap(get_colored_icon("assets/icons/eye.svg", sec_color).pixmap(14, 14))
+                self.views_icon_lbl.setPixmap(
+                    get_colored_icon("assets/icons/eye.svg", sec_color).pixmap(14, 14)
+                )
                 self.views_label.setText(str(views_str))
                 self.views_icon_lbl.show()
                 self.views_label.show()
-            dur = extra_info.get('duration')
+            dur = extra_info.get("duration")
             if dur:
                 m, s = divmod(dur or 0, 60)
                 h, m = divmod(m, 60)
@@ -597,7 +632,9 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 self.thumb_label.set_duration_text(self.duration_str)
 
         accent = self.main_app.theme_manager.get_accent_hex()
-        self.badge_icon_lbl.setPixmap(get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14))
+        self.badge_icon_lbl.setPixmap(
+            get_colored_icon("assets/icons/hourglass.svg", accent).pixmap(14, 14)
+        )
         self.badge_icon_lbl.show()
         self.quality_badge_lbl.setText(tr("search_loading_formats"))
         self.download_btn.setEnabled(False)
@@ -620,7 +657,11 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.folder_section.hide()
         else:
             self.folder_section.show()
-            current_dir = self.main_app.last_save_dir or mgr.get("custom_path") or os.path.join(os.path.expanduser("~"), "Downloads")
+            current_dir = (
+                self.main_app.last_save_dir
+                or mgr.get("custom_path")
+                or os.path.join(os.path.expanduser("~"), "Downloads")
+            )
             self.folder_path_input.setText(current_dir)
             self.folder_path_input.setToolTip(current_dir)
 
@@ -641,7 +682,8 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             return
 
         filtered = {
-            lang: info for lang, info in subtitles_dict.items()
+            lang: info
+            for lang, info in subtitles_dict.items()
             if "live_chat" not in lang.lower() and "chat" not in lang.lower()
         }
         if not filtered:
@@ -653,7 +695,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         secondary_lang = self.main_app.settings_manager.get("secondary_sub_lang", "en")
 
         def get_lang_priority(lang_code):
-            base = lang_code.split('-')[0].lower()
+            base = lang_code.split("-")[0].lower()
             if base == primary_lang.lower():
                 return 0
             elif base == secondary_lang.lower():
@@ -663,10 +705,10 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         manual_subs, original_auto_subs, other_auto_subs = [], [], []
         for lang_code, s_info in filtered.items():
             is_orig = "-orig" in lang_code.lower() or "-original" in lang_code.lower()
-            stype = s_info.get('type', 'Manual') if isinstance(s_info, dict) else 'Manual'
-            if stype == 'Manual':
+            stype = s_info.get("type", "Manual") if isinstance(s_info, dict) else "Manual"
+            if stype == "Manual":
                 manual_subs.append((lang_code, s_info))
-            elif stype == 'Auto' and is_orig:
+            elif stype == "Auto" and is_orig:
                 original_auto_subs.append((lang_code, s_info))
             else:
                 other_auto_subs.append((lang_code, s_info))
@@ -678,16 +720,16 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         # First option: None
         cancel_icon = get_colored_icon("assets/icons/cancel.svg", "#ef4444")
-        self.sub_combo.addItem(cancel_icon, tr('none_subtitle'), "")
+        self.sub_combo.addItem(cancel_icon, tr("none_subtitle"), "")
 
         globe_icon = get_colored_icon("assets/icons/globe.svg", "#3b82f6")
         best_match_idx = -1
         all_subs = top_group + bottom_group
         for idx, (lang_code, s_info) in enumerate(all_subs, start=1):
             is_orig = "-orig" in lang_code.lower() or "-original" in lang_code.lower()
-            type_val = s_info.get('type', 'Manual') if isinstance(s_info, dict) else 'Manual'
-            code_val = s_info.get('code', lang_code) if isinstance(s_info, dict) else lang_code
-            type_tag = tr("manual_tag") if type_val == 'Manual' else tr("auto_tag")
+            type_val = s_info.get("type", "Manual") if isinstance(s_info, dict) else "Manual"
+            code_val = s_info.get("code", lang_code) if isinstance(s_info, dict) else lang_code
+            type_tag = tr("manual_tag") if type_val == "Manual" else tr("auto_tag")
             if is_orig:
                 type_str = f"{tr('original_tag')} - {type_tag}"
             else:
@@ -696,7 +738,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             label = f"{lang_name} ({type_str})"
             self.sub_combo.addItem(globe_icon, label, code_val)
 
-            base = lang_code.split('-')[0].lower()
+            base = lang_code.split("-")[0].lower()
             if best_match_idx == -1 and base == primary_lang.lower():
                 best_match_idx = idx
 
@@ -719,7 +761,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
         self.sub_combo.blockSignals(True)
         self.sub_combo.clear()
         cancel_icon = get_colored_icon("assets/icons/cancel.svg", "#ef4444")
-        self.sub_combo.addItem(cancel_icon, tr('no_subtitles_found'), "")
+        self.sub_combo.addItem(cancel_icon, tr("no_subtitles_found"), "")
         self.sub_combo.setEnabled(False)
         self.sub_cb.setChecked(False)
         self.sub_combo.blockSignals(False)
@@ -760,31 +802,33 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
 
         self.sub_combo.setStyleSheet(f"""
             QComboBox {{
-                background-color: {'#080e1b' if is_dark else '#f8fafc'};
-                color: {'#f1f5f9' if is_dark else '#0f172a'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
+                background-color: {"#080e1b" if is_dark else "#f8fafc"};
+                color: {"#f1f5f9" if is_dark else "#0f172a"};
+                border: 1px solid {"#1e293b" if is_dark else "#cbd5e1"};
                 border-radius: 8px;
                 padding: 6px 14px;
                 font-size: 13px;
             }}
             QComboBox:hover {{
-                border-color: {'#334155' if is_dark else '#94a3b8'};
+                border-color: {"#334155" if is_dark else "#94a3b8"};
             }}
             QComboBox:disabled {{
-                background-color: {'#060a14' if is_dark else '#f1f5f9'};
-                color: {'#475569' if is_dark else '#94a3b8'};
-                border-color: {'#151f30' if is_dark else '#e2e8f0'};
+                background-color: {"#060a14" if is_dark else "#f1f5f9"};
+                color: {"#475569" if is_dark else "#94a3b8"};
+                border-color: {"#151f30" if is_dark else "#e2e8f0"};
             }}
             QComboBox QAbstractItemView {{
-                background-color: {'#0d1527' if is_dark else '#ffffff'};
-                color: {'#f1f5f9' if is_dark else '#0f172a'};
-                border: 1px solid {'#1e293b' if is_dark else '#cbd5e1'};
-                selection-background-color: {'#1e293b' if is_dark else '#e2e8f0'};
-                selection-color: {'#ffffff' if is_dark else '#0f172a'};
+                background-color: {"#0d1527" if is_dark else "#ffffff"};
+                color: {"#f1f5f9" if is_dark else "#0f172a"};
+                border: 1px solid {"#1e293b" if is_dark else "#cbd5e1"};
+                selection-background-color: {"#1e293b" if is_dark else "#e2e8f0"};
+                selection-color: {"#ffffff" if is_dark else "#0f172a"};
             }}
         """)
 
-        self.channel_label.setStyleSheet(f"color: {text_secondary}; font-weight: bold; font-size: 12px;")
+        self.channel_label.setStyleSheet(
+            f"color: {text_secondary}; font-weight: bold; font-size: 12px;"
+        )
         self.views_sep_lbl.setStyleSheet(f"color: {text_secondary}; font-weight: bold;")
         self.views_label.setStyleSheet(f"color: {text_secondary}; font-size: 11px;")
         self.date_sep_lbl.setStyleSheet(f"color: {text_secondary}; font-weight: bold;")
@@ -820,11 +864,11 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             )
 
     def get_selected_sub_lang(self):
-        if hasattr(self, 'sub_combo') and self.sub_combo.isEnabled():
+        if hasattr(self, "sub_combo") and self.sub_combo.isEnabled():
             code = self.sub_combo.currentData()
             if code:
                 return code
-        if hasattr(self, 'sub_cb') and self.sub_cb.isChecked():
+        if hasattr(self, "sub_cb") and self.sub_cb.isChecked():
             return self.sub_combo.currentData()
         return None
 

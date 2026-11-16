@@ -31,7 +31,9 @@ class TestUtilsArchitecture(unittest.TestCase):
                     if root in forbidden_roots:
                         violations.append(f"{path.relative_to(ROOT)}:{node.lineno}: {module}")
 
-        self.assertEqual(violations, [], "Utility layer has outward dependencies:\n" + "\n".join(violations))
+        self.assertEqual(
+            violations, [], "Utility layer has outward dependencies:\n" + "\n".join(violations)
+        )
 
     def test_download_domain_logic_is_not_kept_in_utils(self):
         misplaced_modules = (
@@ -71,21 +73,34 @@ class TestUtilsArchitecture(unittest.TestCase):
     def test_mixed_helpers_module_has_been_removed(self):
         self.assertFalse((ROOT / "utils/helpers.py").exists())
         legacy_module = "utils" + "." + "helpers"
-        for path in (ROOT / "app", ROOT / "core", ROOT / "gui", ROOT / "managers", ROOT / "services", ROOT / "utils"):
+        for path in (
+            ROOT / "app",
+            ROOT / "core",
+            ROOT / "gui",
+            ROOT / "managers",
+            ROOT / "services",
+            ROOT / "utils",
+        ):
             for source in path.rglob("*.py"):
                 tree = ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
                 for node in ast.walk(tree):
                     if isinstance(node, ast.ImportFrom):
                         self.assertNotEqual(node.module, legacy_module, str(source))
                     elif isinstance(node, ast.Import):
-                        self.assertFalse(any(alias.name == legacy_module for alias in node.names), str(source))
+                        self.assertFalse(
+                            any(alias.name == legacy_module for alias in node.names), str(source)
+                        )
 
     def test_helper_responsibilities_live_in_focused_modules(self):
         expected = {
             "paths.py": {"resource_path", "get_data_path", "get_app_root_dir"},
             "formatting.py": {"format_bytes", "parse_eta_seconds", "clean_and_shorten_title"},
             "subtitles.py": {"resolve_best_subtitle", "get_full_language_name", "convert_to_lrc"},
-            "platform.py": {"detect_system_theme", "open_file_or_folder", "trim_working_set_memory"},
+            "platform.py": {
+                "detect_system_theme",
+                "open_file_or_folder",
+                "trim_working_set_memory",
+            },
         }
         for filename, functions in expected.items():
             tree = ast.parse((ROOT / "utils" / filename).read_text(encoding="utf-8"))
@@ -101,7 +116,9 @@ class TestUtilsArchitecture(unittest.TestCase):
 
         previous_language = locales.lang
         try:
-            with patch.object(builtins, "open", side_effect=AssertionError("locale import must not read files")):
+            with patch.object(
+                builtins, "open", side_effect=AssertionError("locale import must not read files")
+            ):
                 importlib.reload(locales)
             self.assertEqual(locales.lang, "en")
             self.assertEqual(locales.tr("nav_home"), locales.LANGUAGE_CATALOGS["en"]["nav_home"])
@@ -111,21 +128,27 @@ class TestUtilsArchitecture(unittest.TestCase):
     def test_system_language_falls_back_to_environment_locale(self):
         from utils.locales import resolve_lang
 
-        with patch("utils.locales.locale.getlocale", return_value=(None, None)), patch.dict(
-            os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "ar_EG.UTF-8"}
+        with (
+            patch("utils.locales.locale.getlocale", return_value=(None, None)),
+            patch.dict(os.environ, {"LC_ALL": "", "LC_MESSAGES": "", "LANG": "ar_EG.UTF-8"}),
         ):
             self.assertEqual(resolve_lang("system"), "ar")
 
     def test_bootstrap_activates_saved_language_before_importing_gui(self):
         tree = ast.parse((ROOT / "app/bootstrap.py").read_text(encoding="utf-8"))
         run_mode = next(
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "run_main_app_mode"
         )
         locale_activation_line = None
         gui_import_line = None
         for node in ast.walk(run_mode):
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "set_current_language":
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "set_current_language"
+            ):
                 locale_activation_line = node.lineno
             if isinstance(node, ast.ImportFrom) and node.module == "gui.main_window":
                 gui_import_line = node.lineno

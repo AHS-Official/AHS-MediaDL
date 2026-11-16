@@ -68,11 +68,7 @@ class SearchResultsController:
         page.load_more_spinner.hide()
 
         button_index = page.search_results_layout.indexOf(page.load_more_btn)
-        insert_index = (
-            button_index
-            if button_index != -1
-            else page.search_results_layout.count()
-        )
+        insert_index = button_index if button_index != -1 else page.search_results_layout.count()
 
         for offset, entry in enumerate(results):
             card = SearchResultCard(
@@ -95,9 +91,7 @@ class SearchResultsController:
 
             thumbnail = entry.get("thumbnail") or entry.get("id")
             if thumbnail:
-                self._thumb_queue.append(
-                    (self._thumb_generation, start_index + offset, thumbnail)
-                )
+                self._thumb_queue.append((self._thumb_generation, start_index + offset, thumbnail))
 
         self.schedule_thumbnails()
 
@@ -116,10 +110,7 @@ class SearchResultsController:
     def schedule_thumbnails(self):
         """Keep at most four thumbnail runnables active at the same time."""
         page = self.page
-        while (
-            self._thumb_queue
-            and len(self._thumb_runnables) < self.MAX_ACTIVE_THUMBNAIL_REQUESTS
-        ):
+        while self._thumb_queue and len(self._thumb_runnables) < self.MAX_ACTIVE_THUMBNAIL_REQUESTS:
             generation, index, thumbnail = self._thumb_queue.popleft()
             if generation != self._thumb_generation:
                 continue
