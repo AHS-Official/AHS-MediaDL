@@ -191,7 +191,7 @@ class QualitySelectionDialog(QDialog):
             self.loading_widget.show()
 
     def start_inspection(self):
-        from services.yt_dlp_service import InspectWorker
+        from gui.workers.yt_dlp_workers import InspectWorker
         self.inspect_worker = InspectWorker(self.url, settings=self.main_app.settings_manager)
         self.inspect_worker.result_signal.connect(self.on_inspect_success)
         self.inspect_worker.playlist_signal.connect(self.on_playlist_detected)
@@ -509,7 +509,7 @@ class PlaylistSelectionDialog(QDialog):
             self.loading_widget.show()
 
     def start_inspection(self):
-        from services.yt_dlp_service import InspectWorker
+        from gui.workers.yt_dlp_workers import InspectWorker
         self.inspect_worker = InspectWorker(self.url, settings=self.main_app.settings_manager)
         self.inspect_worker.playlist_signal.connect(self.on_inspect_success)
         self.inspect_worker.result_signal.connect(self.on_single_video_detected)

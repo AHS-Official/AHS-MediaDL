@@ -784,7 +784,7 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin):
         if not self._show_playlist_thumbnails:
             return
 
-        from services.yt_dlp_service import ThumbnailRunnable
+        from gui.workers.yt_dlp_workers import ThumbnailRunnable
 
         while self._thumb_queue and len(self._thumb_runnables) < self._max_thumbnail_requests:
             index = self._thumb_queue.pop(0)

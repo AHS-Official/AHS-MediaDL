@@ -183,6 +183,69 @@ class TestArchitectureBoundaries(unittest.TestCase):
         )
         self.assertNotIn("card", {node.id for node in ast.walk(manager) if isinstance(node, ast.Name)})
 
+    def test_core_and_services_are_qt_free(self):
+        for layer in ("core", "services"):
+            for path in (ROOT / layer).rglob("*.py"):
+                modules = imported_modules(path)
+                self.assertFalse(
+                    any(name == "PyQt6" or name.startswith("PyQt6.") for name in modules),
+                    f"{path.relative_to(ROOT)} imports Qt directly",
+                )
+
+    def test_qt_workers_are_owned_by_gui_workers_layer(self):
+        download_worker = ROOT / "gui/workers/download_worker.py"
+        ytdlp_workers = ROOT / "gui/workers/yt_dlp_workers.py"
+        self.assertTrue(download_worker.is_file())
+        self.assertTrue(ytdlp_workers.is_file())
+        self.assertFalse((ROOT / "core/downloader.py").exists())
+
+        worker_source = ytdlp_workers.read_text(encoding="utf-8")
+        for class_name in ("ThumbnailRunnable", "SearchWorker", "SingleInspectRunnable", "InspectWorker"):
+            self.assertIn(f"class {class_name}", worker_source)
+
+        for path in (ROOT / "core").rglob("*.py"):
+            source = path.read_text(encoding="utf-8")
+            self.assertNotIn("class DownloadWorker", source)
+        service_source = (ROOT / "services/yt_dlp_service.py").read_text(encoding="utf-8")
+        for class_name in ("ThumbnailRunnable", "SearchWorker", "SingleInspectRunnable", "InspectWorker"):
+            self.assertNotIn(f"class {class_name}", service_source)
+
+    def test_download_manager_uses_an_injected_worker_factory(self):
+        path = ROOT / "managers/download_manager.py"
+        source = path.read_text(encoding="utf-8")
+        modules = imported_modules(path)
+        self.assertNotIn("core.downloader", modules)
+        self.assertNotIn("gui.workers.download_worker", modules)
+        tree = ast.parse(source, filename=str(path))
+        manager = next(
+            node for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "DownloadManager"
+        )
+        initializer = next(
+            node for node in manager.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+        )
+        self.assertIn("worker_factory", {arg.arg for arg in initializer.args.kwonlyargs})
+        self.assertIn("self.worker_factory(", source)
+
+    def test_qt_free_core_and_services_can_be_imported_without_workers(self):
+        # Importing service functions must not require PyQt6. This is deliberately
+        # a runtime check in addition to the AST boundary checks above.
+        from services import yt_dlp_service
+        from core import ffmpeg_handler
+
+        self.assertTrue(callable(yt_dlp_service.run_ytdlp_json))
+        self.assertTrue(callable(yt_dlp_service.run_ytdlp_json_stream))
+        self.assertTrue(callable(ffmpeg_handler.get_ffmpeg_path))
+
+    def test_application_injects_the_download_worker_factory(self):
+        main_window_source = (ROOT / "gui/main_window.py").read_text(encoding="utf-8")
+        self.assertIn("from gui.workers.download_worker import DownloadWorker", main_window_source)
+        self.assertIn("worker_factory=DownloadWorker", main_window_source)
+
+        controller_source = (ROOT / "gui/controllers/download_controller.py").read_text(encoding="utf-8")
+        self.assertIn("from gui.workers.download_worker import DownloadWorker", controller_source)
+
 
 if __name__ == "__main__":
     unittest.main()

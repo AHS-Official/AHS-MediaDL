@@ -4,11 +4,7 @@ import subprocess
 import unittest
 from unittest.mock import Mock, call, patch
 
-try:
-    from services.yt_dlp_service import run_ytdlp_json
-    PYQT6_AVAILABLE = True
-except ImportError:
-    PYQT6_AVAILABLE = False
+from services.yt_dlp_service import run_ytdlp_json
 
 
 class _SettingsStub:
@@ -16,10 +12,7 @@ class _SettingsStub:
         return default
 
 
-@unittest.skipUnless(
-    PYQT6_AVAILABLE and os.name == "posix",
-    "PyQt6 and POSIX process groups are required",
-)
+@unittest.skipUnless(os.name == "posix", "POSIX process groups are required")
 class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
     def _run_service(self, process, cancel_check):
         with patch(

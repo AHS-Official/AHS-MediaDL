@@ -8,7 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PyQt6.QtWidgets import QApplication
-    from core.downloader import DownloadWorker
+    from gui.workers.download_worker import DownloadWorker
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -57,8 +57,8 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         received = []
         worker.thumb_loaded_signal.connect(received.append)
 
-        with patch("core.downloader.run_ytdlp_json") as extract, patch(
-            "core.downloader.urllib.request.urlopen",
+        with patch("gui.workers.download_worker.run_ytdlp_json") as extract, patch(
+            "gui.workers.download_worker.urllib.request.urlopen",
             return_value=FakeResponse(b"thumbnail-bytes"),
         ) as open_url:
             worker._execute_download([], "Video")
@@ -74,10 +74,10 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         worker.thumb_loaded_signal.connect(received.append)
 
         with patch(
-            "core.downloader.run_ytdlp_json",
+            "gui.workers.download_worker.run_ytdlp_json",
             return_value={"thumbnail": "https://img.example.test/fallback.jpg"},
         ) as extract, patch(
-            "core.downloader.urllib.request.urlopen",
+            "gui.workers.download_worker.urllib.request.urlopen",
             return_value=FakeResponse(b"fallback-bytes"),
         ) as open_url:
             worker._execute_download([], "Video")
@@ -92,8 +92,8 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
     def test_protocol_relative_thumbnail_url_is_normalized_without_extraction(self):
         worker = self._make_worker("//img.example.test/video.jpg")
 
-        with patch("core.downloader.run_ytdlp_json") as extract, patch(
-            "core.downloader.urllib.request.urlopen",
+        with patch("gui.workers.download_worker.run_ytdlp_json") as extract, patch(
+            "gui.workers.download_worker.urllib.request.urlopen",
             return_value=FakeResponse(b"thumbnail-bytes"),
         ) as open_url:
             worker._execute_download([], "Video")
@@ -113,7 +113,7 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         thumbnail_url = "https://img.example.test/from-metadata.jpg"
 
         with patch("gui.components.cards.DownloadCard", return_value=card), patch(
-            "core.downloader.DownloadWorker"
+            "gui.workers.download_worker.DownloadWorker"
         ) as worker_factory:
             DownloadController(app).create_download_card(
                 url="https://example.test/video",

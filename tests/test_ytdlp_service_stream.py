@@ -10,9 +10,11 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from services.yt_dlp_service import run_ytdlp_json_stream
+
 try:
     from PyQt6.QtWidgets import QApplication
-    from services.yt_dlp_service import InspectWorker, run_ytdlp_json_stream
+    from gui.workers.yt_dlp_workers import InspectWorker
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -26,7 +28,6 @@ class _SettingsStub:
         return self.values.get(key, default)
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for yt-dlp service tests")
 class TestYtDlpJsonStream(unittest.TestCase):
     def _run_python_script(self, script, on_item, cancel_check=None):
         with (
@@ -145,8 +146,8 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def _run_worker(self, worker, streamed_items, show_thumbnails=False, fallback=None):
-        stream = patch("services.yt_dlp_service.run_ytdlp_json_stream")
-        legacy = patch("services.yt_dlp_service.run_ytdlp_json", return_value=fallback)
+        stream = patch("gui.workers.yt_dlp_workers.run_ytdlp_json_stream")
+        legacy = patch("gui.workers.yt_dlp_workers.run_ytdlp_json", return_value=fallback)
         stream_mock = stream.start()
         legacy_mock = legacy.start()
         worker.settings = _SettingsStub(

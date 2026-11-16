@@ -137,7 +137,7 @@ class TestGlobalProgressRefresh(unittest.TestCase):
         settings = MagicMock()
         settings.get.return_value = "3"
         network = MagicMock()
-        manager = DownloadManager(settings, network)
+        manager = DownloadManager(settings, network, worker_factory=FakeWorker)
         worker = FakeWorker()
         worker.save_path = "/tmp/global-progress-test.mp4"
         received = []

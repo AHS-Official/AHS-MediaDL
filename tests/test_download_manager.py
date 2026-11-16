@@ -107,7 +107,7 @@ class TestDownloadManager(unittest.TestCase):
         self.mock_settings.get.return_value = "3"
         self.mock_network = MagicMock()
 
-        self.dm = DownloadManager(self.mock_settings, self.mock_network)
+        self.dm = DownloadManager(self.mock_settings, self.mock_network, worker_factory=FakeWorker)
 
     def test_max_concurrent_custom(self):
         self.mock_settings.get.side_effect = lambda key, default=None: {
@@ -251,7 +251,7 @@ class TestDownloadManager(unittest.TestCase):
 
     def _make_manager_with_fake_network(self, is_connected=True):
         network = FakeNetworkManager(is_connected=is_connected)
-        manager = DownloadManager(self.mock_settings, network)
+        manager = DownloadManager(self.mock_settings, network, worker_factory=FakeWorker)
         return manager, network
 
     def _finish_worker_with_connection_error(self, manager, worker):

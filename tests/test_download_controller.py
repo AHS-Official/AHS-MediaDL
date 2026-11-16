@@ -44,7 +44,7 @@ class TestDownloadController(unittest.TestCase):
         card_module = ModuleType("gui.components.cards")
         card_module.DownloadCard = FakeDownloadCard
 
-        downloader_module = ModuleType("core.downloader")
+        downloader_module = ModuleType("gui.workers.download_worker")
         downloader_module.DownloadWorker = MagicMock(name="DownloadWorker")
         app = MagicMock()
         controller = DownloadController(app)
@@ -53,7 +53,7 @@ class TestDownloadController(unittest.TestCase):
             "sys.modules",
             {
                 "gui.components.cards": card_module,
-                "core.downloader": downloader_module,
+                "gui.workers.download_worker": downloader_module,
             },
         ):
             card, worker = controller.create_download_card(

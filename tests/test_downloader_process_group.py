@@ -6,7 +6,7 @@ from unittest.mock import Mock, call, patch
 
 try:
     from PyQt6.QtWidgets import QApplication
-    from core.downloader import DownloadWorker
+    from gui.workers.download_worker import DownloadWorker
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -29,8 +29,8 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             settings=_SettingsStub(),
         )
 
-    @patch("core.downloader.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
-    @patch("core.downloader.subprocess.Popen")
+    @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
+    @patch("gui.workers.download_worker.subprocess.Popen")
     def test_download_process_starts_in_a_new_session(self, popen, _get_binary):
         process = Mock()
         process.stdout = io.StringIO("")
@@ -41,7 +41,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
 
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
-    @patch("core.downloader.os.killpg")
+    @patch("gui.workers.download_worker.os.killpg")
     def test_cancel_signals_group_even_if_group_leader_already_exited(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 24680
@@ -63,9 +63,9 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             ],
         )
 
-    @patch("core.downloader.time.sleep")
-    @patch("core.downloader.time.monotonic")
-    @patch("core.downloader.os.killpg")
+    @patch("gui.workers.download_worker.time.sleep")
+    @patch("gui.workers.download_worker.time.monotonic")
+    @patch("gui.workers.download_worker.os.killpg")
     def test_cancel_escalates_to_sigkill_when_group_does_not_exit(
         self, killpg, monotonic, sleep
     ):
@@ -83,7 +83,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
         self.assertIn(call(13579, signal.SIGTERM), killpg.call_args_list)
         self.assertIn(call(13579, signal.SIGKILL), killpg.call_args_list)
 
-    @patch("core.downloader.os.killpg")
+    @patch("gui.workers.download_worker.os.killpg")
     def test_pause_and_resume_group_if_original_leader_exited(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 11224
@@ -100,7 +100,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             ],
         )
 
-    @patch("core.downloader.os.killpg")
+    @patch("gui.workers.download_worker.os.killpg")
     def test_pause_and_resume_signal_the_whole_process_group(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 11223

@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 try:
     from PyQt6.QtWidgets import QApplication
-    from services.yt_dlp_service import InspectWorker, SingleInspectRunnable
+    from gui.workers.yt_dlp_workers import InspectWorker, SingleInspectRunnable
     PYQT6_AVAILABLE = True
 except ImportError:
     PYQT6_AVAILABLE = False
@@ -26,7 +26,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
         info = {"id": "video-1", "title": "Example", "duration": 42}
         settings = _SettingsStub()
 
-        with patch("services.yt_dlp_service.run_ytdlp_json", return_value=info) as run_json:
+        with patch("gui.workers.yt_dlp_workers.run_ytdlp_json", return_value=info) as run_json:
             runnable = SingleInspectRunnable(
                 3, "dl: https://example.test/video", callback, cancel_check, settings=settings
             )
@@ -43,7 +43,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
 
     def test_pre_cancelled_runnable_does_not_start_ytdlp(self):
         callback = Mock()
-        with patch("services.yt_dlp_service.run_ytdlp_json") as run_json:
+        with patch("gui.workers.yt_dlp_workers.run_ytdlp_json") as run_json:
             runnable = SingleInspectRunnable(
                 0, "https://example.test/video", callback, lambda: True, settings=_SettingsStub()
             )
@@ -61,7 +61,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
             raise Exception("CANCELLED")
 
         with patch(
-            "services.yt_dlp_service.run_ytdlp_json",
+            "gui.workers.yt_dlp_workers.run_ytdlp_json",
             side_effect=cancel_during_inspection,
         ):
             runnable = SingleInspectRunnable(
@@ -78,7 +78,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
     def test_regular_inspection_error_keeps_failure_callback(self):
         callback = Mock()
         with patch(
-            "services.yt_dlp_service.run_ytdlp_json",
+            "gui.workers.yt_dlp_workers.run_ytdlp_json",
             side_effect=RuntimeError("network error"),
         ):
             runnable = SingleInspectRunnable(
@@ -127,8 +127,8 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
                     runnable.run()
 
         with (
-            patch("services.yt_dlp_service.QThreadPool", CancellingThreadPool),
-            patch("services.yt_dlp_service.run_ytdlp_json") as run_json,
+            patch("gui.workers.yt_dlp_workers.QThreadPool", CancellingThreadPool),
+            patch("gui.workers.yt_dlp_workers.run_ytdlp_json") as run_json,
         ):
             worker.run()
 

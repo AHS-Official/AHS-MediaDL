@@ -1,7 +1,6 @@
 import os
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6 import sip
-from core.downloader import DownloadWorker
 from utils.download_queue import take_next_startable_worker
 
 class DownloadManager(QObject):
@@ -12,10 +11,11 @@ class DownloadManager(QObject):
     network_paused = pyqtSignal()
     network_resumed = pyqtSignal()
 
-    def __init__(self, settings_manager, network_manager):
+    def __init__(self, settings_manager, network_manager, *, worker_factory):
         super().__init__()
         self.settings = settings_manager
         self.network = network_manager
+        self.worker_factory = worker_factory
         self.active_workers = []
         self.waiting_workers = []
         self.zombie_workers = []
@@ -41,9 +41,8 @@ class DownloadManager(QObject):
 
     def restart_download(self, old_worker, url, format_code, save_path, sub_lang=None, is_playlist_sub=False, thumbnail_url=None):
         """
-        Safely cancels and detaches old_worker, creates a new DownloadWorker,
-        and enqueues it at the top of waiting_workers.
-        Returns the new DownloadWorker instance.
+        Safely cancels and detaches the old worker, creates a replacement
+        through the injected factory, and puts it at the front of the queue.
         """
         if old_worker and not sip.isdeleted(old_worker):
             self.remove_worker(old_worker)
@@ -75,7 +74,7 @@ class DownloadManager(QObject):
             except RuntimeError:
                 pass
 
-        worker = DownloadWorker(
+        worker = self.worker_factory(
             url, format_code, save_path, sub_lang, is_playlist_sub,
             thumbnail_url=thumbnail_url, settings=self.settings,
         )

@@ -71,15 +71,15 @@ class FakeSearchWorker(FakeWorker):
 class TestSearchWorkflowController(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        service_module = ModuleType("services.yt_dlp_service")
-        service_module.InspectWorker = FakeInspectWorker
-        service_module.SearchWorker = FakeSearchWorker
+        worker_module = ModuleType("gui.workers.yt_dlp_workers")
+        worker_module.InspectWorker = FakeInspectWorker
+        worker_module.SearchWorker = FakeSearchWorker
         source_path = ROOT / "gui/controllers/search_workflow_controller.py"
         spec = importlib.util.spec_from_file_location(
             "_ahs_test_search_workflow_controller", source_path
         )
         cls.module = importlib.util.module_from_spec(spec)
-        with patch.dict(sys.modules, {"services.yt_dlp_service": service_module}):
+        with patch.dict(sys.modules, {"gui.workers.yt_dlp_workers": worker_module}):
             spec.loader.exec_module(cls.module)
 
     def setUp(self):

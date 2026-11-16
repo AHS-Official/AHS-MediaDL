@@ -1,5 +1,4 @@
 import os
-import re
 import time
 import subprocess
 import urllib.request
@@ -11,7 +10,6 @@ from utils.locales import tr
 from utils.download_state import DownloadState
 from utils.helpers import (
     clean_ansi,
-    get_data_path,
     get_full_language_name,
     parse_eta_seconds,
     parse_speed_to_bps,

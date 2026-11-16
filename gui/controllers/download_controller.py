@@ -24,7 +24,7 @@ class DownloadController:
     ):
         """Create a download card and worker, connect them, and enqueue the worker."""
         from gui.components.cards import DownloadCard
-        from core.downloader import DownloadWorker
+        from gui.workers.download_worker import DownloadWorker
 
         main_app = self.main_app
 

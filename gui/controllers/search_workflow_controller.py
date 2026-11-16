@@ -1,6 +1,6 @@
 """Own search and URL-inspection workers and their lifecycle."""
 
-from services.yt_dlp_service import InspectWorker, SearchWorker
+from gui.workers.yt_dlp_workers import InspectWorker, SearchWorker
 
 
 class SearchWorkflowController:

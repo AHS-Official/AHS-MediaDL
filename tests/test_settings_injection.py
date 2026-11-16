@@ -30,7 +30,6 @@ def test_core_and_services_do_not_import_settings_manager():
 
 
 def test_ytdlp_cli_args_uses_injected_cookie_settings():
-    pytest.importorskip("PyQt6")
     from services.yt_dlp_service import get_ytdlp_cli_args
 
     settings = SettingsStub({"cookies_type": "chrome"})

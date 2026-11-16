@@ -29,6 +29,7 @@ class VideoDownloader(QWidget):
         from managers.history_manager import HistoryManager
         from managers.notification_manager import NotificationManager
         from managers.download_manager import DownloadManager
+        from gui.workers.download_worker import DownloadWorker
         from managers.network_manager import NetworkManager
 
         self.settings_manager = settings_manager or SettingsManager()
@@ -38,7 +39,9 @@ class VideoDownloader(QWidget):
         self.network_manager.start_polling(3000)
         self.history_manager = HistoryManager()
         self.notification_manager = NotificationManager(self.settings_manager)
-        self.download_manager = DownloadManager(self.settings_manager, self.network_manager)
+        self.download_manager = DownloadManager(
+            self.settings_manager, self.network_manager, worker_factory=DownloadWorker
+        )
         self.download_manager.worker_added.connect(self._on_global_worker_added)
 
         from gui.controllers.navigation_controller import NavigationController

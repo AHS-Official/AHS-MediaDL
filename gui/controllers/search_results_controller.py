@@ -5,7 +5,7 @@ from collections import deque
 from PyQt6.QtCore import QObject, QThreadPool, QTimer, Qt, pyqtSlot
 
 from gui.components.search_result_card import SearchResultCard
-from services.yt_dlp_service import ThumbnailRunnable
+from gui.workers.yt_dlp_workers import ThumbnailRunnable
 from utils.locales import tr
 
 
