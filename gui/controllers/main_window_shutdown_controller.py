@@ -168,8 +168,9 @@ class MainWindowShutdownController:
             and window._global_state_refresh_timer.isActive()
         ):
             window._global_state_refresh_timer.stop()
-        if hasattr(window, "_ipc_server"):
-            window._ipc_server.close()
+        ipc_server = getattr(window, "_ipc_server", None)
+        if ipc_server is not None:
+            ipc_server.close()
         if hasattr(window, "tray_icon"):
             window.tray_icon.hide()
 

@@ -3,8 +3,14 @@
 import os
 import sys
 import threading
+from typing import TypedDict
 
-_system_theme_cache = {"theme": None, "ts": 0.0}
+class _SystemThemeCache(TypedDict):
+    theme: str | None
+    ts: float
+
+
+_system_theme_cache: _SystemThemeCache = {"theme": None, "ts": 0.0}
 _system_theme_lock = threading.Lock()
 
 
@@ -21,8 +27,9 @@ def detect_system_theme() -> str:
     with _system_theme_lock:
         now = time.monotonic()
         # كاش لمدة 5 ثواني لتجنب بطء استدعاء gsettings المتكرر
-        if _system_theme_cache["theme"] and (now - _system_theme_cache["ts"] < 5.0):
-            return _system_theme_cache["theme"]
+        cached_theme = _system_theme_cache["theme"]
+        if cached_theme is not None and now - _system_theme_cache["ts"] < 5.0:
+            return cached_theme
 
         if sys.platform.startswith("linux"):
             is_dark = False

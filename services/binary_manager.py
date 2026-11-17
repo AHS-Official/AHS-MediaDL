@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+from typing import Any, cast
 
 from utils.locales import tr
 from utils.logger import logger
@@ -95,19 +96,20 @@ class BinaryManager:
             try:
                 import winreg
 
+                registry = cast(Any, winreg)
                 reg_paths = []
                 try:
-                    u_key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment")
-                    u_path, _ = winreg.QueryValueEx(u_key, "Path")
+                    u_key = registry.OpenKey(registry.HKEY_CURRENT_USER, r"Environment")
+                    u_path, _ = registry.QueryValueEx(u_key, "Path")
                     reg_paths.append(u_path)
                 except Exception:
                     pass
                 try:
-                    m_key = winreg.OpenKey(
-                        winreg.HKEY_LOCAL_MACHINE,
+                    m_key = registry.OpenKey(
+                        registry.HKEY_LOCAL_MACHINE,
                         r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
                     )
-                    m_path, _ = winreg.QueryValueEx(m_key, "Path")
+                    m_path, _ = registry.QueryValueEx(m_key, "Path")
                     reg_paths.append(m_path)
                 except Exception:
                     pass
@@ -155,11 +157,17 @@ class BinaryManager:
         if not bin_path or not os.path.exists(bin_path):
             return tr("tools_version_not_installed")
         try:
-            kwargs = {}
-            if sys.platform == "win32":
-                kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+            creationflags = (
+                int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if sys.platform == "win32"
+                else 0
+            )
             res = subprocess.run(
-                [bin_path, "--version"], capture_output=True, text=True, timeout=4, **kwargs
+                [bin_path, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                creationflags=creationflags,
             )
             out = res.stdout.strip() or res.stderr.strip()
             if out:
@@ -190,7 +198,7 @@ class BinaryManager:
         # Case 1: yt-dlp exists in OUR bin/ → try self-update on it only
         if os.path.isfile(bin_ytdlp_path):
             try:
-                creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
                 proc = subprocess.run(
                     [bin_ytdlp_path, "-U"],
                     capture_output=True,

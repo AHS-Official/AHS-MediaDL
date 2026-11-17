@@ -12,7 +12,7 @@ class ThemeManager:
         if settings is None:
             raise ValueError("ThemeManager requires a settings provider")
         self.settings = settings
-        self._current_override = None
+        self._current_override: str | None = None
 
     def set_theme_mode(self, mode: str | None) -> None:
         self._current_override = mode

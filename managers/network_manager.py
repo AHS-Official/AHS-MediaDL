@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 
 
 class _PingSignals(QObject):
-    result = pyqtSignal(bool)
+    # The runtime accepts this signal; the bundled stub incorrectly requires `arguments`.
+    result = pyqtSignal(bool)  # type: ignore[call-arg]
 
 
 class _PingRunnable(QRunnable):
@@ -38,9 +39,10 @@ class _PingRunnable(QRunnable):
 
 
 class NetworkManager(QObject):
-    connection_restored = pyqtSignal()
-    connection_lost = pyqtSignal()
-    status_changed = pyqtSignal(bool)
+    # Same PyQt6 stub defect as _PingSignals above.
+    connection_restored = pyqtSignal()  # type: ignore[call-arg]
+    connection_lost = pyqtSignal()  # type: ignore[call-arg]
+    status_changed = pyqtSignal(bool)  # type: ignore[call-arg]
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -129,7 +131,8 @@ class NetworkManager(QObject):
 class NetworkTracker(QObject):
     """Track application network usage using an injected settings provider."""
 
-    stats_updated = pyqtSignal(dict)
+    # Same PyQt6 stub defect as the other signal declarations.
+    stats_updated = pyqtSignal(dict)  # type: ignore[call-arg]
 
     def __init__(self, settings: MutableSettingsProvider):
         if settings is None:
@@ -147,7 +150,7 @@ class NetworkTracker(QObject):
         self.save_timer.timeout.connect(self._save_all_time_stats)
         self.save_timer.start(60000)
 
-        self.last_update_time = None
+        self.last_update_time: float | None = None
 
     def set_current_speed(self, speed_bps):
         """Called from main_window global timer (approx every 0.5s to 1s)"""

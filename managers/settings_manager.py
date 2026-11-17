@@ -12,7 +12,8 @@ from utils.paths import get_data_path
 
 
 class SettingsManager(QObject):
-    setting_changed = pyqtSignal(str, object)
+    # PyQt6 ships a stub that incorrectly makes the optional `arguments` parameter required.
+    setting_changed = pyqtSignal(str, object)  # type: ignore[call-arg]
 
     def __init__(self, parent=None):
         super().__init__(parent)

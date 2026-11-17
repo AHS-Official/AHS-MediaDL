@@ -7,12 +7,28 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from services.binary_manager import BinaryManager
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
+
+
+def _get_platform_popen_kwargs() -> dict[str, Any]:
+    """Return subprocess options required by the current operating system."""
+    if os.name == "nt":
+        windows_subprocess = cast(Any, subprocess)
+        startupinfo = windows_subprocess.STARTUPINFO()
+        startupinfo.dwFlags |= windows_subprocess.STARTF_USESHOWWINDOW
+        startupinfo.wShowWindow = windows_subprocess.SW_HIDE
+        return {
+            "startupinfo": startupinfo,
+            "creationflags": windows_subprocess.CREATE_NO_WINDOW,
+        }
+    if os.name == "posix":
+        return {"start_new_session": True}
+    return {}
 
 
 def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
@@ -125,25 +141,15 @@ def run_ytdlp_json(
 
     cmd = [ytdlp_path] + get_ytdlp_cli_args(settings) + extra_args + ["--dump-single-json"]
 
-    startupinfo = None
-    creationflags = 0
-    if os.name == "nt":
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startupinfo.wShowWindow = subprocess.SW_HIDE
-        creationflags = subprocess.CREATE_NO_WINDOW
-
-    proc = subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        startupinfo=startupinfo,
-        creationflags=creationflags,
-        **({"start_new_session": True} if os.name == "posix" else {}),
-    )
+    popen_kwargs: dict[str, Any] = {
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+    }
+    popen_kwargs.update(_get_platform_popen_kwargs())
+    proc = subprocess.Popen(cmd, **popen_kwargs)
 
     try:
         if cancel_check:
@@ -285,14 +291,6 @@ def run_ytdlp_json_stream(
 
     cmd = [ytdlp_path] + get_ytdlp_cli_args(settings) + extra_args + ["--dump-json"]
 
-    startupinfo = None
-    creationflags = 0
-    if os.name == "nt":
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startupinfo.wShowWindow = subprocess.SW_HIDE
-        creationflags = subprocess.CREATE_NO_WINDOW
-
     output_queue: queue.Queue = queue.Queue(maxsize=32)
     stop_reader = threading.Event()
     end_of_stream = object()
@@ -300,18 +298,16 @@ def run_ytdlp_json_stream(
     # Redirect stderr to a temporary file so a full stderr pipe can never block
     # yt-dlp. The file is read only if the process reports an error.
     with tempfile.TemporaryFile(mode="w+b") as stderr_file:
-        proc = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=stderr_file,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            bufsize=1,
-            startupinfo=startupinfo,
-            creationflags=creationflags,
-            **({"start_new_session": True} if os.name == "posix" else {}),
-        )
+        popen_kwargs: dict[str, Any] = {
+            "stdout": subprocess.PIPE,
+            "stderr": stderr_file,
+            "text": True,
+            "encoding": "utf-8",
+            "errors": "replace",
+            "bufsize": 1,
+        }
+        popen_kwargs.update(_get_platform_popen_kwargs())
+        proc = subprocess.Popen(cmd, **popen_kwargs)
 
         reader_error: list[Exception] = []
 

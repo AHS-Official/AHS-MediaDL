@@ -25,7 +25,7 @@ class NotificationManager:
 
                 from utils.paths import resource_path
 
-                qicon = None
+                qicon: QIcon | None = None
                 if icon is not None:
                     if isinstance(icon, QPixmap) and not icon.isNull():
                         qicon = QIcon(icon)
@@ -34,13 +34,14 @@ class NotificationManager:
 
                 if qicon is None or qicon.isNull():
                     icon_path = resource_path(os.path.join("assets", "icon.ico"))
-                    if os.path.exists(icon_path):
-                        qicon = QIcon(icon_path)
-                    else:
-                        qicon = QSystemTrayIcon.MessageIcon.Information
+                    qicon = QIcon(icon_path) if os.path.exists(icon_path) else None
+
+                notification_icon = (
+                    qicon if qicon is not None else QSystemTrayIcon.MessageIcon.Information
+                )
 
                 # Show system notification with video thumbnail image
-                tray_icon.showMessage(title, message, qicon, 5000)
+                tray_icon.showMessage(title, message, notification_icon, 5000)
             except Exception as e:
                 logger.warning(f"Error showing tray message: {e}")
 

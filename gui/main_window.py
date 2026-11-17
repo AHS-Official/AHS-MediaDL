@@ -3,6 +3,7 @@ import os
 
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QIcon
+from PyQt6.QtNetwork import QLocalServer
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -70,6 +71,7 @@ class VideoDownloader(QWidget):
         self.bypass_close_event = False
         self.is_exiting = False
         self._shutdown_complete = False
+        self._ipc_server: QLocalServer | None = None
         self._shutdown_timer = None
         self.initUI()
 

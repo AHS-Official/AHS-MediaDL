@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from typing import Any, IO
 
 from utils.locales import tr
 from utils.logger import logger
@@ -53,7 +54,7 @@ def get_media_duration_seconds(file_path: str) -> float:
         file_path,
     ]
     try:
-        run_kwargs = {}
+        run_kwargs: dict[str, Any] = {}
         if sys.platform == "win32":
             run_kwargs["creationflags"] = CREATE_NO_WINDOW
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=5, **run_kwargs)
@@ -192,23 +193,27 @@ def run_with_cancellation(
     process = subprocess.Popen(cmd, **kwargs)
     time_pattern = re.compile(r"time=(\d+):(\d+):(\d+\.\d+|\d+)")
     last_pct = -1
-    stderr_queue = queue.Queue() if worker is not None and total_duration > 0 else None
-    stderr_thread = None
+    stderr_queue: queue.Queue[str] | None = (
+        queue.Queue() if worker is not None and total_duration > 0 else None
+    )
+    stderr_thread: threading.Thread | None = None
 
-    def _read_stderr():
+    def _read_stderr(stream: IO[Any], output_queue: queue.Queue[str]) -> None:
         try:
             while True:
-                line = process.stderr.readline()
+                line = stream.readline()
                 if line in ("", b""):
                     break
                 if isinstance(line, bytes):
                     line = line.decode("utf-8", errors="ignore")
-                stderr_queue.put(line)
+                output_queue.put(line)
         except Exception:
             pass
 
-    if stderr_queue is not None:
-        stderr_thread = threading.Thread(target=_read_stderr, daemon=True)
+    if stderr_queue is not None and process.stderr is not None:
+        stderr_thread = threading.Thread(
+            target=_read_stderr, args=(process.stderr, stderr_queue), daemon=True
+        )
         stderr_thread.start()
 
     cancellation_requested = False
