@@ -1,7 +1,7 @@
 import time
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 try:
     from PyQt6.QtWidgets import QApplication
@@ -121,6 +121,45 @@ class TestNetworkTrackerPersistence(unittest.TestCase):
         fake_window._shutdown_timer.stop.assert_not_called()
         self.assertFalse(fake_window._shutdown_complete)
         fake_window.close.assert_not_called()
+
+    def test_missing_settings_provider_is_rejected(self):
+        with self.assertRaises(ValueError):
+            NetworkTracker(None)
+
+    def test_first_speed_sample_uses_half_second_and_keeps_history_bounded(self):
+        self.tracker.rx_history = list(range(60))
+        with patch("managers.network_manager.time.time", return_value=100.0):
+            self.tracker.set_current_speed(200)
+
+        self.assertEqual(self.tracker.session_rx, 100)
+        self.assertEqual(self.tracker.all_time_rx, 4196)
+        self.assertEqual(len(self.tracker.rx_history), 60)
+        self.assertEqual(self.tracker.rx_history[-1], 200)
+        self.assertEqual(self.tracker.rx_history[0], 1)
+
+    def test_invalid_or_stale_time_delta_uses_half_second_fallback(self):
+        self.tracker.last_update_time = 100.0
+        with patch("managers.network_manager.time.time", return_value=106.0):
+            self.tracker.set_current_speed(100)
+        self.assertEqual(self.tracker.session_rx, 50)
+
+        self.tracker.last_update_time = 100.0
+        with patch("managers.network_manager.time.time", return_value=99.0):
+            self.tracker.set_current_speed(100)
+        self.assertEqual(self.tracker.session_rx, 100)
+
+    def test_get_stats_returns_a_copy_of_receive_history(self):
+        stats = self.tracker.get_stats()
+        stats["rx_history"].append(999)
+
+        self.assertEqual(len(self.tracker.rx_history), 60)
+        self.assertNotIn(999, self.tracker.rx_history)
+
+    def test_timer_save_callback_delegates_to_pending_flush(self):
+        with patch.object(self.tracker, "flush_pending_stats", return_value=True) as flush:
+            self.tracker._save_all_time_stats()
+
+        flush.assert_called_once_with()
 
 
 if __name__ == "__main__":

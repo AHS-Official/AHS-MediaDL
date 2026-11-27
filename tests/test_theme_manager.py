@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from managers.theme_manager import ThemeManager
-from utils.theme import ACCENTS
+from utils.theme import ACCENTS, DARK, LIGHT
 
 
 class FakeSettingsProvider:
@@ -54,6 +54,25 @@ class TestThemeManager(unittest.TestCase):
 
         self.assertIn(ACCENTS["green"]["accent_hex"], stylesheet)
         self.assertIn("text-align: right", stylesheet)
+
+    def test_requires_a_settings_provider(self):
+        with self.assertRaises(ValueError):
+            ThemeManager(None)
+
+    def test_palette_tracks_resolved_light_and_dark_modes(self):
+        dark_manager = ThemeManager(FakeSettingsProvider(theme="dark"))
+        light_manager = ThemeManager(FakeSettingsProvider(theme="light"))
+
+        self.assertIs(dark_manager.get_palette(), DARK)
+        self.assertIs(light_manager.get_palette(), LIGHT)
+
+    def test_accent_hover_color_uses_selected_accent(self):
+        manager = ThemeManager(FakeSettingsProvider(accent_theme="green"))
+
+        self.assertEqual(
+            manager.get_accent_hover_hex(),
+            ACCENTS["green"]["accent_hover_hex"],
+        )
 
 
 if __name__ == "__main__":

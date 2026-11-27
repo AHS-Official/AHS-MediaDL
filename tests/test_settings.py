@@ -1,5 +1,7 @@
+import json
 import os
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -75,6 +77,116 @@ class TestSettingsManager(unittest.TestCase):
 
         with patch("managers.settings_manager.os.replace", side_effect=OSError("disk full")):
             self.assertFalse(mgr.save())
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_set_emits_only_when_a_value_changes(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+        changes = []
+        mgr.setting_changed.connect(lambda key, value: changes.append((key, value)))
+
+        mgr.set("theme", "auto", save_immediately=False)
+        mgr.set("theme", "dark", save_immediately=False)
+        mgr.set("theme", "dark", save_immediately=False)
+
+        self.assertEqual(changes, [("theme", "dark")])
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_set_many_saves_once_and_emits_only_changed_values(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+        changes = []
+        mgr.setting_changed.connect(lambda key, value: changes.append((key, value)))
+
+        with patch.object(mgr, "save", wraps=mgr.save) as save:
+            mgr.set_many({"theme": "dark", "language": "en", "notifications": True})
+
+        save.assert_called_once_with()
+        self.assertEqual(changes, [("theme", "dark"), ("language", "en")])
+        self.assertEqual(mgr.get("theme"), "dark")
+        self.assertEqual(mgr.get("language"), "en")
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_corrupt_settings_are_backed_up_and_defaults_are_restored(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        corrupt_content = '{"theme": '
+        with open(self.settings_file, "w", encoding="utf-8") as settings_file:
+            settings_file.write(corrupt_content)
+
+        mgr = SettingsManager()
+
+        self.assertEqual(mgr.get("theme"), "auto")
+        with open(self.settings_file + ".bak", encoding="utf-8") as backup_file:
+            self.assertEqual(backup_file.read(), corrupt_content)
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_external_settings_update_is_loaded_on_next_read(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+
+        with open(self.settings_file, "w", encoding="utf-8") as settings_file:
+            json.dump({"theme": "light"}, settings_file)
+        future_mtime = time.time() + 2
+        os.utime(self.settings_file, (future_mtime, future_mtime))
+        mgr._last_sync_check = 0
+
+        self.assertEqual(mgr.get("theme"), "light")
+        self.assertEqual(mgr.get("language"), "system")
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_custom_download_directory_falls_back_to_last_save_directory(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+        mgr.data.update(
+            {
+                "download_path_type": "custom",
+                "custom_path": "/tmp/custom-media",
+                "last_save_dir": "/tmp/default-media",
+            }
+        )
+
+        self.assertEqual(mgr.get_current_download_dir(), "/tmp/custom-media")
+
+        mgr.data["custom_path"] = ""
+        self.assertEqual(mgr.get_current_download_dir(), "/tmp/default-media")
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_save_retries_temporary_permission_errors(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+        original_replace = os.replace
+        attempts = 0
+
+        def flaky_replace(source, destination):
+            nonlocal attempts
+            attempts += 1
+            if attempts < 3:
+                raise PermissionError("file is temporarily locked")
+            return original_replace(source, destination)
+
+        with (
+            patch("managers.settings_manager.os.replace", side_effect=flaky_replace),
+            patch("managers.settings_manager.time.sleep"),
+        ):
+            self.assertTrue(mgr.save())
+
+        self.assertEqual(attempts, 3)
+
+    @patch("managers.settings_manager.get_data_path")
+    def test_save_returns_false_after_permission_retries_are_exhausted(self, mock_get_path):
+        mock_get_path.return_value = self.settings_file
+        mgr = SettingsManager()
+
+        with (
+            patch(
+                "managers.settings_manager.os.replace",
+                side_effect=PermissionError("file remains locked"),
+            ) as replace,
+            patch("managers.settings_manager.time.sleep"),
+        ):
+            self.assertFalse(mgr.save())
+
+        self.assertEqual(replace.call_count, 3)
 
 
 if __name__ == "__main__":

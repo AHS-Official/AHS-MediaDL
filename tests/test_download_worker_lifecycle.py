@@ -1,0 +1,220 @@
+"""Lifecycle and process tests for DownloadWorker."""
+
+import io
+import os
+import unittest
+from unittest.mock import Mock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+try:
+    from PyQt6.QtWidgets import QApplication
+
+    from core.downloads.state import DownloadState
+    from gui.workers.download_worker import DownloadWorker
+
+    PYQT6_AVAILABLE = True
+except ImportError:
+    PYQT6_AVAILABLE = False
+
+
+class _SettingsStub:
+    def get(self, _key, default=None):
+        return default
+
+
+@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker lifecycle tests")
+class TestDownloadWorkerLifecycle(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.worker = DownloadWorker(
+            "https://example.test/video",
+            "best",
+            "/tmp/ahs-download-worker-lifecycle.mp4",
+            settings=_SettingsStub(),
+        )
+
+    def test_pause_and_resume_restore_the_previous_download_state(self):
+        states = []
+        self.worker.download_state_changed.connect(states.append)
+        self.worker.set_download_state(DownloadState.DOWNLOADING)
+
+        self.worker.pause("manual")
+
+        self.assertEqual(self.worker.download_state, DownloadState.PAUSED)
+        self.assertFalse(self.worker.resume(expected_reason="network"))
+        self.assertTrue(self.worker.is_paused)
+        self.assertTrue(self.worker.resume(expected_reason="manual"))
+        self.assertEqual(self.worker.download_state, DownloadState.DOWNLOADING)
+        self.assertEqual(states, ["downloading", "paused", "downloading"])
+
+    def test_cancel_is_terminal_and_prevents_later_pause_or_resume(self):
+        states = []
+        self.worker.download_state_changed.connect(states.append)
+        self.worker.set_download_state(DownloadState.DOWNLOADING)
+        self.worker._kill_proc = Mock()
+
+        self.worker.cancel()
+        self.worker.pause("manual")
+
+        self.assertFalse(self.worker.resume())
+        self.assertTrue(self.worker.is_cancelled)
+        self.assertEqual(self.worker.download_state, DownloadState.CANCELLED)
+        self.assertEqual(states, ["downloading", "cancelled"])
+        self.worker._kill_proc.assert_called_once_with()
+
+    def test_unsupported_download_state_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Unsupported download state"):
+            self.worker.set_download_state("not-a-real-state")
+
+    @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
+    @patch("gui.workers.download_worker.subprocess.Popen")
+    def test_process_streams_progress_and_uses_an_isolated_posix_session(self, popen, _get_binary):
+        process = Mock()
+        process.stdout = io.StringIO(
+            "download-progress:50%|1MiB/s|00:10|500B|1kB|downloading|video.mp4\n"
+        )
+        process.wait.return_value = 0
+        popen.return_value = process
+        self.worker._parse_progress_line = Mock()
+
+        self.worker._run_download_process(["--newline"])
+
+        self.worker._parse_progress_line.assert_called_once_with(
+            "download-progress:50%|1MiB/s|00:10|500B|1kB|downloading|video.mp4"
+        )
+        process.wait.assert_called_once_with()
+        if os.name == "posix":
+            self.assertTrue(popen.call_args.kwargs["start_new_session"])
+
+    @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
+    @patch("gui.workers.download_worker.subprocess.Popen")
+    def test_nonzero_process_exit_preserves_yt_dlp_error_output(self, popen, _get_binary):
+        process = Mock()
+        process.stdout = io.StringIO("ERROR: requested format is unavailable\n")
+        process.wait.return_value = 7
+        popen.return_value = process
+
+        with self.assertRaisesRegex(Exception, "requested format is unavailable"):
+            self.worker._run_download_process([])
+
+    @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value=None)
+    @patch("gui.workers.download_worker.subprocess.Popen")
+    def test_missing_yt_dlp_binary_fails_before_starting_a_process(self, popen, _get_binary):
+        with self.assertRaisesRegex(Exception, "yt-dlp"):
+            self.worker._run_download_process([])
+        popen.assert_not_called()
+
+    @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
+    @patch("gui.workers.download_worker.subprocess.Popen")
+    def test_pre_cancelled_worker_stops_the_process_before_reading_output(self, popen, _get_binary):
+        process = Mock()
+        process.stdout = io.StringIO("")
+        popen.return_value = process
+        self.worker.is_cancelled = True
+        self.worker._kill_proc = Mock()
+
+        with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
+            self.worker._run_download_process([])
+
+        self.worker._kill_proc.assert_called_once_with()
+        process.wait.assert_not_called()
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_network_failure_retries_and_finalizes_after_recovery(self, sleep):
+        run_process = Mock(side_effect=[Exception("connection reset"), None])
+        self.worker._run_download_process = run_process
+        self.worker._finalize_download = Mock()
+
+        self.worker._execute_download([], "Video")
+
+        self.assertEqual(run_process.call_count, 2)
+        self.worker._finalize_download.assert_called_once_with()
+        self.assertEqual(self.worker.download_state, DownloadState.RETRYING)
+        self.assertEqual(sleep.call_count, 30)
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_non_network_failure_is_not_retried(self, sleep):
+        self.worker._run_download_process = Mock(side_effect=Exception("invalid media URL"))
+        self.worker._handle_download_error = Mock()
+
+        self.worker._execute_download([], "Video")
+
+        self.worker._run_download_process.assert_called_once_with([])
+        self.worker._handle_download_error.assert_called_once()
+        sleep.assert_not_called()
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_network_failure_stops_after_the_configured_retry_limit(self, sleep):
+        self.worker._run_download_process = Mock(side_effect=Exception("connection reset"))
+        self.worker._handle_download_error = Mock()
+
+        self.worker._execute_download([], "Video")
+
+        self.assertEqual(self.worker._run_download_process.call_count, 3)
+        self.worker._handle_download_error.assert_called_once()
+        self.assertEqual(sleep.call_count, 60)
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_cancellation_during_network_retry_does_not_start_another_attempt(self, sleep):
+        run_process = Mock(side_effect=Exception("connection reset"))
+        self.worker._run_download_process = run_process
+        self.worker._finalize_download = Mock()
+        self.worker._cleanup_after_cancellation = Mock()
+
+        def cancel_during_wait(_duration):
+            self.worker.is_cancelled = True
+
+        sleep.side_effect = cancel_during_wait
+        self.worker._execute_download([], "Video")
+
+        run_process.assert_called_once_with([])
+        self.worker._finalize_download.assert_not_called()
+        self.worker._cleanup_after_cancellation.assert_called_once_with()
+        self.assertEqual(self.worker.download_state, DownloadState.CANCELLED)
+
+    def test_subtitle_failure_retries_without_subtitles(self):
+        self.worker.sub_lang = "en"
+        self.worker._build_cli_args = Mock(return_value=["--skip-subs"])
+        self.worker._run_download_process = Mock(
+            side_effect=[Exception("subtitle download failed"), None]
+        )
+        self.worker._finalize_download = Mock()
+
+        self.worker._execute_download(["--write-subs"], "Video")
+
+        self.assertIsNone(self.worker.sub_lang)
+        self.assertEqual(self.worker.subtitle_status, "failed")
+        self.worker._build_cli_args.assert_called_once_with(
+            "/tmp/ahs-download-worker-lifecycle", skip_subs=True
+        )
+        self.assertEqual(self.worker._run_download_process.call_count, 2)
+        self.worker._finalize_download.assert_called_once_with()
+
+    def test_finalization_emits_the_processed_path_and_completion_state(self):
+        completed_paths = []
+        self.worker.finished_signal.connect(completed_paths.append)
+
+        with patch(
+            "gui.workers.download_worker.process_download_post_processing",
+            return_value="/tmp/final-video.mp4",
+        ) as post_process:
+            self.worker._finalize_download()
+
+        post_process.assert_called_once()
+        self.assertEqual(self.worker.save_path, "/tmp/final-video.mp4")
+        self.assertEqual(completed_paths, ["/tmp/final-video.mp4"])
+        self.assertEqual(self.worker.download_state, DownloadState.COMPLETED)
+
+    def test_finalization_is_skipped_after_cancellation(self):
+        self.worker.is_cancelled = True
+        with patch("gui.workers.download_worker.process_download_post_processing") as post_process:
+            self.worker._finalize_download()
+        post_process.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

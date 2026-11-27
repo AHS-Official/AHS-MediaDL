@@ -6,6 +6,7 @@ import importlib
 import os
 import unittest
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -155,6 +156,46 @@ class TestUtilsArchitecture(unittest.TestCase):
         self.assertIsNotNone(locale_activation_line)
         self.assertIsNotNone(gui_import_line)
         self.assertLess(locale_activation_line, gui_import_line)
+
+    def test_windows_system_language_uses_windows_user_interface_language(self):
+        from utils.locales import resolve_lang
+
+        ctypes_stub = ModuleType("ctypes")
+        ctypes_stub.windll = SimpleNamespace(
+            kernel32=SimpleNamespace(GetUserDefaultUILanguage=lambda: 0x0401)
+        )
+        with (
+            patch("utils.locales.sys.platform", "win32"),
+            patch.dict("sys.modules", {"ctypes": ctypes_stub}),
+        ):
+            self.assertEqual(resolve_lang("system"), "ar")
+
+    def test_system_language_resolution_falls_back_when_locale_detection_raises(self):
+        from utils.locales import resolve_lang
+
+        with patch("utils.locales.locale.getlocale", side_effect=OSError("locale unavailable")):
+            self.assertEqual(resolve_lang("system"), "en")
+
+    def test_explicit_or_missing_language_does_not_require_system_detection(self):
+        from utils.locales import resolve_lang
+
+        with patch(
+            "utils.locales.locale.getlocale",
+            side_effect=AssertionError("explicit languages must bypass system detection"),
+        ):
+            self.assertEqual(resolve_lang("ar"), "ar")
+            self.assertEqual(resolve_lang(None), "en")
+
+    def test_unknown_runtime_language_keeps_english_fallback(self):
+        import utils.locales as locales
+
+        previous_language = locales.lang
+        try:
+            locales.set_current_language("xx")
+            self.assertEqual(locales.tr("nav_home"), locales.EN_STRINGS["nav_home"])
+            self.assertEqual(locales.tr("missing_translation_key"), "missing_translation_key")
+        finally:
+            locales.set_current_language(previous_language)
 
 
 if __name__ == "__main__":
