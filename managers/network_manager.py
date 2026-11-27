@@ -10,8 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class _PingSignals(QObject):
-    # The runtime accepts this signal; the bundled stub incorrectly requires `arguments`.
-    result = pyqtSignal(bool)  # type: ignore[call-arg]
+    result = pyqtSignal(bool)
 
 
 class _PingRunnable(QRunnable):
@@ -39,10 +38,9 @@ class _PingRunnable(QRunnable):
 
 
 class NetworkManager(QObject):
-    # Same PyQt6 stub defect as _PingSignals above.
-    connection_restored = pyqtSignal()  # type: ignore[call-arg]
-    connection_lost = pyqtSignal()  # type: ignore[call-arg]
-    status_changed = pyqtSignal(bool)  # type: ignore[call-arg]
+    connection_restored = pyqtSignal()
+    connection_lost = pyqtSignal()
+    status_changed = pyqtSignal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -92,7 +90,12 @@ class NetworkManager(QObject):
         self._check_in_progress = True
         runnable = _PingRunnable()
         runnable.signals.result.connect(self._on_ping_result)
-        QThreadPool.globalInstance().start(runnable)
+        thread_pool = QThreadPool.globalInstance()
+        if thread_pool is None:
+            self._check_in_progress = False
+            logger.error("Unable to start connectivity check: global QThreadPool is unavailable")
+            return
+        thread_pool.start(runnable)
 
     def _check_connection_async(self):
         """Timer-compatible entry point for periodic background checks."""
@@ -131,8 +134,7 @@ class NetworkManager(QObject):
 class NetworkTracker(QObject):
     """Track application network usage using an injected settings provider."""
 
-    # Same PyQt6 stub defect as the other signal declarations.
-    stats_updated = pyqtSignal(dict)  # type: ignore[call-arg]
+    stats_updated = pyqtSignal(dict)
 
     def __init__(self, settings: MutableSettingsProvider):
         if settings is None:

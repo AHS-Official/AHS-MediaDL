@@ -1,19 +1,19 @@
 import os
+from typing import cast
 
 from PyQt6 import sip
-from PyQt6.QtCore import QObject, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
 from managers.download_queue import take_next_startable_worker
 
 
 class DownloadManager(QObject):
-    # The runtime accepts these signals; this ignore targets the bundled stub defect only.
-    queue_updated = pyqtSignal()  # type: ignore[call-arg]
-    download_finished = pyqtSignal(object)  # type: ignore[call-arg]  # worker
-    download_started = pyqtSignal(object)  # type: ignore[call-arg]  # worker
-    worker_added = pyqtSignal(object)  # type: ignore[call-arg]  # worker
-    network_paused = pyqtSignal()  # type: ignore[call-arg]
-    network_resumed = pyqtSignal()  # type: ignore[call-arg]
+    queue_updated = pyqtSignal()
+    download_finished = pyqtSignal(object)  # worker
+    download_started = pyqtSignal(object)  # worker
+    worker_added = pyqtSignal(object)  # worker
+    network_paused = pyqtSignal()
+    network_resumed = pyqtSignal()
 
     def __init__(self, settings_manager, network_manager, *, worker_factory):
         super().__init__()
@@ -130,7 +130,7 @@ class DownloadManager(QObject):
         if getattr(worker, "is_cancelled", False):
             self.waiting_workers.remove(worker)
             try:
-                is_running = not sip.isdeleted(worker) and worker.isRunning()
+                is_running = not sip.isdeleted(worker) and cast(QThread, worker).isRunning()
             except (AttributeError, RuntimeError, TypeError):
                 is_running = False
 

@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, IO
+from typing import IO, Any
 
 from utils.locales import tr
 from utils.logger import logger

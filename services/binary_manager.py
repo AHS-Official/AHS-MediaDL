@@ -158,9 +158,7 @@ class BinaryManager:
             return tr("tools_version_not_installed")
         try:
             creationflags = (
-                int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                if sys.platform == "win32"
-                else 0
+                int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
             )
             res = subprocess.run(
                 [bin_path, "--version"],

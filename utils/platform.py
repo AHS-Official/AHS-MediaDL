@@ -5,6 +5,7 @@ import sys
 import threading
 from typing import TypedDict
 
+
 class _SystemThemeCache(TypedDict):
     theme: str | None
     ts: float
