@@ -1,0 +1,45 @@
+{
+  "name": "ahs-mediadl",
+  "version": "1.0.0",
+  "description": "Modern media downloader built with Rust, Tauri v2, and Svelte 5",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync || echo ''",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "tauri": "tauri",
+    "bundle:linux:fedora": "tauri build --bundles rpm,appimage",
+    "bundle:linux:debian": "tauri build --bundles deb,appimage",
+    "bundle:linux:all": "tauri build --bundles deb,rpm,appimage",
+    "verify:linux:fedora": "node scripts/verify-linux-bundles.mjs rpm appimage",
+    "verify:linux:debian": "node scripts/verify-linux-bundles.mjs deb appimage",
+    "verify:linux:all": "node scripts/verify-linux-bundles.mjs deb rpm appimage",
+    "test": "node --test",
+    "check:version": "node scripts/check-version.mjs",
+    "version:sync": "node scripts/sync-version.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@lucide/svelte": "^1.56.0",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "^2.8.2",
+    "@tauri-apps/plugin-opener": "^2",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.65.1",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2",
+    "svelte": "^5.56.3",
+    "svelte-check": "^4.6.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16"
+  }
+}

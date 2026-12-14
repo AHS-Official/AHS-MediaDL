@@ -1,0 +1,72 @@
+name: Linux Packages
+
+"on":
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-deb-appimage:
+    name: Build Linux packages (Ubuntu 22.04, x86_64)
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check version metadata
+        run: npm run check:version
+
+      - name: Run Node tests
+        run: npm test
+
+      - name: Check frontend types
+        run: npm run check
+
+      - name: Build DEB and AppImage
+        run: npm run bundle:linux:debian
+
+      - name: Verify generated Linux bundles
+        run: npm run verify:linux:debian
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: AHS-MediaDL-linux-x86_64-ubuntu-22.04
+          path: |
+            src-tauri/target/release/bundle/deb/*
+            src-tauri/target/release/bundle/appimage/*
+          if-no-files-found: error
+          retention-days: 14

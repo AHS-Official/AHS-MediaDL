@@ -1,0 +1,6 @@
+{
+  "id": "fixture-video-001",
+  "title": "AHS-MediaDL integration fixture",
+  "duration": 42,
+  "extractor": "fixture"
+}

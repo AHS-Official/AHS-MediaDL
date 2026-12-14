@@ -1,0 +1,62 @@
+# Rust build artifacts
+/target/
+/src-tauri/target/
+
+# Node.js dependencies
+/node_modules/
+
+# SvelteKit / Vite generated files
+/.svelte-kit/
+/.vite/
+/dist/
+
+# Project build output
+/build/
+
+# Tauri generated schemas
+/src-tauri/gen/schemas/
+
+# Runtime data and application logs
+/data/
+/logs/
+*.log
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# Test / coverage output
+/coverage/
+/.nyc_output/
+
+# Package and installer build artifacts
+*.AppImage
+*.deb
+*.rpm
+*.msi
+*.dmg
+*.exe
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor / IDE local settings
+.idea/
+*.code-workspace
+
+# Debug and package-manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
