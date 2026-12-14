@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=AHS-MediaDL
+Name[ar]=AHS-MediaDL
+Comment=Download and manage media from supported websites
+Comment[ar]=تنزيل وإدارة الوسائط من المواقع المدعومة
+Exec=ahs-mediadl
+Icon=com.ahs.MediaDL
+Terminal=false
+Categories=AudioVideo;Video;Network;Utility;
+StartupNotify=true
+StartupWMClass=com.ahs.MediaDL
