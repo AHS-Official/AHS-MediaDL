@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=AHS-MediaDL
+GenericName=Media Downloader
+GenericName[ar]=محمّل الوسائط
+Comment=Download videos, audio, and playlists with yt-dlp and ffmpeg
+Comment[ar]=تحميل الفيديو والصوت وقوائم التشغيل بسهولة باستخدام yt-dlp و ffmpeg
+Exec=__EXEC__
+Icon=com.ahs.mediadl
+Terminal=false
+Type=Application
+Categories=AudioVideo;Network;Utility;GTK;
+StartupNotify=true
+StartupWMClass=com.ahs.mediadl
+Keywords=youtube;video;audio;download;yt-dlp;ffmpeg;mp3;mp4;

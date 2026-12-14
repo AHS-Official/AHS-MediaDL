@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ahs-mediadl"
+version = "1.0.0"
+description = "AHS-MediaDL — Modern GTK4 + Libadwaita media downloader powered by yt-dlp and ffmpeg"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "PyGObject>=3.46",
+    "yt-dlp>=2024.1.0",
+    "mutagen>=1.47",
+]
+
+[project.scripts]
+ahs-mediadl = "ahs_mediadl.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+ahs_mediadl = ["ui/*.css"]

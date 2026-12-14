@@ -1,0 +1,83 @@
+.card-panel {
+    background-color: @card_bg_color;
+    border-radius: 14px;
+    border: 1px solid alpha(@borders, 0.65);
+    padding: 14px;
+}
+
+.download-row-card {
+    padding: 10px 12px;
+}
+
+.monospace-meta {
+    font-variant-numeric: tabular-nums;
+    font-size: 0.86em;
+    opacity: 0.82;
+}
+
+.status-pill {
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 0.8em;
+    font-weight: 600;
+}
+
+.status-queued {
+    background-color: alpha(@window_fg_color, 0.1);
+    color: @window_fg_color;
+}
+
+.status-downloading {
+    background-color: alpha(@accent_bg_color, 0.18);
+    color: @accent_color;
+}
+
+.status-processing {
+    background-color: alpha(#9141ac, 0.18);
+    color: #9141ac;
+}
+
+.status-paused {
+    background-color: alpha(@warning_color, 0.2);
+    color: @warning_color;
+}
+
+.status-completed {
+    background-color: alpha(@success_color, 0.18);
+    color: @success_color;
+}
+
+.status-failed {
+    background-color: alpha(@error_color, 0.18);
+    color: @error_color;
+}
+
+.status-cancelled {
+    background-color: alpha(@window_fg_color, 0.12);
+    color: alpha(@window_fg_color, 0.7);
+}
+
+progressbar.compact-progress trough,
+progressbar.compact-progress progress {
+    min-height: 7px;
+    border-radius: 999px;
+}
+
+.preset-badge {
+    border-radius: 6px;
+    padding: 1px 7px;
+    font-size: 0.78em;
+    font-weight: 600;
+    background-color: alpha(@window_fg_color, 0.08);
+}
+
+.clipboard-banner-box {
+    background-color: alpha(@accent_bg_color, 0.12);
+    border-bottom: 1px solid alpha(@accent_bg_color, 0.28);
+    padding: 8px 14px;
+}
+
+.media-thumb {
+    border-radius: 8px;
+    background-color: alpha(@window_fg_color, 0.08);
+}
