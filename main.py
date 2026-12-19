@@ -57,6 +57,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("AHS-MediaDL")          
     app.setApplicationDisplayName("AHS-MediaDL")
+    app.setDesktopFileName("com.ahs.mediadl")
     
     server_name = "AHS_MediaDL_Unique_Instance"
 
