@@ -140,6 +140,7 @@ def test_settings_widget_loads_saved_preferences(monkeypatch, qapp):
     assert widget.speed_combo.currentData() == "custom"
     assert widget.custom_speed_spin.value() == 7
     assert widget.custom_speed_unit.currentText() == "MB/s"
+    assert widget.custom_speed_unit.currentText() == "MB/s"
     assert widget.concurrent_spin.value() == 4
     assert not widget.notify_check.isChecked()
     assert widget.data_saver_check.isChecked()
@@ -217,4 +218,16 @@ def test_settings_widget_saves_selected_preferences(monkeypatch, qapp):
     assert config["primary_sub_lang"] == "en"
     assert config["secondary_sub_lang"] == "fr"
     assert saved[0] == config
+    widget.close()
+
+
+def test_settings_widget_restores_custom_kilobyte_speed(monkeypatch, qapp):
+    config = settings_module.default_config.copy()
+    config.update({"speed_limit": "750K"})
+    monkeypatch.setattr(settings_page_module, "app_config", config)
+    widget = SettingsWidget()
+
+    assert widget.speed_combo.currentData() == "custom"
+    assert widget.custom_speed_spin.value() == 750
+    assert widget.custom_speed_unit.currentText() == "KB/s"
     widget.close()
