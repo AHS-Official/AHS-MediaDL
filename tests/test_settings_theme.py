@@ -117,7 +117,7 @@ def test_settings_widget_loads_saved_preferences(monkeypatch, qapp):
             "language": "ar",
             "save_mode": "custom",
             "custom_path": "/tmp/ahs-media",
-            "speed_limit": "2M",
+            "speed_limit": "7M",
             "concurrent_downloads": 4,
             "notifications": False,
             "data_saver": True,
@@ -195,6 +195,9 @@ def test_settings_widget_saves_selected_preferences(monkeypatch, qapp):
     widget.prim_sub_combo.setCurrentIndex(widget.prim_sub_combo.findData("en"))
     widget.sec_sub_combo.setCurrentIndex(widget.sec_sub_combo.findData("fr"))
 
+    # Earlier control changes trigger the widget's automatic-save signals.
+    # Clear those observations so this assertion covers the explicit call below.
+    saved.clear()
     widget.save_data()
 
     assert len(saved) == 1
