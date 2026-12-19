@@ -75,6 +75,16 @@ class DownloadThread(QThread):
 
     def run(self):
         try:
+            # A pause or cancel can be requested before the OS schedules this thread.
+            if self.is_cancelled:
+                self.outcome = "cancelled"
+                self.error.emit("Cancelled")
+                self.cleanup_temp_files()
+                return
+            if self.pause_requested:
+                self.outcome = "paused"
+                return
+
             if getattr(self, 'save_dir', None):
                 save_dir = self.save_dir
             elif app_config.get("save_mode") == "custom" and app_config.get("custom_path"):

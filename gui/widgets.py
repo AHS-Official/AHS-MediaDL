@@ -171,7 +171,7 @@ class DownloadQueueItem(QWidget):
 
     def start_download(self):
         if self.dl_thread is not None:
-            if self.dl_thread.isRunning():
+            if not self.dl_thread.isFinished():
                 return
             self._on_download_thread_finished()
 
@@ -362,7 +362,7 @@ class DownloadQueueItem(QWidget):
 
         if state == "downloading":
             worker = self.dl_thread
-            if worker is None or not worker.isRunning():
+            if worker is None:
                 self.state = "paused"
                 self.is_downloading = False
                 self.set_status(
@@ -373,6 +373,10 @@ class DownloadQueueItem(QWidget):
                 self.pause_btn.setText("▶️")
                 self.pause_btn.setToolTip(strings.TOOLTIP_START)
                 self.download_completed_signal.emit()
+                return
+
+            if worker.isFinished():
+                self._on_download_thread_finished()
                 return
 
             self.state = "pausing"
@@ -420,7 +424,7 @@ class DownloadQueueItem(QWidget):
             return
 
         worker = self.dl_thread
-        if worker is not None and worker.isRunning():
+        if worker is not None and not worker.isFinished():
             self.state = "cancelling"
             self.set_status(
                 "جاري الإلغاء..." if strings.is_ar else "Cancelling...",

@@ -234,7 +234,7 @@ class DownloadsTab(QWidget):
             layout_item = self.queue_layout.itemAt(i)
             queue_item = layout_item.widget() if layout_item else None
             worker = getattr(queue_item, "dl_thread", None) if queue_item else None
-            if worker is not None and worker.isRunning():
+            if worker is not None and not worker.isFinished():
                 return True
         return False
 

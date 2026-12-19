@@ -48,6 +48,56 @@ def wait_for_thread(worker: DownloadThread, finished: Event) -> None:
     assert worker.wait(1000), "The worker thread did not terminate cleanly"
 
 
+def test_cancel_requested_before_thread_starts_skips_yt_dlp_and_cleans_files(
+    monkeypatch, tmp_path, qapp
+):
+    cleanup_calls = []
+
+    monkeypatch.setattr(
+        downloader_module.yt_dlp,
+        "YoutubeDL",
+        lambda *_args, **_kwargs: pytest.fail("yt-dlp must not start after cancellation"),
+    )
+    worker = DownloadThread(
+        url="https://example.invalid/video",
+        format_id="best",
+        title="Cancelled before start",
+        save_dir=str(tmp_path),
+    )
+    worker.cleanup_temp_files = lambda: cleanup_calls.append(True)
+
+    worker.cancel_download()
+    worker.run()
+
+    assert worker.outcome == "cancelled"
+    assert cleanup_calls == [True]
+
+
+def test_pause_requested_before_thread_starts_preserves_partial_files(
+    monkeypatch, tmp_path, qapp
+):
+    partial_file = tmp_path / "Paused before start.f137.part"
+    partial_file.write_bytes(b"partial-download")
+
+    monkeypatch.setattr(
+        downloader_module.yt_dlp,
+        "YoutubeDL",
+        lambda *_args, **_kwargs: pytest.fail("yt-dlp must not start after pause"),
+    )
+    worker = DownloadThread(
+        url="https://example.invalid/video",
+        format_id="best",
+        title="Paused before start",
+        save_dir=str(tmp_path),
+    )
+
+    worker.pause_download()
+    worker.run()
+
+    assert worker.outcome == "paused"
+    assert partial_file.read_bytes() == b"partial-download"
+
+
 def test_success_emits_success_and_inherited_finished(
     monkeypatch, tmp_path, qapp
 ):

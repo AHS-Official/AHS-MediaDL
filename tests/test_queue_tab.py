@@ -68,3 +68,22 @@ def test_queue_respects_concurrency_limit_and_starts_next_waiting_item(queue_tab
     assert [item.start_count for item in items] == [1, 1, 1]
     assert queue_tab.active_downloads == 2
     assert active_counts[-1] == 2
+
+
+
+def test_queue_waits_for_worker_that_is_scheduled_but_not_running(queue_tab):
+    class PendingWorker:
+        def isFinished(self):
+            return False
+
+        def isRunning(self):
+            return False
+
+    item = FakeQueueItem("starting")
+    item.dl_thread = PendingWorker()
+    add_queue_items(queue_tab, [item])
+
+    assert queue_tab.has_running_downloads() is True
+
+    item.dl_thread = None
+    assert queue_tab.has_running_downloads() is False
