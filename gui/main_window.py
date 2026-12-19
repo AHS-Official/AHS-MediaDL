@@ -46,7 +46,7 @@ class DownloaderApp(QWidget):
         icon_path = get_app_icon_path()
         if icon_path:
             brand_img = QLabel()
-            pix = QPixmap(icon_path)
+            pix = QIcon(icon_path).pixmap(32, 32)
             if not pix.isNull():
                 brand_img.setPixmap(pix.scaled(32, 32, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 brand_img.setFixedSize(32, 32)
