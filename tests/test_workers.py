@@ -239,3 +239,22 @@ def test_thumbnail_worker_builds_youtube_url_from_video_id(monkeypatch, qapp):
 
     assert requested_urls == ["https://img.youtube.com/vi/video456/hqdefault.jpg"]
     assert loaded == [(4, image_data)]
+
+def test_thumbnail_worker_suppresses_result_after_cancellation(monkeypatch, qapp):
+    image_data = b"cancelled-image-data"
+
+    worker = ThumbnailWorker(
+        index=5,
+        thumb_url="https://cdn.example/thumbnail.jpg",
+    )
+
+    def fake_urlopen(request, timeout):
+        worker.cancel()
+        return FakeResponse(image_data)
+
+    monkeypatch.setattr(workers_module.urllib.request, "urlopen", fake_urlopen)
+    loaded = connect_thumbnail_signal(worker)
+    worker.run()
+
+    assert loaded == []
+

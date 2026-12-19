@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from threading import Event, Lock
+from time import monotonic, sleep
+
 import pytest
+from PySide6.QtCore import QThread, Signal
 from PySide6.QtWidgets import QCheckBox, QWidget
 
 from gui.tabs.tab_home import HomeTab
@@ -156,3 +160,142 @@ def test_single_video_quality_label_does_not_repeat_resolution(qapp):
     video_labels = [label for label in labels if "1080p" in label]
     assert len(video_labels) == 1
     assert video_labels[0].count("1080p") == 1
+
+def test_latest_info_request_waits_for_cancelled_worker_and_discards_stale_result(
+    monkeypatch, qapp
+):
+    workers = []
+    results = []
+
+    class ControlledInfoFetcher(QThread):
+        info_received = Signal(dict, bytes)
+        error_received = Signal(str)
+
+        def __init__(self, url, fetch_playlist=False, parent=None):
+            super().__init__(parent)
+            self.url = url
+            self.cancelled = False
+            self.started = Event()
+            self.release = Event()
+            workers.append(self)
+
+        def cancel_fetch(self):
+            self.cancelled = True
+
+        def run(self):
+            self.started.set()
+            self.release.wait(5)
+            if not self.cancelled:
+                self.info_received.emit({"title": self.url}, b"")
+
+    monkeypatch.setattr(home_module, "InfoFetcher", ControlledInfoFetcher)
+    home = HomeTab()
+    home.on_info_loaded = lambda info, _thumb: results.append(info["title"])
+
+    try:
+        first_url = "https://example.invalid/first"
+        second_url = "https://example.invalid/second"
+        home.url_input.setText(first_url)
+        home.fetch_video_info()
+        assert workers[0].started.wait(2)
+
+        home.url_input.setText(second_url)
+        home.fetch_video_info()
+        assert workers[0].cancelled is True
+        assert len(workers) == 1
+
+        workers[0].release.set()
+        deadline = monotonic() + 3
+        while len(workers) < 2 and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+
+        assert len(workers) == 2
+        assert workers[1].started.wait(2)
+        workers[1].release.set()
+
+        deadline = monotonic() + 3
+        while not results and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+
+        assert results == [second_url]
+        deadline = monotonic() + 2
+        while home.has_running_workers() and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+        assert not home.has_running_workers()
+    finally:
+        for worker in workers:
+            worker.release.set()
+        deadline = monotonic() + 3
+        while home.has_running_workers() and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+
+
+def test_thumbnail_scheduler_limits_concurrent_workers(monkeypatch, qapp):
+    release = Event()
+    lock = Lock()
+    active = 0
+    peak_active = 0
+    created = []
+
+    class ControlledThumbnailWorker(QThread):
+        thumb_loaded = Signal(int, bytes)
+
+        def __init__(self, index, thumb_url=None, video_id=None, parent=None):
+            super().__init__(parent)
+            self.index = index
+            self.cancelled = False
+            created.append(self)
+
+        def cancel(self):
+            self.cancelled = True
+
+        def run(self):
+            nonlocal active, peak_active
+            with lock:
+                active += 1
+                peak_active = max(peak_active, active)
+            release.wait(5)
+            if not self.cancelled:
+                self.thumb_loaded.emit(self.index, b"thumbnail")
+            with lock:
+                active -= 1
+
+    monkeypatch.setattr(home_module, "ThumbnailWorker", ControlledThumbnailWorker)
+    home = HomeTab()
+
+    try:
+        for index in range(9):
+            home._queue_thumbnail(
+                index,
+                f"https://cdn.example/{index}.jpg",
+                None,
+                "ignored",
+                home._view_generation,
+            )
+
+        assert len(home._thumbnail_workers) == 4
+        assert len(home._thumbnail_pending) == 5
+        assert len(created) == 4
+
+        release.set()
+        deadline = monotonic() + 5
+        while (home._thumbnail_workers or home._thumbnail_pending) and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+
+        assert not home._thumbnail_workers
+        assert not home._thumbnail_pending
+        assert len(created) == 9
+        assert peak_active <= 4
+    finally:
+        release.set()
+        home.shutdown_workers()
+        deadline = monotonic() + 3
+        while home.has_running_workers() and monotonic() < deadline:
+            qapp.processEvents()
+            sleep(0.01)
+

@@ -7,11 +7,15 @@ from PySide6.QtCore import QThread, Signal
 class ThumbnailWorker(QThread):
     thumb_loaded = Signal(int, bytes)
 
-    def __init__(self, index, thumb_url=None, video_id=None):
-        super().__init__()
+    def __init__(self, index, thumb_url=None, video_id=None, parent=None):
+        super().__init__(parent)
         self.index = index
         self.thumb_url = thumb_url
         self.video_id = video_id
+        self.is_cancelled = False
+
+    def cancel(self):
+        self.is_cancelled = True
 
     def run(self):
         url = self.thumb_url
@@ -41,8 +45,11 @@ class ThumbnailWorker(QThread):
             req = urllib.request.Request(url, headers=headers)
             with urllib.request.urlopen(req, timeout=10) as response:
                 data = response.read()
-                self.thumb_loaded.emit(self.index, data)
+                if not self.is_cancelled:
+                    self.thumb_loaded.emit(self.index, data)
         except Exception as e:
+            if self.is_cancelled:
+                return
             # Fallback to YouTube thumbnail format if we have a video_id and primary fetch failed
             if self.video_id and url != f"https://img.youtube.com/vi/{self.video_id}/hqdefault.jpg":
                 try:
@@ -50,7 +57,8 @@ class ThumbnailWorker(QThread):
                     req = urllib.request.Request(fallback_url, headers=headers)
                     with urllib.request.urlopen(req, timeout=10) as response:
                         data = response.read()
-                        self.thumb_loaded.emit(self.index, data)
+                        if not self.is_cancelled:
+                            self.thumb_loaded.emit(self.index, data)
                 except Exception as fb_e:
                     print(f"Thumbnail error for {self.video_id or url}: {fb_e}")
             else:
@@ -60,8 +68,8 @@ class InfoFetcher(QThread):
     info_received = Signal(dict, bytes)
     error_received = Signal(str)
 
-    def __init__(self, url, fetch_playlist=False):
-        super().__init__()
+    def __init__(self, url, fetch_playlist=False, parent=None):
+        super().__init__(parent)
         self.url = url
         self.fetch_playlist = fetch_playlist
         self.is_cancelled = False
@@ -70,6 +78,8 @@ class InfoFetcher(QThread):
         self.is_cancelled = True
 
     def run(self):
+        if self.is_cancelled:
+            return
         try:
             target_url = self.url
             

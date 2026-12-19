@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
                              QPushButton, QLabel, QComboBox, QScrollArea, 
                              QCheckBox, QApplication, QStackedLayout, 
                              QMessageBox, QSizePolicy, QFileDialog, QFrame)
-from PySide6.QtCore import QUrl, Qt, QTimer
+from PySide6.QtCore import QUrl, Qt, QTimer, Slot
 from PySide6.QtGui import QPixmap, QColor, QPainter, QIcon
 
 from utils import strings
@@ -57,7 +57,17 @@ class HomeTab(QWidget):
         self.video_language = None
         self.entries_checkboxes = []
         self.playlist_thumbs_data = {}
-        
+        self._requested_url = ""
+        self._latest_info_request_id = 0
+        self._pending_info_request = None
+        self._info_workers = {}
+        self.fetch_thread = None
+        self._view_generation = 0
+        self._thumbnail_pending = []
+        self._thumbnail_workers = {}
+        self._max_concurrent_thumbnails = 4
+        self._workers_shutting_down = False
+
         self.initUI()
 
     def initUI(self):
@@ -304,7 +314,11 @@ class HomeTab(QWidget):
         self.update_button_text()
 
     def on_url_changed(self, text):
-        self.fetch_btn.setEnabled(True) 
+        self.fetch_btn.setEnabled(True)
+        if self._requested_url and text.strip() != self._requested_url:
+            self._invalidate_worker_requests()
+            self.master_add_btn.setEnabled(False)
+            self.pl_add_btn.setEnabled(False)
         if not text.strip():
             self.content_layout.setCurrentWidget(self.placeholder_widget)
             self.master_add_btn.setEnabled(False)
@@ -312,56 +326,200 @@ class HomeTab(QWidget):
             self.sub_check.setChecked(False)
             self.sub_check.setEnabled(False)
 
+    def _invalidate_worker_requests(self):
+        self._latest_info_request_id += 1
+        self._view_generation = self._latest_info_request_id
+        self._requested_url = ""
+        self._pending_info_request = None
+        for worker in tuple(self._info_workers):
+            worker.cancel_fetch()
+        self._cancel_thumbnail_jobs()
+
+    def _start_pending_info_fetch(self):
+        if self._workers_shutting_down or self._info_workers:
+            return
+        request = self._pending_info_request
+        if request is None:
+            return
+
+        request_id, url, is_playlist = request
+        self._pending_info_request = None
+        if request_id != self._latest_info_request_id:
+            return
+
+        worker = InfoFetcher(url, fetch_playlist=is_playlist, parent=self)
+        self._info_workers[worker] = request_id
+        self.fetch_thread = worker
+        worker.info_received.connect(self._on_info_worker_received)
+        worker.error_received.connect(self._on_info_worker_error)
+        worker.finished.connect(self._on_info_worker_finished)
+        worker.start()
+
+    @Slot(dict, bytes)
+    def _on_info_worker_received(self, info, thumb_bytes):
+        worker = self.sender()
+        request_id = self._info_workers.get(worker)
+        if request_id != self._latest_info_request_id:
+            return
+        if self.url_input.text().strip() != self._requested_url:
+            return
+        self.on_info_loaded(info, thumb_bytes)
+
+    @Slot(str)
+    def _on_info_worker_error(self, error_msg):
+        worker = self.sender()
+        request_id = self._info_workers.get(worker)
+        if request_id != self._latest_info_request_id:
+            return
+        if self.url_input.text().strip() != self._requested_url:
+            return
+        self.on_fetch_error(error_msg)
+
+    @Slot()
+    def _on_info_worker_finished(self):
+        worker = self.sender()
+        if worker is None:
+            return
+        self._info_workers.pop(worker, None)
+        if self.fetch_thread is worker:
+            self.fetch_thread = None
+        worker.deleteLater()
+        self._start_pending_info_fetch()
+
+    def _cancel_thumbnail_jobs(self):
+        self._thumbnail_pending.clear()
+        for worker in tuple(self._thumbnail_workers):
+            worker.cancel()
+
+    def _queue_thumbnail(self, index, thumb_url, video_id, kind, generation):
+        if self._workers_shutting_down:
+            return
+        self._thumbnail_pending.append({
+            "index": index,
+            "thumb_url": thumb_url,
+            "video_id": video_id,
+            "kind": kind,
+            "generation": generation,
+        })
+        self._start_next_thumbnail_workers()
+
+    def _start_next_thumbnail_workers(self):
+        if self._workers_shutting_down:
+            return
+        while (
+            self._thumbnail_pending
+            and len(self._thumbnail_workers) < self._max_concurrent_thumbnails
+        ):
+            job = self._thumbnail_pending.pop(0)
+            if job["generation"] != self._view_generation:
+                continue
+            worker = ThumbnailWorker(
+                job["index"],
+                thumb_url=job["thumb_url"],
+                video_id=job["video_id"],
+                parent=self,
+            )
+            self._thumbnail_workers[worker] = job
+            worker.thumb_loaded.connect(self._on_thumbnail_loaded)
+            worker.finished.connect(self._on_thumbnail_worker_finished)
+            worker.start()
+
+    @Slot(int, bytes)
+    def _on_thumbnail_loaded(self, index, data):
+        worker = self.sender()
+        job = self._thumbnail_workers.get(worker)
+        if job is None or job["generation"] != self._view_generation:
+            return
+        if job["kind"] == "playlist":
+            self.update_playlist_thumb(index, data)
+        elif job["kind"] == "single":
+            self.update_single_thumb(index, data)
+
+    @Slot()
+    def _on_thumbnail_worker_finished(self):
+        worker = self.sender()
+        if worker is None:
+            return
+        self._thumbnail_workers.pop(worker, None)
+        worker.deleteLater()
+        self._start_next_thumbnail_workers()
+
+    def has_running_workers(self):
+        return bool(self._info_workers or self._thumbnail_workers)
+
+    def shutdown_workers(self):
+        self._workers_shutting_down = True
+        self._pending_info_request = None
+        self._thumbnail_pending.clear()
+        for worker in tuple(self._info_workers):
+            worker.cancel_fetch()
+        for worker in tuple(self._thumbnail_workers):
+            worker.cancel()
+
     def fetch_video_info(self):
         url = self.url_input.text().strip()
-        if url.startswith("ahs-dl://"): url = url.replace("ahs-dl://", "")
-        elif url.startswith("ahs-dl:"): url = url.replace("ahs-dl:", "")
+        if url.startswith("ahs-dl://"):
+            url = url.replace("ahs-dl://", "")
+        elif url.startswith("ahs-dl:"):
+            url = url.replace("ahs-dl:", "")
         import urllib.parse
         url = urllib.parse.unquote(url)
-            
+
         if "list=RD" in url and "v=" in url:
             match = re.search(r"v=([a-zA-Z0-9_-]{11})", url)
-            if match: url = f"https://www.youtube.com/watch?v={match.group(1)}"
-                
-        self.url_input.setText(url)
-        if not url: return
+            if match:
+                url = f"https://www.youtube.com/watch?v={match.group(1)}"
 
-        self.fetch_btn.setEnabled(False)
+        self.url_input.setText(url)
+        if not url:
+            return
 
         is_playlist = "list=" in url
+        self._latest_info_request_id += 1
+        request_id = self._latest_info_request_id
+        self._view_generation = request_id
+        self._requested_url = url
+        self._pending_info_request = (request_id, url, is_playlist)
+
+        for worker in tuple(self._info_workers):
+            worker.cancel_fetch()
+        self._cancel_thumbnail_jobs()
+
+        self.fetch_btn.setEnabled(False)
+        self.master_add_btn.setEnabled(False)
+        self.pl_add_btn.setEnabled(False)
+
         if is_playlist:
             self.content_layout.setCurrentWidget(self.playlist_layout_w)
             while self.playlist_v_layout.count():
                 item = self.playlist_v_layout.takeAt(0)
                 widget = item.widget()
-                if widget is not None: widget.deleteLater()
-            
-            self.entries_checkboxes = [] 
+                if widget is not None:
+                    widget.deleteLater()
+            self.entries_checkboxes = []
+            self.playlist_thumbs_data = {}
             loading_label = styled.secondary_label(strings.LBL_FETCHING)
             loading_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.playlist_v_layout.addWidget(loading_label)
         else:
             self.content_layout.setCurrentWidget(self.single_preview_w)
             self.single_thumb_data = None
+            self.current_url = ""
+            self.current_title = ""
             if app_config.get("show_thumbnails", True):
                 self.thumbnail_label.show()
                 self.thumbnail_label.clear()
                 self.thumbnail_label.setText("⌛ ...")
             else:
-                self.thumbnail_label.hide() 
-            self.video_title_label.setText("جاري الفحص..." if strings.is_ar else "Fetching info...")
+                self.thumbnail_label.hide()
+            self.video_title_label.setText(
+                "جاري الفحص..." if strings.is_ar else "Fetching info..."
+            )
             self.video_channel_label.setText("")
             self.video_stats_label.setText("")
             self.video_duration_label.hide()
 
-        if hasattr(self, 'fetch_thread') and self.fetch_thread.isRunning():
-            self.fetch_thread.cancel_fetch()
-            self.fetch_thread.wait(1500)
-
-        self.fetch_thread = InfoFetcher(url, fetch_playlist=is_playlist)
-        self.fetch_thread.info_received.connect(self.on_info_loaded)
-        self.fetch_thread.error_received.connect(self.on_fetch_error) 
-        self.fetch_thread.start()
+        self._start_pending_info_fetch()
 
     def on_fetch_error(self, error_msg):
         self.content_layout.setCurrentWidget(self.single_preview_w)
@@ -425,11 +583,13 @@ class HomeTab(QWidget):
                     chk.setProperty("img_label", img_label)
                     
                     if thumb_url or video_id:
-                        worker = ThumbnailWorker(len(self.entries_checkboxes), thumb_url=thumb_url, video_id=video_id)
-                        worker.thumb_loaded.connect(self.update_playlist_thumb)
-                        worker.start()
-                        if not hasattr(self, 'thumb_workers'): self.thumb_workers = []
-                        self.thumb_workers.append(worker)
+                        self._queue_thumbnail(
+                            len(self.entries_checkboxes),
+                            thumb_url,
+                            video_id,
+                            "playlist",
+                            self._view_generation,
+                        )
 
                 item_layout.addWidget(chk, stretch=1)
                 self.playlist_v_layout.addWidget(item_widget)
@@ -537,9 +697,13 @@ class HomeTab(QWidget):
                 thumb_url = last_thumb.get('url') if isinstance(last_thumb, dict) else str(last_thumb)
             video_id = info.get('id')
             if thumb_url or video_id:
-                self.single_thumb_worker = ThumbnailWorker(0, thumb_url=thumb_url, video_id=video_id)
-                self.single_thumb_worker.thumb_loaded.connect(self.update_single_thumb)
-                self.single_thumb_worker.start()
+                self._queue_thumbnail(
+                    0,
+                    thumb_url,
+                    video_id,
+                    "single",
+                    self._view_generation,
+                )
         else:
             self.thumbnail_label.hide() 
             

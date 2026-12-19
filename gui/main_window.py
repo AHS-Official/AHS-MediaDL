@@ -203,16 +203,23 @@ class DownloaderApp(QWidget):
                                 "لا يوجد رابط صالح في الحافظة!" if strings.is_ar else "No valid link in clipboard!")
 
     def _finish_shutdown_when_ready(self):
-        if not self.tab_queue.has_running_downloads():
+        if (
+            not self.tab_queue.has_running_downloads()
+            and not self.tab_home.has_running_workers()
+        ):
             self._shutdown_timer.stop()
             self.close()
 
     def closeEvent(self, event):
-        if self.tab_queue.has_running_downloads():
+        if (
+            self.tab_queue.has_running_downloads()
+            or self.tab_home.has_running_workers()
+        ):
             event.ignore()
             if not getattr(self, "_shutdown_in_progress", False):
                 self._shutdown_in_progress = True
                 self.tab_queue.shutdown_downloads()
+                self.tab_home.shutdown_workers()
                 self._shutdown_timer = QTimer(self)
                 self._shutdown_timer.setInterval(100)
                 self._shutdown_timer.timeout.connect(self._finish_shutdown_when_ready)
