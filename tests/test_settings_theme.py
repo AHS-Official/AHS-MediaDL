@@ -29,7 +29,9 @@ def isolated_theme():
 
 def test_load_settings_returns_defaults_when_file_is_missing(monkeypatch, tmp_path):
     config_path = tmp_path / "missing-config.json"
+    legacy_config_path = tmp_path / "missing-legacy-config.json"
     monkeypatch.setattr(settings_module, "CONFIG_FILE", str(config_path))
+    monkeypatch.setattr(settings_module, "LEGACY_CONFIG_FILE", str(legacy_config_path))
 
     loaded = settings_module.load_settings()
 
