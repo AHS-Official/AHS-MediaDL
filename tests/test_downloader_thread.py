@@ -210,3 +210,32 @@ def test_pause_preserves_partial_files_and_finishes_without_cancellation(
     assert cleanup_calls == []
     assert partial_file.read_bytes() == b"already-downloaded-data"
 
+
+def test_cleanup_removes_only_temporary_files_for_the_exact_title(tmp_path, qapp):
+    temporary_names = [
+        "Song.mp4.part",
+        "Song.mp4.ytdl",
+        "Song.mp4.part-Frag1",
+        "Song.mp4.temp",
+    ]
+    preserved_names = [
+        "Song.mp4",
+        "Song remix.mp4.part",
+        "Songbird.mp4.part",
+        "Other.mp4.part",
+    ]
+
+    for name in temporary_names + preserved_names:
+        (tmp_path / name).write_bytes(b"test")
+
+    worker = DownloadThread(
+        url="https://example.invalid/video",
+        format_id="best",
+        title="Song",
+        save_dir=str(tmp_path),
+    )
+    worker.cleanup_temp_files()
+
+    assert all(not (tmp_path / name).exists() for name in temporary_names)
+    assert all((tmp_path / name).exists() for name in preserved_names)
+

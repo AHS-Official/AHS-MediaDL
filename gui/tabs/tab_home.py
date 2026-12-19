@@ -46,6 +46,17 @@ class ResponsiveImageLabel(QLabel):
         super().clear()
 
 
+def build_video_format_selector(height, allow_downgrade=True):
+    """Build a selector that never falls back above the requested height."""
+    target_height = int(height)
+    if target_height <= 0:
+        raise ValueError("height must be a positive integer")
+
+    comparison = "<=" if allow_downgrade else "="
+    height_filter = f"height{comparison}{target_height}"
+    return f"bestvideo[{height_filter}]+bestaudio/best[{height_filter}]"
+
+
 # --- الكلاس الأساسي لتابة الرئيسية Home ---
 class HomeTab(QWidget):
     def __init__(self, parent=None):
@@ -597,17 +608,17 @@ class HomeTab(QWidget):
                 valid_index += 1 
             
             self.playlist_count_label.setText(f"{len(self.entries_checkboxes)} " + ("فيديو" if strings.is_ar else "videos"))
-            op = "<=" if app_config.get("allow_downgrade", True) else "="
-            
+            allow_downgrade = app_config.get("allow_downgrade", True)
+
             self.video_options = [
-                (strings.QUAL_4K, f"bestvideo[height{op}2160]+bestaudio/best"),
-                (strings.QUAL_2K, f"bestvideo[height{op}1440]+bestaudio/best"),
-                (strings.QUAL_1080, f"bestvideo[height{op}1080]+bestaudio/best"),
-                (strings.QUAL_720, f"bestvideo[height{op}720]+bestaudio/best"),
-                (strings.QUAL_480, f"bestvideo[height{op}480]+bestaudio/best"),
-                (strings.QUAL_360, f"bestvideo[height{op}360]+bestaudio/best"),
-                (strings.QUAL_240, f"bestvideo[height{op}240]+bestaudio/best"),
-                (strings.QUAL_144, f"bestvideo[height{op}144]+bestaudio/best")
+                (strings.QUAL_4K, build_video_format_selector(2160, allow_downgrade)),
+                (strings.QUAL_2K, build_video_format_selector(1440, allow_downgrade)),
+                (strings.QUAL_1080, build_video_format_selector(1080, allow_downgrade)),
+                (strings.QUAL_720, build_video_format_selector(720, allow_downgrade)),
+                (strings.QUAL_480, build_video_format_selector(480, allow_downgrade)),
+                (strings.QUAL_360, build_video_format_selector(360, allow_downgrade)),
+                (strings.QUAL_240, build_video_format_selector(240, allow_downgrade)),
+                (strings.QUAL_144, build_video_format_selector(144, allow_downgrade)),
             ]
             self.audio_options = [
                 ("🎵 M4A (128kbps)", "m4a-128"),
@@ -617,14 +628,25 @@ class HomeTab(QWidget):
                 ("🎵 MP3 (70kbps)", "mp3-70")
             ]
             self.update_quality_options()
-            self.current_subtitles = {'available': True}
+            self.current_subtitles = {}
             self.current_auto_subs = {}
-            self.build_subtitle_menu() 
+            self.build_playlist_subtitle_menu()
             
             self.fetch_btn.setEnabled(True) 
             self.update_button_text()
 
             last_video = app_config.get("last_video_format")
+            # Rebuild selectors saved by older versions with the active
+            # downgrade policy so stale saved values do not select audio.
+            saved_height = re.search(
+                r"^bestvideo\[height(?:<=|=)(\d+)\]",
+                str(last_video or ""),
+            )
+            if saved_height:
+                last_video = build_video_format_selector(
+                    int(saved_height.group(1)),
+                    app_config.get("allow_downgrade", True),
+                )
             idx = self.quality_combo.findData(last_video)
             if idx < 0:
                 last_audio = app_config.get("last_audio_format")
@@ -731,7 +753,7 @@ class HomeTab(QWidget):
 
         # 5. استخراج وترتيب خيارات الفيديو (Video Streams)
         resolutions = {}
-        op = "<=" if app_config.get("allow_downgrade", True) else "=" 
+        allow_downgrade = app_config.get("allow_downgrade", True)
         
         for f in formats_list:
             if not isinstance(f, dict):
@@ -751,7 +773,11 @@ class HomeTab(QWidget):
                     v_size = 0
                 total_size = v_size + best_audio_size if f.get('acodec') == 'none' and v_size > 0 else v_size
                 if res not in resolutions or total_size > resolutions[res]['size']:
-                    resolutions[res] = {'format_id': f"bestvideo[height{op}{height}]+bestaudio/best", 'size': total_size, 'ext': 'mp4'}
+                    resolutions[res] = {
+                        "format_id": build_video_format_selector(height, allow_downgrade),
+                        "size": total_size,
+                        "ext": "mp4",
+                    }
 
         sorted_res = sorted(resolutions.items(), key=lambda x: int(x[0].replace('p', '')), reverse=True)
 
@@ -902,7 +928,7 @@ class HomeTab(QWidget):
 
         if self.sub_check.isChecked():
             lang_code = self.sub_combo.currentData()
-            sub_langs = [lang_code] if lang_code else ["en", "ar"]
+            sub_langs = [lang_code] if lang_code else []
         else:
             sub_langs = []
 
@@ -933,6 +959,51 @@ class HomeTab(QWidget):
         if self.main_app and hasattr(self.main_app, 'switch_tab'):
             self.main_app.switch_tab(1)
         
+    def build_playlist_subtitle_menu(self):
+        self.sub_combo.clear()
+
+        configured_languages = []
+        for language in (
+            app_config.get("primary_sub_lang", "ar"),
+            app_config.get("secondary_sub_lang", "en"),
+        ):
+            if (
+                isinstance(language, str)
+                and language.strip()
+                and language not in configured_languages
+            ):
+                configured_languages.append(language)
+
+        if not configured_languages:
+            self.sub_check.setChecked(False)
+            self.sub_check.setEnabled(False)
+            self.sub_combo.hide()
+            return
+
+        language_names = {
+            "ar": "العربية (Arabic)" if strings.is_ar else "Arabic",
+            "en": "English",
+            "fr": "Français (French)" if strings.is_ar else "French",
+            "es": "Español (Spanish)" if strings.is_ar else "Spanish",
+            "de": "Deutsch (German)" if strings.is_ar else "German",
+            "tr": "Türkçe (Turkish)" if strings.is_ar else "Turkish",
+            "ru": "Русский (Russian)" if strings.is_ar else "Russian",
+        }
+        suffix = " (حسب المتاح)" if strings.is_ar else " (try if available)"
+
+        for language in configured_languages:
+            base_language = language.split("-")[0].lower()
+            display_name = language_names.get(base_language, language.upper())
+            self.sub_combo.addItem(f"🌐 {display_name}{suffix}", language)
+
+        self.sub_check.setEnabled(True)
+        primary_language = app_config.get("primary_sub_lang", "ar")
+        selected_index = self.sub_combo.findData(primary_language)
+        if selected_index < 0:
+            selected_index = 0
+        self.sub_combo.setCurrentIndex(selected_index)
+        self.toggle_sub_options()
+
     def build_subtitle_menu(self):
         self.sub_combo.clear()
         if not (self.current_subtitles or self.current_auto_subs):

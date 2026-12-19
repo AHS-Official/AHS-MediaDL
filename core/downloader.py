@@ -222,8 +222,7 @@ class DownloadThread(QThread):
 
     def cleanup_temp_files(self):
         try:
-            import glob
-            if getattr(self, 'save_dir', None):
+            if getattr(self, "save_dir", None):
                 save_dir = self.save_dir
             elif app_config.get("save_mode") == "custom" and app_config.get("custom_path"):
                 save_dir = app_config["custom_path"]
@@ -232,16 +231,40 @@ class DownloadThread(QThread):
 
             try:
                 from yt_dlp.utils import sanitize_filename
-                safe_title = sanitize_filename(getattr(self, 'title', ''), restricted=False)
+                safe_title = sanitize_filename(
+                    getattr(self, "title", ""),
+                    restricted=False,
+                )
             except Exception:
-                safe_title = re.sub(r'[\\/*?:"<>|]', "", getattr(self, 'title', ''))
-            escaped_title = glob.escape(safe_title)
-            search_pattern = os.path.join(save_dir, f"{escaped_title}*")
-            possible_files = glob.glob(search_pattern)
-            for f in possible_files:
-                if f.endswith(('.part', '.ytdl')) or f == os.path.join(save_dir, f"{safe_title}.{self.format_id}"):
+                safe_title = re.sub(
+                    r'[\\/*?:"<>|]',
+                    "",
+                    getattr(self, "title", ""),
+                )
+
+            if not safe_title or not os.path.isdir(save_dir):
+                return
+
+            # Match the exact title followed by its extension separator.
+            # This protects files belonging to similarly named downloads.
+            filename_prefix = f"{safe_title}."
+            with os.scandir(save_dir) as entries:
+                for entry in entries:
+                    if not entry.is_file(follow_symlinks=False):
+                        continue
+                    if not entry.name.startswith(filename_prefix):
+                        continue
+
+                    suffix = entry.name[len(filename_prefix):]
+                    is_temporary = (
+                        suffix.endswith((".part", ".ytdl", ".temp"))
+                        or ".part-" in suffix
+                    )
+                    if not is_temporary:
+                        continue
+
                     try:
-                        os.remove(f)
+                        os.remove(entry.path)
                     except OSError:
                         pass
         except Exception as e:

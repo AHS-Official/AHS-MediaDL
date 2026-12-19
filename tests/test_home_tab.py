@@ -42,6 +42,8 @@ def neutral_home_settings(monkeypatch):
         "last_sub_state": False,
         "last_video_format": "bestvideo[height<=1080]+bestaudio/best",
         "last_audio_format": "mp3-128",
+        "primary_sub_lang": "ar",
+        "secondary_sub_lang": "en",
     }
     for key, value in defaults.items():
         monkeypatch.setitem(home_module.app_config, key, value)
@@ -298,4 +300,30 @@ def test_thumbnail_scheduler_limits_concurrent_workers(monkeypatch, qapp):
         while home.has_running_workers() and monotonic() < deadline:
             qapp.processEvents()
             sleep(0.01)
+
+
+def test_playlist_subtitle_menu_uses_configured_languages_not_placeholder(qapp):
+    home = HomeTab()
+
+    home.on_info_loaded(
+        {
+            "_type": "playlist",
+            "entries": [
+                {"id": "video001", "title": "First video"},
+                {"id": "video002", "title": "Second video"},
+            ],
+        },
+        b"",
+    )
+
+    languages = [
+        home.sub_combo.itemData(index)
+        for index in range(home.sub_combo.count())
+        if home.sub_combo.itemData(index) is not None
+    ]
+
+    assert languages == ["ar", "en"]
+    assert "available" not in languages
+    assert home.sub_check.isEnabled()
+    assert home.sub_combo.currentData() == "ar"
 

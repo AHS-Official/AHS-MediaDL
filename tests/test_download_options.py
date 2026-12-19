@@ -6,6 +6,7 @@ import pytest
 
 from core import downloader as downloader_module
 from core.downloader import DownloadThread
+from gui.tabs.tab_home import build_video_format_selector
 
 
 @pytest.fixture(autouse=True)
@@ -55,3 +56,16 @@ def test_thumbnail_conversion_runs_before_embedding(monkeypatch, tmp_path):
     assert captured["urls"] == ["https://example.invalid/audio"]
     assert postprocessors[convert_index]["format"] == "jpg"
     assert convert_index < embed_index
+
+
+def test_video_format_selector_allows_lower_resolutions_without_exceeding_target():
+    assert build_video_format_selector(1080, allow_downgrade=True) == (
+        "bestvideo[height<=1080]+bestaudio/best[height<=1080]"
+    )
+
+
+def test_video_format_selector_forbids_downgrade_and_unbounded_fallback():
+    assert build_video_format_selector(1080, allow_downgrade=False) == (
+        "bestvideo[height=1080]+bestaudio/best[height=1080]"
+    )
+

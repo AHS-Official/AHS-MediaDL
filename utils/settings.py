@@ -17,7 +17,7 @@ default_config = {
     "speed_limit": "0",
     "concurrent_downloads": 1,
     "browser_cookies": "none",
-    "last_video_format": "bestvideo[height<=1080]+bestaudio/best",
+    "last_video_format": "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
     "last_audio_format": "mp3-128",
     "last_sub_state": False,
     "font_family": "system", 
