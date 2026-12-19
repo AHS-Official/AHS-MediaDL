@@ -1,0 +1,3 @@
+# Core runtime dependencies for the current PyQt6 baseline.
+PyQt6
+yt-dlp

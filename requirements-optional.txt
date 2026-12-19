@@ -1,0 +1,2 @@
+# Optional desktop notifications. The app can run without this package.
+plyer
