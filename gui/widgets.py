@@ -255,6 +255,19 @@ class DownloadQueueItem(QWidget):
         self.is_downloading = False
         self.download_completed_signal.emit()
 
+    def _cleanup_partial_download(self):
+        cleanup_worker = DownloadThread(
+            url=self.url,
+            format_id=self.format_id,
+            title=self.title,
+            sub_langs=self.sub_langs,
+            subs_only=self.subs_only,
+            embed_subs=self.embed_subs,
+            save_dir=self.save_dir,
+            thumb_data=self.thumb_data,
+        )
+        cleanup_worker.cleanup_temp_files()
+
     def _notify_queue_changed(self):
         parent = self.parentWidget()
         while parent:
@@ -399,6 +412,11 @@ class DownloadQueueItem(QWidget):
 
     def cancel_action(self):
         if self.state in ["completed", "cancelled"]:
+            return
+
+        if self.state == "paused" and self.dl_thread is None:
+            self._cleanup_partial_download()
+            self._complete_cancel()
             return
 
         worker = self.dl_thread
