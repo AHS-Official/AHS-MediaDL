@@ -24,7 +24,9 @@ crash.log
 
 # Temporary scratch and test files
 scratch/
-test_*.py
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Virtual environment directories
 venv/
