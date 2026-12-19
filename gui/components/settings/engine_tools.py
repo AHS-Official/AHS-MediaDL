@@ -2,7 +2,7 @@
 
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
-from gui.workers.binary_downloader import BinaryDownloaderWorker
+from gui.workers.binary_downloader import BinaryDownloaderWorker, BinaryUpdateCheckWorker
 from services.binary_manager import BinaryManager
 from utils.locales import tr
 
@@ -28,6 +28,7 @@ class EngineToolsWidget(QFrame):
         self.download_manager = download_manager
         self.theme_manager = theme_manager
         self._workers = {}
+        self._check_workers = {}
         self._tool_widgets = {}
         self._build_ui()
 
@@ -112,6 +113,8 @@ class EngineToolsWidget(QFrame):
         )
 
     def _start_update(self, tool_name):
+        if tool_name in self._workers or tool_name in self._check_workers:
+            return
         if self._has_active_downloads():
             QMessageBox.warning(
                 self,
@@ -125,6 +128,63 @@ class EngineToolsWidget(QFrame):
         widgets["status"].setText(tr("engine_checking"))
         widgets["status"].setStyleSheet("color: gray;")
 
+        check_worker = BinaryUpdateCheckWorker(tool_name, parent=self)
+        self._check_workers[tool_name] = check_worker
+        check_worker.check_finished.connect(self._on_check_finished)
+        check_worker.finished.connect(self._on_check_worker_thread_finished)
+        check_worker.start()
+
+    def _on_check_finished(self, tool_name, info):
+        widgets = self._tool_widgets[tool_name]
+        if not info.get("supported", False):
+            widgets["status"].setText(tr("tools_unsupported_platform"))
+            widgets["status"].setStyleSheet("color: #ef4444;")
+            widgets["button"].setEnabled(True)
+            return
+
+        remote_version = info.get("remote_version")
+        if not remote_version:
+            widgets["status"].setText(
+                tr("engine_update_fail").format(tr("tools_version_check_failed"))
+            )
+            widgets["status"].setStyleSheet("color: #ef4444;")
+            widgets["button"].setEnabled(True)
+            return
+
+        local_version = info.get("local_version", "")
+        comparison = info.get("comparison")
+        if comparison is not None and comparison >= 0:
+            widgets["status"].setText(tr("tools_up_to_date").format(local_version))
+            widgets["status"].setStyleSheet("color: #10b981; font-weight: bold;")
+            widgets["button"].setEnabled(True)
+            return
+
+        local_path = info.get("local_path")
+        in_app_bin = info.get("in_app_bin", False)
+        if local_path and not in_app_bin:
+            reply = QMessageBox.question(
+                self,
+                tr("tools_system_update_confirm_title"),
+                tr("tools_system_update_confirm_msg").format(
+                    tool=tool_name,
+                    path=local_path,
+                    current=local_version,
+                    latest=remote_version,
+                ),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.Yes,
+            )
+            if reply != QMessageBox.StandardButton.Yes:
+                widgets["status"].setText(tr("setup_cancelled"))
+                widgets["status"].setStyleSheet("color: gray;")
+                widgets["button"].setEnabled(True)
+                return
+
+        self._launch_download_worker(tool_name)
+
+    def _launch_download_worker(self, tool_name):
+        widgets = self._tool_widgets[tool_name]
+        widgets["button"].setEnabled(False)
         config = self._TOOL_CONFIG[tool_name]
         worker = BinaryDownloaderWorker(
             download_yt_dlp=config["download_yt_dlp"],
@@ -140,6 +200,17 @@ class EngineToolsWidget(QFrame):
             worker.finished_signal.connect(self._on_ffmpeg_update_finished)
         worker.finished.connect(self._on_worker_thread_finished)
         worker.start()
+
+    def _on_check_worker_thread_finished(self):
+        worker = self.sender()
+        if worker is None:
+            return
+        for tool_name, active_worker in tuple(self._check_workers.items()):
+            if active_worker is worker:
+                if self._check_workers.get(tool_name) is worker:
+                    self._check_workers.pop(tool_name, None)
+                worker.deleteLater()
+                break
 
     def _update_progress(self, tool_name, percent, status):
         self._tool_widgets[tool_name]["status"].setText(f"{status} ({percent}%)")

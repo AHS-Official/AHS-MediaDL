@@ -2,15 +2,18 @@
 External Binary Manager for AHS-MediaDL.
 
 Manages discovery, versioning, updating, and importing for:
-- ffmpeg.exe
-- ffprobe.exe
-- yt-dlp.exe
+- ffmpeg / ffmpeg.exe
+- ffprobe / ffprobe.exe
+- yt-dlp / yt-dlp.exe
 
-Compatible with Python development mode, PyInstaller, and Nuitka standalone.
+Compatible with Python development mode, PyInstaller, and Nuitka standalone
+on both Windows and Linux (x64 and ARM64).
 """
 
 import json
 import os
+import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -23,14 +26,198 @@ from utils.paths import get_app_root_dir, get_data_dir
 
 # Official Download Endpoints
 YT_DLP_DOWNLOAD_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe"
+YT_DLP_LINUX_X64_URL = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux"
+YT_DLP_LINUX_ARM64_URL = (
+    "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux_aarch64"
+)
 YT_DLP_API_URL = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
 
 FFMPEG_ESSENTIALS_ZIP_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
 FFMPEG_VERSION_URL = "https://www.gyan.dev/ffmpeg/builds/release-version"
 
+FFMPEG_LINUX_API_URL = "https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/latest"
+FFMPEG_LINUX_X64_URL = (
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/"
+    "ffmpeg-master-latest-linux64-gpl.tar.xz"
+)
+FFMPEG_LINUX_ARM64_URL = (
+    "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/"
+    "ffmpeg-master-latest-linuxarm64-gpl.tar.xz"
+)
+
+_SUPPORTED_TARGETS = {
+    ("windows", "x64"),
+    ("windows", "arm64"),
+    ("linux", "x64"),
+    ("linux", "arm64"),
+}
+
 
 class BinaryManager:
     """Manages locating, validating, and updating external binaries."""
+
+    @staticmethod
+    def normalize_platform(
+        platform_name: str | None = None,
+        os_name: str | None = None,
+    ) -> str:
+        """Return a normalized OS key ('windows', 'linux', or 'unsupported')."""
+        plat = (platform_name if platform_name is not None else sys.platform).lower()
+        cur_os = (os_name if os_name is not None else os.name).lower()
+        if plat.startswith("win") or (platform_name is None and cur_os == "nt"):
+            return "windows"
+        if plat.startswith("linux"):
+            return "linux"
+        return "unsupported"
+
+    @staticmethod
+    def normalize_arch(machine: str | None = None) -> str:
+        """Return a normalized CPU architecture key ('x64', 'arm64', or 'unsupported')."""
+        raw = (machine if machine is not None else platform.machine()).strip().lower()
+        if raw in {"x86_64", "amd64", "x64"}:
+            return "x64"
+        if raw in {"aarch64", "arm64", "armv8l", "armv8b"}:
+            return "arm64"
+        return "unsupported"
+
+    @classmethod
+    def get_platform_info(
+        cls,
+        platform_name: str | None = None,
+        machine: str | None = None,
+    ) -> tuple[str, str]:
+        """Return `(os_key, arch_key)` for the current or provided platform."""
+        os_key = cls.normalize_platform(platform_name=platform_name)
+        arch_key = cls.normalize_arch(machine=machine)
+        return os_key, arch_key
+
+    @classmethod
+    def is_auto_download_supported(
+        cls,
+        platform_name: str | None = None,
+        machine: str | None = None,
+    ) -> bool:
+        """Return True when automatic binary downloads are supported on this target."""
+        return cls.get_platform_info(platform_name=platform_name, machine=machine) in (
+            _SUPPORTED_TARGETS
+        )
+
+    @classmethod
+    def get_executable_name(
+        cls,
+        binary_name: str,
+        platform_name: str | None = None,
+    ) -> str:
+        """Return the platform-appropriate filename for a binary."""
+        os_key = cls.normalize_platform(platform_name=platform_name)
+        if os_key == "windows":
+            return binary_name if binary_name.endswith(".exe") else f"{binary_name}.exe"
+        return binary_name[:-4] if binary_name.endswith(".exe") else binary_name
+
+    @classmethod
+    def get_yt_dlp_download_url(
+        cls,
+        platform_name: str | None = None,
+        machine: str | None = None,
+    ) -> str | None:
+        """Return the official yt-dlp download URL for the detected OS and architecture."""
+        os_key, arch_key = cls.get_platform_info(platform_name=platform_name, machine=machine)
+        if os_key == "windows" and arch_key in {"x64", "arm64"}:
+            return YT_DLP_DOWNLOAD_URL
+        if os_key == "linux" and arch_key == "x64":
+            return YT_DLP_LINUX_X64_URL
+        if os_key == "linux" and arch_key == "arm64":
+            return YT_DLP_LINUX_ARM64_URL
+        return None
+
+    @classmethod
+    def _get_linux_ffmpeg_asset_suffix(cls, arch_key: str) -> str | None:
+        if arch_key == "x64":
+            return "linux64-gpl.tar.xz"
+        if arch_key == "arm64":
+            return "linuxarm64-gpl.tar.xz"
+        return None
+
+    @classmethod
+    def _fetch_latest_btbn_release(cls, arch_key: str) -> tuple[str | None, str | None]:
+        """Return `(version, asset_url)` from BtbN/FFmpeg-Builds latest release."""
+        suffix = cls._get_linux_ffmpeg_asset_suffix(arch_key)
+        if not suffix:
+            return None, None
+        fallback_url = FFMPEG_LINUX_X64_URL if arch_key == "x64" else FFMPEG_LINUX_ARM64_URL
+        try:
+            headers = {"User-Agent": "Mozilla/5.0"}
+            req = urllib.request.Request(FFMPEG_LINUX_API_URL, headers=headers)
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="replace"))
+
+            assets = data.get("assets", []) if isinstance(data, dict) else []
+            release_candidates: list[tuple[tuple[int, ...], str, str]] = []
+            master_url: str | None = None
+
+            for asset in assets:
+                if not isinstance(asset, dict):
+                    continue
+                name = str(asset.get("name", ""))
+                url = str(asset.get("browser_download_url", ""))
+                if not name.endswith(suffix) or not url:
+                    continue
+                match = re.match(rf"^ffmpeg-n(\d+(?:\.\d+)*)-latest-{re.escape(suffix)}$", name)
+                if match:
+                    ver_str = match.group(1)
+                    ver_tuple = tuple(int(part) for part in ver_str.split("."))
+                    release_candidates.append((ver_tuple, ver_str, url))
+                elif name == f"ffmpeg-master-latest-{suffix}":
+                    master_url = url
+
+            if release_candidates:
+                release_candidates.sort(key=lambda item: item[0], reverse=True)
+                _, best_ver, best_url = release_candidates[0]
+                return best_ver, best_url
+
+            release_name = str(data.get("name") or data.get("tag_name") or "").strip() or None
+            return release_name, master_url or fallback_url
+        except Exception as e:
+            logger.warning(f"Failed to query BtbN FFmpeg release metadata: {e}")
+            return None, fallback_url
+
+    @classmethod
+    def get_ffmpeg_download_spec(
+        cls,
+        platform_name: str | None = None,
+        machine: str | None = None,
+    ) -> tuple[str, str] | None:
+        """Return `(download_url, archive_type)` for FFmpeg on the target platform."""
+        os_key, arch_key = cls.get_platform_info(platform_name=platform_name, machine=machine)
+        if os_key == "windows" and arch_key in {"x64", "arm64"}:
+            return FFMPEG_ESSENTIALS_ZIP_URL, "zip"
+        if os_key == "linux" and arch_key in {"x64", "arm64"}:
+            _, asset_url = cls._fetch_latest_btbn_release(arch_key)
+            if asset_url:
+                return asset_url, "tar.xz"
+        return None
+
+    @staticmethod
+    def ensure_executable(file_path: str) -> None:
+        """Ensure POSIX binaries carry executable permissions."""
+        if os.name != "nt" and os.path.isfile(file_path):
+            os.chmod(file_path, 0o755)
+
+    @staticmethod
+    def get_manual_install_hint(platform_name: str | None = None) -> str:
+        """Return a concise OS-specific fallback hint for manual tool installation."""
+        os_key = BinaryManager.normalize_platform(platform_name=platform_name)
+        if os_key != "linux":
+            return ""
+        if shutil.which("apt"):
+            return "sudo apt update && sudo apt install ffmpeg yt-dlp"
+        if shutil.which("dnf"):
+            return "sudo dnf install ffmpeg yt-dlp"
+        if shutil.which("pacman"):
+            return "sudo pacman -S ffmpeg yt-dlp"
+        if shutil.which("zypper"):
+            return "sudo zypper install ffmpeg yt-dlp"
+        return "sudo apt install ffmpeg yt-dlp  # or pacman -S / dnf install"
 
     @staticmethod
     def get_preferred_bin_dir() -> str:
@@ -83,7 +270,7 @@ class BinaryManager:
                 continue
             for ext in exts:
                 candidate = os.path.join(s_dir, f"{binary_name}{ext}")
-                if os.path.isfile(candidate) and (os.name != "nt" or os.access(candidate, os.X_OK)):
+                if os.path.isfile(candidate) and (os.name == "nt" or os.access(candidate, os.X_OK)):
                     return os.path.abspath(candidate)
 
         # Fallback to System PATH
@@ -180,6 +367,65 @@ class BinaryManager:
         return tr("tools_version_unknown")
 
     @classmethod
+    def is_binary_in_app_bin(cls, binary_name: str) -> bool:
+        """Return True if the resolved binary lives inside one of the app's own folders."""
+        resolved = cls.get_binary_path(binary_name)
+        if not resolved:
+            return False
+
+        resolved_norm = os.path.normcase(os.path.abspath(resolved))
+        app_dirs = [
+            os.path.join(get_app_root_dir(), "bin"),
+            get_app_root_dir(),
+            os.path.join(get_data_dir(), "bin"),
+            get_data_dir(),
+        ]
+        for folder in app_dirs:
+            folder_norm = os.path.normcase(os.path.abspath(folder))
+            if os.path.dirname(resolved_norm) == folder_norm:
+                return True
+        return False
+
+    @staticmethod
+    def _parse_version_tuple(version_str: str | None) -> tuple[int, ...] | None:
+        """Extract a comparable numeric version tuple from common version strings."""
+        if not version_str:
+            return None
+        cleaned = version_str.strip()
+        if not cleaned:
+            return None
+        match = re.match(r"^(?:[vV]|n(?=\d))?(\d+(?:\.\d+)*)", cleaned)
+        if not match:
+            return None
+        return tuple(int(part) for part in match.group(1).split("."))
+
+    @classmethod
+    def compare_versions(cls, local_version: str | None, remote_version: str | None) -> int | None:
+        """Compare two version strings.
+
+        Returns -1 if local < remote, 0 if equal, 1 if local > remote,
+        or None if either version cannot be compared numerically.
+        """
+        if not local_version or local_version in {
+            tr("tools_version_not_installed"),
+            tr("tools_version_unknown"),
+        }:
+            return None
+        local_tuple = cls._parse_version_tuple(local_version)
+        remote_tuple = cls._parse_version_tuple(remote_version)
+        if local_tuple is None or remote_tuple is None:
+            return None
+
+        max_len = max(len(local_tuple), len(remote_tuple))
+        local_padded = local_tuple + (0,) * (max_len - len(local_tuple))
+        remote_padded = remote_tuple + (0,) * (max_len - len(remote_tuple))
+        if local_padded < remote_padded:
+            return -1
+        if local_padded > remote_padded:
+            return 1
+        return 0
+
+    @classmethod
     def update_yt_dlp_binary(cls) -> tuple[bool, str]:
         """
         Updates yt-dlp ONLY in the app's own bin/ folder.
@@ -188,9 +434,12 @@ class BinaryManager:
           downloads a fresh copy into bin/ without touching PATH.
         Returns (success: bool, new_version_or_message: str).
         """
+        if not cls.is_auto_download_supported():
+            return (False, tr("tools_unsupported_platform"))
+
         target_dir = cls.get_preferred_bin_dir()
         os.makedirs(target_dir, exist_ok=True)
-        exe_name = "yt-dlp.exe" if os.name == "nt" else "yt-dlp"
+        exe_name = cls.get_executable_name("yt-dlp")
         bin_ytdlp_path = os.path.join(target_dir, exe_name)
 
         # Case 1: yt-dlp exists in OUR bin/ → try self-update on it only
@@ -204,6 +453,7 @@ class BinaryManager:
                     timeout=60,
                     creationflags=creationflags,
                 )
+                cls.ensure_executable(bin_ytdlp_path)
                 new_ver = cls.get_local_version("yt-dlp")
                 if proc.returncode == 0:
                     return (True, new_ver)
@@ -214,13 +464,16 @@ class BinaryManager:
                 logger.warning(f"Self-update failed for yt-dlp in bin/: {e}")
 
         # Case 2: download fresh copy into bin/ (does NOT modify PATH copy)
+        download_url = cls.get_yt_dlp_download_url()
+        if not download_url:
+            return (False, tr("tools_unsupported_platform"))
+
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
-            req = urllib.request.Request(YT_DLP_DOWNLOAD_URL, headers=headers)
+            req = urllib.request.Request(download_url, headers=headers)
             with urllib.request.urlopen(req, timeout=30) as resp, open(bin_ytdlp_path, "wb") as f:
                 shutil.copyfileobj(resp, f)
-            if os.name != "nt":
-                os.chmod(bin_ytdlp_path, 0o755)
+            cls.ensure_executable(bin_ytdlp_path)
             new_ver = cls.get_local_version("yt-dlp")
             return (True, new_ver)
         except Exception as e:
@@ -240,8 +493,21 @@ class BinaryManager:
             return None
 
     @classmethod
-    def get_latest_ffmpeg_version(cls) -> str | None:
-        """Fetches latest version string of Gyan.dev FFmpeg release."""
+    def get_latest_ffmpeg_version(
+        cls,
+        platform_name: str | None = None,
+        machine: str | None = None,
+    ) -> str | None:
+        """Fetches latest version string of FFmpeg for the current/target platform."""
+        os_key, arch_key = cls.get_platform_info(platform_name=platform_name, machine=machine)
+        if os_key == "linux":
+            if arch_key not in {"x64", "arm64"}:
+                return None
+            version, _ = cls._fetch_latest_btbn_release(arch_key)
+            return version
+        if os_key != "windows":
+            return None
+
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
             req = urllib.request.Request(FFMPEG_VERSION_URL, headers=headers)
@@ -254,8 +520,8 @@ class BinaryManager:
     @classmethod
     def import_binaries_from_folder(cls, source_folder: str) -> tuple[bool, list[str]]:
         """
-        Copies any of ffmpeg.exe, ffprobe.exe, yt-dlp.exe found in source_folder
-        into the preferred local bin directory.
+        Copies any of ffmpeg, ffprobe, yt-dlp (with .exe on Windows) found in
+        source_folder into the preferred local bin directory.
         """
         if not os.path.exists(source_folder):
             return False, []
@@ -264,7 +530,8 @@ class BinaryManager:
         os.makedirs(target_bin, exist_ok=True)
         copied = []
 
-        for name in ["ffmpeg.exe", "ffprobe.exe", "yt-dlp.exe"]:
+        for tool_name in ["ffmpeg", "ffprobe", "yt-dlp"]:
+            name = cls.get_executable_name(tool_name)
             # Check source directly or in a bin subfolder
             src_candidates = [
                 os.path.join(source_folder, name),
@@ -275,6 +542,7 @@ class BinaryManager:
                     dest = os.path.join(target_bin, name)
                     try:
                         shutil.copy2(src, dest)
+                        cls.ensure_executable(dest)
                         copied.append(name)
                         break
                     except Exception as e:

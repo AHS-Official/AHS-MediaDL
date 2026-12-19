@@ -1,0 +1,540 @@
+=== TREE ===
+./.agents/rules/pyqt_windows_desktop_rules.md
+./app/application_services.py
+./app/bootstrap.py
+./app/__init__.py
+./app/logging_config.py
+./assets/icon.ico
+./assets/icons/arrow-left.svg
+./assets/icons/bell.svg
+./assets/icons/broom.svg
+./assets/icons/calendar.svg
+./assets/icons/cancel.svg
+./assets/icons/check.svg
+./assets/icons/clapperboard.svg
+./assets/icons/clipboard.svg
+./assets/icons/collapse.svg
+./assets/icons/download.svg
+./assets/icons/edit.svg
+./assets/icons/expand.svg
+./assets/icons/eye.svg
+./assets/icons/facebook.svg
+./assets/icons/file-text.svg
+./assets/icons/folder-open.svg
+./assets/icons/folder.svg
+./assets/icons/globe.svg
+./assets/icons/history.svg
+./assets/icons/hourglass.svg
+./assets/icons/inbox.svg
+./assets/icons/info.svg
+./assets/icons/instagram.svg
+./assets/icons/music.svg
+./assets/icons/package.svg
+./assets/icons/palette.svg
+./assets/icons/pause.svg
+./assets/icons/playlist.svg
+./assets/icons/play.svg
+./assets/icons/restart.svg
+./assets/icons/rocket.svg
+./assets/icons/save.svg
+./assets/icons/search-lens.svg
+./assets/icons/settings.svg
+./assets/icons/soundcloud.svg
+./assets/icons/sparkles.svg
+./assets/icons/subtitles.svg
+./assets/icons/tiktok.svg
+./assets/icons/trash.svg
+./assets/icons/user.svg
+./assets/icons/video.svg
+./assets/icons/wifi-off.svg
+./assets/icons/wifi.svg
+./assets/icons/x-twitter.svg
+./assets/icons/youtube.svg
+./core/downloads/__init__.py
+./core/downloads/recovery.py
+./core/downloads/state.py
+./core/ffmpeg_handler.py
+./.coverage
+./data/history.db
+./data/settings.json
+./data/thumbnails/22867eeccf8dc79ccc46adec785d8a1c.png
+./data/thumbnails/3e5eb7f5a9e374fb5a53f8ba8f40f7b4.png
+./data/thumbnails/4f0d5eb487c6bc6751b1be95abe4213c.png
+./data/thumbnails/7fe97318fd90cca8a3c399dd3bca8070.png
+./data/thumbnails/96b07f0df6a3f094bd0625183d314f7f.png
+./data/thumbnails/cd9eb29ae09b57e7fcbe0a45ffd1ca22.png
+./data/thumbnails/d6dfabce367c8a4f5a4462745e5d71ea.png
+./data/thumbnails/f20e41a49fd5983831edd703382ddc68.png
+./docs/ARCHITECTURE.md
+./.gitignore
+./gui/components/buttons.py
+./gui/components/cards.py
+./gui/components/common.py
+./gui/components/dialogs/download_dialogs.py
+./gui/components/dialogs/history_dialogs.py
+./gui/components/dialogs/__init__.py
+./gui/components/dialogs/packages_dialog.py
+./gui/components/dialogs/popups.py
+./gui/components/dialogs/setup_dialog.py
+./gui/components/download_card.py
+./gui/components/format_preferences.py
+./gui/components/history_card.py
+./gui/components/__init__.py
+./gui/components/inspection_lifecycle.py
+./gui/components/media_panel_mixins.py
+./gui/components/media_panels.py
+./gui/components/playlist_panel.py
+./gui/components/playlist_widgets.py
+./gui/components/quality_tiles.py
+./gui/components/search_guide.py
+./gui/components/search_result_card.py
+./gui/components/settings/engine_tools.py
+./gui/components/settings/__init__.py
+./gui/components/settings/sections/appearance.py
+./gui/components/settings/sections/base.py
+./gui/components/settings/sections/downloads.py
+./gui/components/settings/sections/general.py
+./gui/components/settings/sections/__init__.py
+./gui/components/settings/sections/output.py
+./gui/components/settings/sections/subtitles.py
+./gui/components/single_video_panel.py
+./gui/controllers/download_controller.py
+./gui/controllers/global_download_progress_controller.py
+./gui/controllers/__init__.py
+./gui/controllers/main_window_shutdown_controller.py
+./gui/controllers/navigation_controller.py
+./gui/controllers/search_results_controller.py
+./gui/controllers/search_workflow_controller.py
+./gui/controllers/system_controller.py
+./gui/controllers/window_appearance_controller.py
+./gui/controllers/window_tray_controller.py
+./gui/download_state.py
+./gui/icons.py
+./gui/main_window.py
+./gui/pages/downloads_page.py
+./gui/pages/history_page.py
+./gui/pages/onboarding_page.py
+./gui/pages/search_page.py
+./gui/pages/settings_page.py
+./gui/workers/binary_downloader.py
+./gui/workers/download_worker.py
+./gui/workers/__init__.py
+./gui/workers/yt_dlp_workers.py
+./htmlcov/class_index.html
+./htmlcov/coverage_html_cb_54cfdca1.js
+./htmlcov/favicon_32_cb_c827f16f.png
+./htmlcov/function_index.html
+./htmlcov/.gitignore
+./htmlcov/index.html
+./htmlcov/keybd_closed_cb_900cfef5.png
+./htmlcov/status.json
+./htmlcov/style_cb_4667309f.css
+./htmlcov/z_065faba96ebefed5_download_dialogs_py.html
+./htmlcov/z_065faba96ebefed5_history_dialogs_py.html
+./htmlcov/z_065faba96ebefed5___init___py.html
+./htmlcov/z_065faba96ebefed5_packages_dialog_py.html
+./htmlcov/z_065faba96ebefed5_popups_py.html
+./htmlcov/z_065faba96ebefed5_setup_dialog_py.html
+./htmlcov/z_13ec59fbe964760e___init___py.html
+./htmlcov/z_13ec59fbe964760e_strings_ar_py.html
+./htmlcov/z_13ec59fbe964760e_strings_en_py.html
+./htmlcov/z_169eca064517353e_downloads_page_py.html
+./htmlcov/z_169eca064517353e_history_page_py.html
+./htmlcov/z_169eca064517353e_search_page_py.html
+./htmlcov/z_169eca064517353e_settings_page_py.html
+./htmlcov/z_320c049250b340fe_download_controller_py.html
+./htmlcov/z_320c049250b340fe_global_download_progress_controller_py.html
+./htmlcov/z_320c049250b340fe___init___py.html
+./htmlcov/z_320c049250b340fe_main_window_shutdown_controller_py.html
+./htmlcov/z_320c049250b340fe_navigation_controller_py.html
+./htmlcov/z_320c049250b340fe_search_results_controller_py.html
+./htmlcov/z_320c049250b340fe_search_workflow_controller_py.html
+./htmlcov/z_320c049250b340fe_system_controller_py.html
+./htmlcov/z_320c049250b340fe_window_appearance_controller_py.html
+./htmlcov/z_320c049250b340fe_window_tray_controller_py.html
+./htmlcov/z_35f413a6cfe5475b_download_state_py.html
+./htmlcov/z_35f413a6cfe5475b_icons_py.html
+./htmlcov/z_35f413a6cfe5475b_main_window_py.html
+./htmlcov/z_45ba256af708240c_binary_downloader_py.html
+./htmlcov/z_45ba256af708240c_download_worker_py.html
+./htmlcov/z_45ba256af708240c___init___py.html
+./htmlcov/z_45ba256af708240c_yt_dlp_workers_py.html
+./htmlcov/z_570d8745ba806e1d_appearance_py.html
+./htmlcov/z_570d8745ba806e1d_base_py.html
+./htmlcov/z_570d8745ba806e1d_downloads_py.html
+./htmlcov/z_570d8745ba806e1d_general_py.html
+./htmlcov/z_570d8745ba806e1d___init___py.html
+./htmlcov/z_570d8745ba806e1d_output_py.html
+./htmlcov/z_570d8745ba806e1d_subtitles_py.html
+./htmlcov/z_57760688d1f824db_ffmpeg_handler_py.html
+./htmlcov/z_5f5a17c013354698_application_services_py.html
+./htmlcov/z_5f5a17c013354698_bootstrap_py.html
+./htmlcov/z_5f5a17c013354698___init___py.html
+./htmlcov/z_5f5a17c013354698_logging_config_py.html
+./htmlcov/z_6f89fc42704de771_download_manager_py.html
+./htmlcov/z_6f89fc42704de771_download_queue_py.html
+./htmlcov/z_6f89fc42704de771_history_manager_py.html
+./htmlcov/z_6f89fc42704de771___init___py.html
+./htmlcov/z_6f89fc42704de771_network_manager_py.html
+./htmlcov/z_6f89fc42704de771_notification_manager_py.html
+./htmlcov/z_6f89fc42704de771_settings_manager_py.html
+./htmlcov/z_6f89fc42704de771_theme_manager_py.html
+./htmlcov/z_aa0e69ac113420e7___init___py.html
+./htmlcov/z_aa0e69ac113420e7_recovery_py.html
+./htmlcov/z_aa0e69ac113420e7_state_py.html
+./htmlcov/z_c810615cce0f7acb_file_filters_py.html
+./htmlcov/z_c810615cce0f7acb_formatting_py.html
+./htmlcov/z_c810615cce0f7acb_logger_py.html
+./htmlcov/z_c810615cce0f7acb_paths_py.html
+./htmlcov/z_c810615cce0f7acb_platform_py.html
+./htmlcov/z_c810615cce0f7acb_settings_protocol_py.html
+./htmlcov/z_c810615cce0f7acb_subtitles_py.html
+./htmlcov/z_c810615cce0f7acb_theme_py.html
+./htmlcov/z_c9dd98a0dfa23ed3_engine_tools_py.html
+./htmlcov/z_c9dd98a0dfa23ed3___init___py.html
+./htmlcov/z_d3ecbe7c41cf58bf_buttons_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_cards_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_common_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_download_card_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_format_preferences_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_history_card_py.html
+./htmlcov/z_d3ecbe7c41cf58bf___init___py.html
+./htmlcov/z_d3ecbe7c41cf58bf_inspection_lifecycle_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_media_panel_mixins_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_media_panels_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_playlist_panel_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_playlist_widgets_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_quality_tiles_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_search_guide_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_search_result_card_py.html
+./htmlcov/z_d3ecbe7c41cf58bf_single_video_panel_py.html
+./htmlcov/z_de3833460954761d_binary_manager_py.html
+./htmlcov/z_de3833460954761d___init___py.html
+./htmlcov/z_de3833460954761d_platform_integration_py.html
+./htmlcov/z_de3833460954761d_yt_dlp_service_py.html
+./LICENSE
+./logs/app_errors.log
+./main.py
+./managers/download_manager.py
+./managers/download_queue.py
+./managers/history_manager.py
+./managers/__init__.py
+./managers/network_manager.py
+./managers/notification_manager.py
+./managers/settings_manager.py
+./managers/theme_manager.py
+./.mypy_cache/3.10/cache.0.db
+./.mypy_cache/3.10/cache.10.db
+./.mypy_cache/3.10/cache.11.db
+./.mypy_cache/3.10/cache.12.db
+./.mypy_cache/3.10/cache.13.db
+./.mypy_cache/3.10/cache.14.db
+./.mypy_cache/3.10/cache.15.db
+./.mypy_cache/3.10/cache.1.db
+./.mypy_cache/3.10/cache.2.db
+./.mypy_cache/3.10/cache.3.db
+./.mypy_cache/3.10/cache.4.db
+./.mypy_cache/3.10/cache.5.db
+./.mypy_cache/3.10/cache.6.db
+./.mypy_cache/3.10/cache.7.db
+./.mypy_cache/3.10/cache.8.db
+./.mypy_cache/3.10/cache.9.db
+./.mypy_cache/CACHEDIR.TAG
+./.mypy_cache/.gitignore
+./project_overview.txt
+./pyproject.toml
+./.pytest_cache/CACHEDIR.TAG
+./.pytest_cache/.gitignore
+./.pytest_cache/README.md
+./.pytest_cache/v/cache/lastfailed
+./.pytest_cache/v/cache/nodeids
+./README.md
+./requirements.txt
+./.ruff_cache/0.17.5/10123567850037096652
+./.ruff_cache/0.17.5/10791543098032474438
+./.ruff_cache/0.17.5/10927851914285009029
+./.ruff_cache/0.17.5/11134559460915461282
+./.ruff_cache/0.17.5/11471313948748346781
+./.ruff_cache/0.17.5/12497848601199402358
+./.ruff_cache/0.17.5/12629962201348866378
+./.ruff_cache/0.17.5/12738316160806093885
+./.ruff_cache/0.17.5/12932842250046228767
+./.ruff_cache/0.17.5/12985344199615673505
+./.ruff_cache/0.17.5/1327443510261743245
+./.ruff_cache/0.17.5/13511994421892593455
+./.ruff_cache/0.17.5/13894704315400916486
+./.ruff_cache/0.17.5/14360165673508764841
+./.ruff_cache/0.17.5/14365598617877447751
+./.ruff_cache/0.17.5/14840390361749592948
+./.ruff_cache/0.17.5/14889818527500755995
+./.ruff_cache/0.17.5/15197613896891183669
+./.ruff_cache/0.17.5/1534609143371000741
+./.ruff_cache/0.17.5/15482538729399339415
+./.ruff_cache/0.17.5/15705044750134114694
+./.ruff_cache/0.17.5/16045061848200779978
+./.ruff_cache/0.17.5/16738131711887047323
+./.ruff_cache/0.17.5/16940415212715853702
+./.ruff_cache/0.17.5/17115776905330049966
+./.ruff_cache/0.17.5/17782441521762778298
+./.ruff_cache/0.17.5/17931924617747980454
+./.ruff_cache/0.17.5/18184652972712455388
+./.ruff_cache/0.17.5/18288462885446587218
+./.ruff_cache/0.17.5/1834087865946133834
+./.ruff_cache/0.17.5/1949466196027891149
+./.ruff_cache/0.17.5/208507393501796458
+./.ruff_cache/0.17.5/2302795405375011272
+./.ruff_cache/0.17.5/2565551821960039892
+./.ruff_cache/0.17.5/3009818057286332761
+./.ruff_cache/0.17.5/303032644469713575
+./.ruff_cache/0.17.5/3095230571790530092
+./.ruff_cache/0.17.5/3250906022399709610
+./.ruff_cache/0.17.5/3462076764360438218
+./.ruff_cache/0.17.5/4656764747815717584
+./.ruff_cache/0.17.5/4847522268105410072
+./.ruff_cache/0.17.5/4865683363458037662
+./.ruff_cache/0.17.5/522865292117018993
+./.ruff_cache/0.17.5/5602093168542298559
+./.ruff_cache/0.17.5/5925006317301992056
+./.ruff_cache/0.17.5/6124348833287387038
+./.ruff_cache/0.17.5/6455379821799523151
+./.ruff_cache/0.17.5/6524791770423547660
+./.ruff_cache/0.17.5/6697137362226307958
+./.ruff_cache/0.17.5/6736795509658281672
+./.ruff_cache/0.17.5/6778372446472226770
+./.ruff_cache/0.17.5/7137711752074085934
+./.ruff_cache/0.17.5/7402333240083989494
+./.ruff_cache/0.17.5/7421288561904513321
+./.ruff_cache/0.17.5/7713496267074376500
+./.ruff_cache/0.17.5/7728880609396539474
+./.ruff_cache/0.17.5/7859075947898064697
+./.ruff_cache/0.17.5/8197331987932982136
+./.ruff_cache/0.17.5/8290747011172277030
+./.ruff_cache/0.17.5/8343183773065105958
+./.ruff_cache/0.17.5/8389492361731855651
+./.ruff_cache/0.17.5/8954063908233487948
+./.ruff_cache/0.17.5/9098444317212327624
+./.ruff_cache/0.17.5/9135225474839234577
+./.ruff_cache/0.17.5/916295089182747937
+./.ruff_cache/0.17.5/9274640969819065947
+./.ruff_cache/0.17.5/9423809488573173466
+./.ruff_cache/0.17.5/9507134911892241306
+./.ruff_cache/0.17.5/9785915221355781602
+./.ruff_cache/0.17.5/9948158812668866220
+./.ruff_cache/0.17.5/9967107346009088321
+./.ruff_cache/CACHEDIR.TAG
+./.ruff_cache/.gitignore
+./services/binary_manager.py
+./services/__init__.py
+./services/platform_integration.py
+./services/yt_dlp_service.py
+./tests/__init__.py
+./tests/test_application_services_structure.py
+./tests/test_architecture_boundaries.py
+./tests/test_binary_manager_service.py
+./tests/test_cards_structure.py
+./tests/test_download_completion_separation.py
+./tests/test_download_controller.py
+./tests/test_downloader_process_group.py
+./tests/test_downloader_shutdown.py
+./tests/test_downloader_thumbnail_reuse.py
+./tests/test_download_manager.py
+./tests/test_download_queue.py
+./tests/test_download_recovery.py
+./tests/test_download_state.py
+./tests/test_ffmpeg_handler_process.py
+./tests/test_file_filters.py
+./tests/test_format_preferences.py
+./tests/test_global_progress_refresh.py
+./tests/test_helpers.py
+./tests/test_history_dialog_separation.py
+./tests/test_history.py
+./tests/test_inspection_dialog_lifecycle.py
+./tests/test_inspect_worker_cancellation.py
+./tests/test_logging_configuration.py
+./tests/test_main_window_structure.py
+./tests/test_media_panel_shared_mixins.py
+./tests/test_media_panels_structure.py
+./tests/test_network_manager_async.py
+./tests/test_network_tracker_persistence.py
+./tests/test_notification_manager.py
+./tests/test_paths.py
+./tests/test_platform_integration.py
+./tests/test_playlist_model.py
+./tests/test_project_documentation.py
+./tests/test_search_guide_structure.py
+./tests/test_search_results_structure.py
+./tests/test_search_result_thumbnail.py
+./tests/test_search_thumbnail_lifecycle.py
+./tests/test_search_workflow_controller.py
+./tests/test_search_workflow_structure.py
+./tests/test_settings_injection.py
+./tests/test_settings_page_structure.py
+./tests/test_settings.py
+./tests/test_settings_sections_structure.py
+./tests/test_sidebar_language_stylesheet.py
+./tests/test_sidebar_rtl_accent.py
+./tests/test_status_translations.py
+./tests/test_subtitles.py
+./tests/test_theme_manager.py
+./tests/test_translation_catalog.py
+./tests/test_ui_icon_assets.py
+./tests/test_utils_architecture.py
+./tests/test_ytdlp_service_process.py
+./tests/test_ytdlp_service_stream.py
+./utils/file_filters.py
+./utils/formatting.py
+./utils/locales/__init__.py
+./utils/locales/strings_ar.py
+./utils/locales/strings_en.py
+./utils/logger.py
+./utils/paths.py
+./utils/platform.py
+./utils/settings_protocol.py
+./utils/subtitles.py
+./utils/theme.py
+./.vscode/settings.json
+
+=== LINE COUNTS ===
+  28811 total
+   1137 ./gui/components/playlist_panel.py
+   1056 ./gui/pages/search_page.py
+    972 ./gui/pages/settings_page.py
+    931 ./gui/workers/download_worker.py
+    902 ./gui/components/single_video_panel.py
+    697 ./gui/components/dialogs/download_dialogs.py
+    694 ./gui/components/quality_tiles.py
+    667 ./core/ffmpeg_handler.py
+    639 ./gui/components/dialogs/popups.py
+    617 ./gui/components/common.py
+    596 ./gui/workers/yt_dlp_workers.py
+    566 ./gui/pages/onboarding_page.py
+    566 ./gui/main_window.py
+    537 ./gui/components/history_card.py
+    527 ./utils/theme.py
+    475 ./gui/components/dialogs/packages_dialog.py
+    468 ./gui/components/playlist_widgets.py
+    440 ./gui/pages/downloads_page.py
+    428 ./gui/components/download_card.py
+    417 ./gui/components/dialogs/history_dialogs.py
+    411 ./services/yt_dlp_service.py
+    409 ./gui/components/buttons.py
+    408 ./managers/download_manager.py
+    401 ./gui/components/search_result_card.py
+    364 ./tests/test_download_manager.py
+    351 ./utils/locales/strings_en.py
+    351 ./utils/locales/strings_ar.py
+    350 ./gui/pages/history_page.py
+    338 ./tests/test_architecture_boundaries.py
+    333 ./utils/subtitles.py
+    326 ./gui/components/search_guide.py
+    323 ./tests/test_ytdlp_service_stream.py
+    286 ./tests/test_history.py
+    285 ./services/binary_manager.py
+    276 ./managers/history_manager.py
+    248 ./tests/test_subtitles.py
+    238 ./gui/components/dialogs/setup_dialog.py
+    237 ./tests/test_notification_manager.py
+    211 ./tests/test_download_completion_separation.py
+    209 ./managers/settings_manager.py
+    208 ./managers/network_manager.py
+    208 ./gui/controllers/main_window_shutdown_controller.py
+    206 ./services/platform_integration.py
+    206 ./gui/components/media_panel_mixins.py
+    203 ./tests/test_translation_catalog.py
+    202 ./gui/components/settings/engine_tools.py
+    198 ./gui/controllers/search_results_controller.py
+    193 ./gui/controllers/download_controller.py
+    188 ./tests/test_application_services_structure.py
+    178 ./tests/test_media_panel_shared_mixins.py
+    176 ./gui/components/settings/sections/downloads.py
+    164 ./tests/test_sidebar_rtl_accent.py
+    161 ./tests/test_utils_architecture.py
+    157 ./tests/test_main_window_structure.py
+    156 ./utils/platform.py
+    156 ./tests/test_global_progress_refresh.py
+    152 ./tests/test_search_workflow_controller.py
+    150 ./tests/test_format_preferences.py
+    149 ./tests/test_search_thumbnail_lifecycle.py
+    147 ./gui/components/settings/sections/general.py
+    145 ./tests/test_inspect_worker_cancellation.py
+    145 ./gui/controllers/window_appearance_controller.py
+    145 ./app/bootstrap.py
+    143 ./tests/test_downloader_thumbnail_reuse.py
+    142 ./tests/test_inspection_dialog_lifecycle.py
+    141 ./tests/test_paths.py
+    141 ./gui/controllers/global_download_progress_controller.py
+    137 ./tests/test_media_panels_structure.py
+    133 ./tests/test_playlist_model.py
+    133 ./tests/test_ffmpeg_handler_process.py
+    133 ./gui/controllers/navigation_controller.py
+    132 ./tests/test_download_controller.py
+    132 ./gui/workers/binary_downloader.py
+    131 ./gui/controllers/search_workflow_controller.py
+    127 ./tests/test_network_tracker_persistence.py
+    125 ./tests/test_logging_configuration.py
+    124 ./tests/test_downloader_process_group.py
+    121 ./utils/formatting.py
+    109 ./tests/test_ytdlp_service_process.py
+    109 ./tests/test_helpers.py
+    108 ./gui/controllers/system_controller.py
+    105 ./tests/test_sidebar_language_stylesheet.py
+    104 ./gui/components/settings/sections/output.py
+     93 ./gui/components/settings/sections/appearance.py
+     92 ./gui/components/format_preferences.py
+     89 ./app/application_services.py
+     87 ./gui/icons.py
+     85 ./tests/test_search_guide_structure.py
+     85 ./gui/controllers/window_tray_controller.py
+     84 ./tests/test_history_dialog_separation.py
+     84 ./app/logging_config.py
+     82 ./tests/test_network_manager_async.py
+     81 ./tests/test_settings.py
+     79 ./tests/test_search_workflow_structure.py
+     76 ./tests/test_search_result_thumbnail.py
+     75 ./tests/test_settings_page_structure.py
+     75 ./tests/test_download_queue.py
+     74 ./tests/test_search_results_structure.py
+     69 ./gui/components/inspection_lifecycle.py
+     64 ./tests/test_status_translations.py
+     64 ./tests/test_settings_sections_structure.py
+     64 ./tests/test_cards_structure.py
+     63 ./utils/paths.py
+     63 ./utils/locales/__init__.py
+     63 ./main.py
+     61 ./managers/notification_manager.py
+     60 ./tests/test_theme_manager.py
+     59 ./gui/components/settings/sections/subtitles.py
+     57 ./tests/test_ui_icon_assets.py
+     57 ./tests/test_binary_manager_service.py
+     57 ./managers/theme_manager.py
+     53 ./tests/test_project_documentation.py
+     49 ./tests/test_settings_injection.py
+     49 ./tests/test_downloader_shutdown.py
+     47 ./tests/test_platform_integration.py
+     47 ./managers/download_queue.py
+     38 ./tests/test_download_state.py
+     34 ./tests/test_download_recovery.py
+     31 ./tests/test_file_filters.py
+     29 ./gui/components/settings/sections/base.py
+     26 ./core/downloads/state.py
+     23 ./utils/settings_protocol.py
+     23 ./gui/download_state.py
+     22 ./utils/file_filters.py
+     19 ./core/downloads/recovery.py
+     15 ./gui/components/settings/sections/__init__.py
+     15 ./gui/components/dialogs/__init__.py
+     12 ./utils/logger.py
+     11 ./gui/components/cards.py
+     10 ./gui/components/media_panels.py
+      1 ./tests/__init__.py
+      1 ./services/__init__.py
+      1 ./managers/__init__.py
+      1 ./gui/workers/__init__.py
+      1 ./gui/components/__init__.py
+      1 ./core/downloads/__init__.py
+      0 ./gui/controllers/__init__.py
+      0 ./gui/components/settings/__init__.py
+      0 ./app/__init__.py
+
+=== TOTAL ===
+28811

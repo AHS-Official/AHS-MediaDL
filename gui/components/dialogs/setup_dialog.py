@@ -140,6 +140,7 @@ class SetupDialog(QDialog):
         # Status text
         self.lbl_status = QLabel(tr("setup_checking_tools"), self)
         self.lbl_status.setStyleSheet("font-size: 11px;")
+        self.lbl_status.setWordWrap(True)
         card_layout.addWidget(self.lbl_status)
 
         # Action Buttons Layout (Hidden unless error or manual browse needed)
@@ -183,6 +184,17 @@ class SetupDialog(QDialog):
             QTimer.singleShot(500, self.accept)
             return
 
+        if not BinaryManager.is_auto_download_supported():
+            msg = tr("tools_unsupported_platform")
+            hint = BinaryManager.get_manual_install_hint()
+            if hint:
+                msg = f"{msg}\n{tr('setup_manual_hint').format(cmd=hint)}"
+            self.lbl_status.setText(msg)
+            self.lbl_status.setStyleSheet("font-size: 11px; color: #ef4444; font-weight: bold;")
+            self.btn_retry.hide()
+            self.btn_browse.show()
+            return
+
         self.btn_retry.hide()
         self.btn_browse.hide()
         self.lbl_status.setText(tr("setup_connecting"))
@@ -207,13 +219,17 @@ class SetupDialog(QDialog):
             self.lbl_status.setStyleSheet("font-size: 11px; color: #10b981; font-weight: bold;")
             QTimer.singleShot(700, self.accept)
         else:
-            self.lbl_status.setText(tr("setup_failed"))
+            msg = tr("setup_failed")
+            hint = BinaryManager.get_manual_install_hint()
+            if hint:
+                msg = f"{msg}\n{tr('setup_manual_hint').format(cmd=hint)}"
+            self.lbl_status.setText(msg)
             self.lbl_status.setStyleSheet("font-size: 11px; color: #ef4444; font-weight: bold;")
             self.btn_retry.show()
             self.btn_browse.show()
 
     def browse_folder(self):
-        """Allows selecting a local folder that already contains ffmpeg.exe or yt-dlp.exe."""
+        """Allows selecting a local folder that already contains ffmpeg or yt-dlp."""
         folder = QFileDialog.getExistingDirectory(self, tr("setup_browse_desc"))
         if not folder:
             return
