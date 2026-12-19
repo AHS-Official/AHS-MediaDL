@@ -424,29 +424,3 @@ class DownloadQueueItem(QWidget):
                 return
 
         self._complete_cancel()
-
-
-        was_downloading = (getattr(self, 'state', '') == "downloading")
-        self.state = "cancelled" 
-        
-        self.set_status(strings.STATUS_CANCELLED, "#ef4444", "rgba(239, 68, 68, 0.15)") 
-        self.cancel_btn.setEnabled(False)
-        self.start_btn.setVisible(False)
-        self.pause_btn.hide()
-        self.speed_label.hide()
-        self.eta_label.hide()
-        
-        if hasattr(self, 'dl_thread') and self.dl_thread:
-            self.dl_thread.cancel_download()
-            self.dl_thread.wait(2000)
-                
-        self.is_downloading = False
-        if was_downloading:
-            self.download_completed_signal.emit()
-        else:
-            parent = self.parentWidget()
-            while parent:
-                if hasattr(parent, 'manage_queue'):
-                    parent.manage_queue()
-                    break
-                parent = parent.parentWidget()

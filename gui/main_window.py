@@ -222,7 +222,3 @@ class DownloaderApp(QWidget):
         self.tab_queue.speed_timer.stop()
         event.accept()
         QApplication.instance().quit()
-
-        event.accept()
-        QApplication.instance().quit()
-
