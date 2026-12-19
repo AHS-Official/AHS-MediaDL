@@ -420,11 +420,11 @@ class SettingsWidget(QWidget):
             self.speed_combo.setCurrentIndex(self.speed_combo.findData("custom"))
             self.custom_speed_widget.show()
             if "M" in speed_val:
-                self.custom_speed_spin.setValue(int(speed_val.replace("M", "")))
                 self.custom_speed_unit.setCurrentText("MB/s")
+                self.custom_speed_spin.setValue(int(speed_val.replace("M", "")))
             elif "K" in speed_val:
-                self.custom_speed_spin.setValue(int(speed_val.replace("K", "")))
                 self.custom_speed_unit.setCurrentText("KB/s")
+                self.custom_speed_spin.setValue(int(speed_val.replace("K", "")))
 
         self.thumb_check.setChecked(app_config.get("show_thumbnails", True))
         self.downgrade_check.setChecked(app_config.get("allow_downgrade", True))
