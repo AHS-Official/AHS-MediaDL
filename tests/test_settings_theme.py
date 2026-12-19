@@ -138,7 +138,7 @@ def test_settings_widget_loads_saved_preferences(monkeypatch, qapp):
     assert widget.location_combo.currentData() == "custom"
     assert widget.custom_loc_btn.property("path") == "/tmp/ahs-media"
     assert widget.speed_combo.currentData() == "custom"
-    assert widget.custom_speed_spin.value() == 2
+    assert widget.custom_speed_spin.value() == 7
     assert widget.custom_speed_unit.currentText() == "MB/s"
     assert widget.concurrent_spin.value() == 4
     assert not widget.notify_check.isChecked()
