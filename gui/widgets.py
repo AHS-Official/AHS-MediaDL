@@ -189,7 +189,7 @@ class DownloadQueueItem(QWidget):
         )
         self.dl_thread.progress_update.connect(self.update_progress)
         self.dl_thread.status_update.connect(self.update_status)
-        self.dl_thread.finished.connect(self.download_finished)
+        self.dl_thread.download_succeeded.connect(self.download_finished)
         self.dl_thread.error.connect(self.download_error)
         self.dl_thread.start()
 

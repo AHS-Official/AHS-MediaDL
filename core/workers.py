@@ -2,10 +2,10 @@ import os
 import re
 import urllib.request
 import yt_dlp
-from PyQt6.QtCore import QThread, pyqtSignal
+from PySide6.QtCore import QThread, Signal
 
 class ThumbnailWorker(QThread):
-    thumb_loaded = pyqtSignal(int, bytes)
+    thumb_loaded = Signal(int, bytes)
 
     def __init__(self, index, thumb_url=None, video_id=None):
         super().__init__()
@@ -57,8 +57,8 @@ class ThumbnailWorker(QThread):
                 print(f"Thumbnail error for {self.video_id or url}: {e}")
 
 class InfoFetcher(QThread):
-    info_received = pyqtSignal(dict, bytes)
-    error_received = pyqtSignal(str)
+    info_received = Signal(dict, bytes)
+    error_received = Signal(str)
 
     def __init__(self, url, fetch_playlist=False):
         super().__init__()

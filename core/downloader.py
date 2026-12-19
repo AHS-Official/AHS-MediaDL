@@ -1,4 +1,4 @@
-from PyQt6.QtCore import QThread, pyqtSignal
+from PySide6.QtCore import QThread, Signal
 import yt_dlp
 import os
 import re
@@ -10,10 +10,10 @@ class UserCancelledError(BaseException):
 
 class DownloadThread(QThread):
 
-    progress_update = pyqtSignal(int, str, str, str)
-    status_update = pyqtSignal(str)
-    finished = pyqtSignal()
-    error = pyqtSignal(str)
+    progress_update = Signal(int, str, str, str)
+    status_update = Signal(str)
+    download_succeeded = Signal()
+    error = Signal(str)
 
     def __init__(self, url, format_id, title, sub_langs=None, subs_only=False, embed_subs=False, save_dir=None, thumb_data=None):
         super().__init__()
@@ -168,7 +168,7 @@ class DownloadThread(QThread):
                 ydl.download([self.url])
 
             if not self.is_cancelled:
-                self.finished.emit()
+                self.download_succeeded.emit()
                 
         except UserCancelledError:
             self.error.emit("Cancelled")
