@@ -6,7 +6,7 @@ _lang = app_config.get("language", "system")
 if _lang == "system":
     sys_lang = ""
     try:
-        from PyQt6.QtCore import QLocale
+        from PySide6.QtCore import QLocale
         sys_lang = QLocale.system().name()
     except Exception:
         pass

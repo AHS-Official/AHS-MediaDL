@@ -1,9 +1,9 @@
 import sys
 import os
-from PyQt6.QtCore import Qt, qInstallMessageHandler, QtMsgType
-from PyQt6.QtWidgets import QApplication
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtGui import QIcon
+from PySide6.QtCore import Qt, qInstallMessageHandler, QtMsgType
+from PySide6.QtWidgets import QApplication
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtGui import QIcon
 from gui.main_window import DownloaderApp
 from utils.settings import app_config
 from gui.theme import apply_theme

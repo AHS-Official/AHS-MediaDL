@@ -1,13 +1,13 @@
 """
 ╔══════════════════════════════════════════════════════════════╗
-║           PyQt6 Modern Design System                         ║
+║           Qt for Python Modern Design System                         ║
 ║           Deep Charcoal & Indigo/Blue  |  Sleek & Rounded    ║
 ╚══════════════════════════════════════════════════════════════╝
 """
 
-from PyQt6.QtWidgets import QApplication, QWidget, QPushButton, QLabel
-from PyQt6.QtGui import QFont, QFontDatabase, QPalette, QColor
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtWidgets import QApplication, QWidget, QPushButton, QLabel
+from PySide6.QtGui import QFont, QFontDatabase, QPalette, QColor
+from PySide6.QtCore import QObject, Signal
 from utils.settings import app_config
 
 # ─────────────────────────────────────────────
@@ -113,7 +113,7 @@ RADIUS = {
 # ─────────────────────────────────────────────
 
 class Theme(QObject):
-    changed = pyqtSignal()
+    changed = Signal()
     _inst = None
 
     def __init__(self):
@@ -610,8 +610,8 @@ QScrollBar:horizontal {{
 
 def apply_theme(app: QApplication, mode: str = "dark"):
     if mode == "auto":
-        from PyQt6.QtGui import QGuiApplication
-        from PyQt6.QtCore import Qt
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtCore import Qt
         
         mode = "dark"
         try:

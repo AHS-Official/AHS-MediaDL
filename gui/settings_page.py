@@ -1,10 +1,10 @@
 import sys
 import os
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel,
                              QComboBox, QCheckBox, QPushButton, QFileDialog,
                              QApplication, QSpinBox, QFontComboBox, QFrame,
                              QScrollArea, QStackedWidget, QGridLayout, QSizePolicy)
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 from utils.settings import app_config, save_settings
 from gui.theme import styled, apply_theme, Theme
 from utils import strings 
@@ -511,7 +511,7 @@ class SettingsWidget(QWidget):
         os.execl(sys.executable, sys.executable, *sys.argv)
 
     def factory_reset(self):
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
         import sys
         import os
         from utils.settings import default_config, save_settings

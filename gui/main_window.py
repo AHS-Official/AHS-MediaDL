@@ -1,10 +1,10 @@
 import os
 import json
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, 
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QPushButton, 
                              QStackedWidget, QApplication, QLabel, QFrame,
                              QSystemTrayIcon, QMenu, QMessageBox)
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QIcon, QPixmap, QColor, QPainter
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon, QPixmap, QColor, QPainter
 
 from utils import strings
 from utils.settings import app_config, save_settings

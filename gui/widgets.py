@@ -1,8 +1,8 @@
 import os
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
                              QProgressBar, QPushButton, QFrame, QSizePolicy)
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QPixmap, QCursor
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QPixmap, QCursor
 from core.downloader import DownloadThread
 from utils.settings import app_config, DEFAULT_DOWNLOAD_PATH
 from utils import strings
@@ -29,7 +29,7 @@ class SmartTitleLabel(QLabel):
         super().setText(self._full_text)
 
 class ClickableThumbnail(QLabel):
-    double_clicked = pyqtSignal()
+    double_clicked = Signal()
     
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -41,7 +41,7 @@ class ClickableThumbnail(QLabel):
         super().mouseDoubleClickEvent(event)
 
 class DownloadQueueItem(QWidget):
-    download_completed_signal = pyqtSignal()
+    download_completed_signal = Signal()
 
     def __init__(self, url, format_id, title, sub_langs=None, subs_only=False, embed_subs=False, save_dir=None, thumb_data=None):
         super().__init__()

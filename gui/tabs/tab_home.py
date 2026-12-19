@@ -2,12 +2,12 @@ import os
 import re
 import urllib.request
 import json
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, 
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, 
                              QPushButton, QLabel, QComboBox, QScrollArea, 
                              QCheckBox, QApplication, QStackedLayout, 
                              QMessageBox, QSizePolicy, QFileDialog, QFrame)
-from PyQt6.QtCore import QUrl, Qt, QThread, pyqtSignal, QTimer
-from PyQt6.QtGui import QPixmap, QColor, QPainter, QIcon
+from PySide6.QtCore import QUrl, Qt, QTimer
+from PySide6.QtGui import QPixmap, QColor, QPainter, QIcon
 
 from utils import strings
 from core.workers import InfoFetcher, ThumbnailWorker

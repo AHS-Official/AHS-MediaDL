@@ -1,14 +1,14 @@
 import os
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
                              QProgressBar, QScrollArea, QPushButton, QFrame)
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PySide6.QtCore import Qt, QTimer, Signal
 from utils import strings
 from gui.theme import styled
 from gui.widgets import DownloadQueueItem
 from utils.settings import app_config
 
 class DownloadsTab(QWidget):
-    active_count_changed = pyqtSignal(int)
+    active_count_changed = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)

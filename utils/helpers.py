@@ -50,7 +50,7 @@ def get_app_icon_path():
     return None
 
 def get_app_icon():
-    from PyQt6.QtGui import QIcon
+    from PySide6.QtGui import QIcon
     p = get_app_icon_path()
     if p:
         return QIcon(p)
