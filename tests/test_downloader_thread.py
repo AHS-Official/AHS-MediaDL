@@ -160,3 +160,53 @@ def test_cancellation_emits_cancelled_and_cleans_temporary_files(
     assert events["success"] == []
     assert events["errors"] == ["Cancelled"]
     assert cleanup_calls == [True]
+
+def test_pause_preserves_partial_files_and_finishes_without_cancellation(
+    monkeypatch, tmp_path, qapp
+):
+    download_entered = Event()
+    continue_download = Event()
+    partial_file = tmp_path / "Paused video.f137.part"
+    partial_file.write_bytes(b"already-downloaded-data")
+    cleanup_calls = []
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            self.options = options
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+        def download(self, urls):
+            download_entered.set()
+            if not continue_download.wait(5):
+                raise RuntimeError("test did not release the fake download")
+            self.options["progress_hooks"][0](
+                {"status": "downloading", "downloaded_bytes": 10, "total_bytes": 20}
+            )
+
+    monkeypatch.setattr(downloader_module.yt_dlp, "YoutubeDL", FakeYoutubeDL)
+    worker = DownloadThread(
+        url="https://example.invalid/video",
+        format_id="best",
+        title="Paused video",
+        save_dir=str(tmp_path),
+    )
+    worker.cleanup_temp_files = lambda: cleanup_calls.append(True)
+    events, finished = observe_thread(worker)
+
+    worker.start()
+    assert download_entered.wait(5), "The fake download did not start"
+    worker.pause_download()
+    continue_download.set()
+    wait_for_thread(worker, finished)
+
+    assert worker.outcome == "paused"
+    assert events["success"] == []
+    assert events["errors"] == []
+    assert cleanup_calls == []
+    assert partial_file.read_bytes() == b"already-downloaded-data"
+

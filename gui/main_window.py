@@ -179,7 +179,7 @@ class DownloaderApp(QWidget):
         tray_menu.addSeparator()
 
         quit_action = tray_menu.addAction("❌ إغلاق التطبيق نهائياً" if strings.is_ar else "❌ Quit App")
-        quit_action.triggered.connect(QApplication.instance().quit)
+        quit_action.triggered.connect(self.close)
 
         self.tray_icon.setContextMenu(tray_menu)
         self.tray_icon.show()
@@ -202,7 +202,27 @@ class DownloaderApp(QWidget):
             QMessageBox.warning(self, "تنبيه" if strings.is_ar else "Warning", 
                                 "لا يوجد رابط صالح في الحافظة!" if strings.is_ar else "No valid link in clipboard!")
 
+    def _finish_shutdown_when_ready(self):
+        if not self.tab_queue.has_running_downloads():
+            self._shutdown_timer.stop()
+            self.close()
+
     def closeEvent(self, event):
+        if self.tab_queue.has_running_downloads():
+            event.ignore()
+            if not getattr(self, "_shutdown_in_progress", False):
+                self._shutdown_in_progress = True
+                self.tab_queue.shutdown_downloads()
+                self._shutdown_timer = QTimer(self)
+                self._shutdown_timer.setInterval(100)
+                self._shutdown_timer.timeout.connect(self._finish_shutdown_when_ready)
+                self._shutdown_timer.start()
+            return
+
+        self.tab_queue.speed_timer.stop()
+        event.accept()
+        QApplication.instance().quit()
+
         event.accept()
         QApplication.instance().quit()
 

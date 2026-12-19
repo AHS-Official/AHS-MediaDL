@@ -55,6 +55,7 @@ class DownloadQueueItem(QWidget):
         self.embed_subs = embed_subs 
         self.save_dir = save_dir
         self.thumb_data = thumb_data
+        self.dl_thread = None
         
         self.init_ui()
         self.is_downloading = False 
@@ -169,15 +170,21 @@ class DownloadQueueItem(QWidget):
         self.status_badge.setStyleSheet(f"font-size: 11px; font-weight: 700; color: {color}; background-color: {bg_color}; border-radius: 6px; padding: 2px 8px;")
 
     def start_download(self):
+        if self.dl_thread is not None:
+            if self.dl_thread.isRunning():
+                return
+            self._on_download_thread_finished()
+
         self.is_downloading = True
         self.state = "downloading"
         self.start_btn.setVisible(False)
-        self.pause_btn.setVisible(True) 
+        self.pause_btn.setEnabled(True)
+        self.pause_btn.setVisible(True)
         self.pause_btn.setText("⏸️")
         self.pause_btn.setToolTip(strings.TOOLTIP_PAUSE)
-        self.set_status("جاري التحميل..." if strings.is_ar else "Downloading...", "#4c75f2", "rgba(76, 117, 242, 0.15)") 
-        
-        self.dl_thread = DownloadThread(
+        self.set_status("جاري التحميل..." if strings.is_ar else "Downloading...", "#4c75f2", "rgba(76, 117, 242, 0.15)")
+
+        worker = DownloadThread(
             url=self.url,
             format_id=self.format_id,
             title=self.title,
@@ -187,11 +194,75 @@ class DownloadQueueItem(QWidget):
             save_dir=self.save_dir,
             thumb_data=self.thumb_data
         )
-        self.dl_thread.progress_update.connect(self.update_progress)
-        self.dl_thread.status_update.connect(self.update_status)
-        self.dl_thread.download_succeeded.connect(self.download_finished)
-        self.dl_thread.error.connect(self.download_error)
-        self.dl_thread.start()
+        self.dl_thread = worker
+        worker.progress_update.connect(self.update_progress)
+        worker.status_update.connect(self.update_status)
+        worker.finished.connect(self._on_download_thread_finished)
+        worker.start()
+
+    def _on_download_thread_finished(self):
+        worker = self.dl_thread
+        if worker is None:
+            return
+
+        self.dl_thread = None
+        self.is_downloading = False
+
+        if self.state == "cancelling" and worker.outcome != "success":
+            if worker.outcome == "paused":
+                worker.cleanup_temp_files()
+            self._complete_cancel()
+        elif worker.outcome == "paused":
+            self.state = "paused"
+            self.set_status(
+                "متوقف مؤقتاً" if strings.is_ar else "Paused",
+                "#f59e0b",
+                "rgba(245, 158, 11, 0.15)",
+            )
+            self.pause_btn.setEnabled(True)
+            self.pause_btn.setVisible(True)
+            self.pause_btn.setText("▶️")
+            self.pause_btn.setToolTip(strings.TOOLTIP_START)
+            self.start_btn.hide()
+            self.speed_label.hide()
+            self.eta_label.hide()
+            self.download_completed_signal.emit()
+        elif worker.outcome == "cancelled":
+            self._complete_cancel()
+        elif worker.outcome == "success":
+            self.download_finished()
+        else:
+            self.download_error(
+                worker.error_message or (
+                    "Download failed." if not strings.is_ar else "فشل التنزيل."
+                )
+            )
+
+        worker.deleteLater()
+
+    def _complete_cancel(self):
+        self.state = "cancelled"
+        self.set_status(
+            strings.STATUS_CANCELLED,
+            "#ef4444",
+            "rgba(239, 68, 68, 0.15)",
+        )
+        self.cancel_btn.setEnabled(False)
+        self.start_btn.hide()
+        self.pause_btn.hide()
+        self.speed_label.hide()
+        self.eta_label.hide()
+        self.is_downloading = False
+        self.download_completed_signal.emit()
+
+    def _notify_queue_changed(self):
+        parent = self.parentWidget()
+        while parent:
+            if hasattr(parent, "manage_queue"):
+                parent.manage_queue()
+                return
+            parent = parent.parentWidget()
+
 
     def update_progress(self, value, speed="0 KB/s", eta="--:--", size_str=""):
         self.progress_bar.setValue(value)
@@ -274,37 +345,87 @@ class DownloadQueueItem(QWidget):
         self.start_download()
 
     def toggle_pause(self):
-        state = getattr(self, 'state', '')
-        
-        if state in ["downloading", "waiting"]:
-            self.state = "paused"
-            self.set_status("متوقف مؤقتاً" if strings.is_ar else "Paused", "#f59e0b", "rgba(245, 158, 11, 0.15)") 
-            self.pause_btn.setText("▶️")
-            self.pause_btn.setToolTip(strings.TOOLTIP_START)
-            
+        state = getattr(self, "state", "")
+
+        if state == "downloading":
+            worker = self.dl_thread
+            if worker is None or not worker.isRunning():
+                self.state = "paused"
+                self.is_downloading = False
+                self.set_status(
+                    "متوقف مؤقتاً" if strings.is_ar else "Paused",
+                    "#f59e0b",
+                    "rgba(245, 158, 11, 0.15)",
+                )
+                self.pause_btn.setText("▶️")
+                self.pause_btn.setToolTip(strings.TOOLTIP_START)
+                self.download_completed_signal.emit()
+                return
+
+            self.state = "pausing"
+            self.set_status(
+                "جاري الإيقاف المؤقت..." if strings.is_ar else "Pausing...",
+                "#f59e0b",
+                "rgba(245, 158, 11, 0.15)",
+            )
+            self.pause_btn.setEnabled(False)
             self.speed_label.hide()
             self.eta_label.hide()
-            
-            if hasattr(self, 'dl_thread') and self.dl_thread:
-                self.dl_thread.cancel_download()
-                    
-            self.is_downloading = False
-            self.download_completed_signal.emit() 
-                
+            worker.pause_download()
+
+        elif state == "waiting":
+            self.state = "paused"
+            self.set_status(
+                "متوقف مؤقتاً" if strings.is_ar else "Paused",
+                "#f59e0b",
+                "rgba(245, 158, 11, 0.15)",
+            )
+            self.pause_btn.setText("▶️")
+            self.pause_btn.setToolTip(strings.TOOLTIP_START)
+            self._notify_queue_changed()
+
         elif state == "paused":
             self.state = "waiting"
-            self.set_status(strings.STATUS_WAITING, "#9ca3af", "rgba(156, 163, 175, 0.12)")
+            self.set_status(
+                strings.STATUS_WAITING,
+                "#9ca3af",
+                "rgba(156, 163, 175, 0.12)",
+            )
+            self.pause_btn.setEnabled(True)
             self.pause_btn.setText("⏸️")
             self.pause_btn.setToolTip(strings.TOOLTIP_PAUSE)
-            
-            parent = self.parentWidget()
-            while parent:
-                if hasattr(parent, 'manage_queue'):
-                    parent.manage_queue()
-                    break
-                parent = parent.parentWidget() 
+            self._notify_queue_changed()
+
 
     def cancel_action(self):
+        if self.state in ["completed", "cancelled"]:
+            return
+
+        worker = self.dl_thread
+        if worker is not None and worker.isRunning():
+            self.state = "cancelling"
+            self.set_status(
+                "جاري الإلغاء..." if strings.is_ar else "Cancelling...",
+                "#ef4444",
+                "rgba(239, 68, 68, 0.15)",
+            )
+            self.cancel_btn.setEnabled(False)
+            self.start_btn.hide()
+            self.pause_btn.setEnabled(False)
+            self.pause_btn.hide()
+            self.speed_label.hide()
+            self.eta_label.hide()
+            worker.cancel_download()
+            return
+
+        if worker is not None:
+            self._on_download_thread_finished()
+            if self.state in ["completed", "cancelled", "error", "paused"]:
+                return
+
+        self._complete_cancel()
+
+
         was_downloading = (getattr(self, 'state', '') == "downloading")
         self.state = "cancelled" 
         

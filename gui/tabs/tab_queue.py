@@ -15,6 +15,7 @@ class DownloadsTab(QWidget):
         self.main_app = parent
         self.active_downloads = 0
         self.is_queue_locked = False
+        self.is_shutting_down = False
         self.initUI()
         
         self.speed_timer = QTimer(self)
@@ -83,7 +84,7 @@ class DownloadsTab(QWidget):
             item = self.queue_layout.itemAt(i)
             if item and item.widget():
                 state = getattr(item.widget(), 'state', '')
-                if state in ["downloading", "waiting", "paused"]:
+                if state in ["downloading", "pausing", "cancelling", "waiting", "paused"]:
                     has_active_or_paused = True
                 elif state in ["completed", "error", "cancelled"]:
                     has_finished = True
@@ -101,44 +102,55 @@ class DownloadsTab(QWidget):
         self.manage_queue()
 
     def manage_queue(self):
-        if self.is_queue_locked:
-            return 
-            
-        try: max_downloads = int(app_config.get("concurrent_downloads", 3))
-        except: max_downloads = 3
+        if self.is_queue_locked or self.is_shutting_down:
+            return
 
+        try:
+            max_downloads = int(app_config.get("concurrent_downloads", 3))
+        except (TypeError, ValueError):
+            max_downloads = 3
+        max_downloads = max(1, max_downloads)
+
+        active_states = {"downloading", "pausing", "cancelling"}
         active_count = 0
-        has_active_items = False 
-        all_paused = True        
+        has_active_items = False
+        all_paused = True
 
         for i in range(self.queue_layout.count()):
-            item = self.queue_layout.itemAt(i)
-            if item and item.widget():
-                state = getattr(item.widget(), 'state', '')
-                if state == "downloading":
-                    active_count += 1
-                
-                if state in ["downloading", "waiting"]:
-                    all_paused = False
-                    has_active_items = True
-                elif state == "paused":
-                    has_active_items = True
+            layout_item = self.queue_layout.itemAt(i)
+            queue_item = layout_item.widget() if layout_item else None
+            if queue_item is None:
+                continue
 
-        self.active_downloads = active_count 
+            state = getattr(queue_item, "state", "")
+            if state in active_states:
+                active_count += 1
+                has_active_items = True
+                all_paused = False
+            elif state == "waiting":
+                has_active_items = True
+                all_paused = False
+            elif state == "paused":
+                has_active_items = True
+
+        self.active_downloads = active_count
 
         for i in range(self.queue_layout.count()):
-            item = self.queue_layout.itemAt(i)
-            if item and item.widget():
-                queue_item = item.widget()
-                if hasattr(queue_item, 'state'):
-                    if queue_item.state in ["downloading", "paused", "cancelled", "completed", "error"]:
-                        continue 
-                        
-                if self.active_downloads < max_downloads:
-                    queue_item.start_download()
-                    self.active_downloads += 1
-                    all_paused = False 
-                    has_active_items = True
+            layout_item = self.queue_layout.itemAt(i)
+            queue_item = layout_item.widget() if layout_item else None
+            if queue_item is None or not hasattr(queue_item, "state"):
+                continue
+
+            if queue_item.state != "waiting":
+                continue
+
+            if self.active_downloads >= max_downloads:
+                break
+
+            queue_item.start_download()
+            self.active_downloads += 1
+            has_active_items = True
+            all_paused = False
 
         if has_active_items and all_paused:
             self.pause_all_btn.setText(strings.BTN_RESUME_ALL)
@@ -146,15 +158,16 @@ class DownloadsTab(QWidget):
         else:
             self.pause_all_btn.setText(strings.BTN_PAUSE_ALL)
             self.pause_all_btn.setObjectName("")
-            
+
         self.update_button_visibilities()
         self.active_count_changed.emit(self.active_downloads)
-        if self.main_app and hasattr(self.main_app, 'update_downloads_badge'):
+        if self.main_app and hasattr(self.main_app, "update_downloads_badge"):
             self.main_app.update_downloads_badge(self.active_downloads)
 
     def on_download_item_completed(self):
-        self.active_downloads -= 1 
-        self.manage_queue()        
+        # Recalculate from item states; decrementing can make the count negative
+        # when a queued or already-paused item is cancelled.
+        self.manage_queue()
 
     def pause_all_downloads(self):
         is_pausing = (self.pause_all_btn.text() == strings.BTN_PAUSE_ALL)
@@ -215,6 +228,29 @@ class DownloadsTab(QWidget):
         finally:
             self.is_queue_locked = False
             self.manage_queue()
+
+    def has_running_downloads(self):
+        for i in range(self.queue_layout.count()):
+            layout_item = self.queue_layout.itemAt(i)
+            queue_item = layout_item.widget() if layout_item else None
+            worker = getattr(queue_item, "dl_thread", None) if queue_item else None
+            if worker is not None and worker.isRunning():
+                return True
+        return False
+
+    def shutdown_downloads(self):
+        self.is_shutting_down = True
+        self.is_queue_locked = True
+        try:
+            for i in range(self.queue_layout.count()):
+                layout_item = self.queue_layout.itemAt(i)
+                queue_item = layout_item.widget() if layout_item else None
+                if queue_item is None or not hasattr(queue_item, "cancel_action"):
+                    continue
+                if getattr(queue_item, "state", "") not in ["completed", "cancelled"]:
+                    queue_item.cancel_action()
+        finally:
+            self.is_queue_locked = False
 
     def update_total_speed(self):
         total_speed = 0

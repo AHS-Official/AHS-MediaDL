@@ -8,6 +8,10 @@ from utils import strings
 class UserCancelledError(BaseException):
     pass
 
+
+class UserPausedError(BaseException):
+    pass
+
 class DownloadThread(QThread):
 
     progress_update = Signal(int, str, str, str)
@@ -26,11 +30,16 @@ class DownloadThread(QThread):
         self.save_dir = save_dir 
         self.thumb_data = thumb_data
         self.is_cancelled = False
+        self.pause_requested = False
+        self.outcome = None
+        self.error_message = None
         self.current_speed_bytes = 0
 
     def progress_hook(self, d):
         if self.is_cancelled:
             raise UserCancelledError("Download Cancelled by User")
+        if self.pause_requested:
+            raise UserPausedError("Download paused by user")
 
         if d['status'] == 'downloading':
             self.current_speed_bytes = d.get('speed', 0) or 0
@@ -98,6 +107,8 @@ class DownloadThread(QThread):
                 'extractor_args': {'youtube': {'player_client': ['ios', 'android', 'web']}},
                 'socket_timeout': 30,
                 'retries': 5,
+                'continuedl': True,
+                'nopart': False,
             }
             
             if limit_bytes:
@@ -167,23 +178,47 @@ class DownloadThread(QThread):
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 ydl.download([self.url])
 
-            if not self.is_cancelled:
+            if self.is_cancelled:
+                self.outcome = "cancelled"
+                self.error.emit("Cancelled")
+                self.cleanup_temp_files()
+            else:
+                self.outcome = "success"
                 self.download_succeeded.emit()
-                
+
+        except UserPausedError:
+            if self.is_cancelled:
+                self.outcome = "cancelled"
+                self.error.emit("Cancelled")
+                self.cleanup_temp_files()
+            else:
+                self.outcome = "paused"
+                self.current_speed_bytes = 0
         except UserCancelledError:
+            self.outcome = "cancelled"
             self.error.emit("Cancelled")
             self.cleanup_temp_files()
         except Exception as e:
             error_msg = str(e)
             error_msg = re.sub(r'\x1b\[[0-9;]*[mK]', '', error_msg).strip()
-            if "Download Cancelled" in error_msg or "DOWNLOAD_CANCELLED" in error_msg: 
+            if self.is_cancelled or "Download Cancelled" in error_msg or "DOWNLOAD_CANCELLED" in error_msg:
+                self.outcome = "cancelled"
                 self.error.emit("Cancelled")
                 self.cleanup_temp_files()
-            else: 
+            elif self.pause_requested:
+                self.outcome = "paused"
+                self.current_speed_bytes = 0
+            else:
+                self.outcome = "error"
+                self.error_message = error_msg
                 self.error.emit(error_msg)
+
+    def pause_download(self):
+        self.pause_requested = True
 
     def cancel_download(self):
         self.is_cancelled = True
+        self.pause_requested = False
 
     def cleanup_temp_files(self):
         try:
