@@ -419,8 +419,14 @@ class DownloadQueueItem(QWidget):
             return
 
         if worker is not None:
+            if worker.outcome == "paused":
+                worker.cleanup_temp_files()
+                self.dl_thread = None
+                worker.deleteLater()
+                self._complete_cancel()
+                return
             self._on_download_thread_finished()
-            if self.state in ["completed", "cancelled", "error", "paused"]:
+            if self.state in ["completed", "cancelled", "error"]:
                 return
 
         self._complete_cancel()
