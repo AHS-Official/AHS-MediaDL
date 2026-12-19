@@ -43,8 +43,8 @@ def is_ffmpeg_available():
     return False
 
 def get_app_icon_path():
-    for name in ['com.ahs.mediadl.svg', 'icon_1.png', 'icon.ico', 'icon.png']:
-        path = resource_path(os.path.join('assets', name))
+    for name in ["com.ahs.mediadl.svg", "icon.png"]:
+        path = resource_path(os.path.join("assets", name))
         if os.path.exists(path):
             return path
     return None
