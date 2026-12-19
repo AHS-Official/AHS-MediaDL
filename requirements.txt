@@ -1,3 +1,7 @@
-# Core runtime dependencies for the current PySide6 baseline.
+# Runtime dependencies
 PySide6
 yt-dlp
+plyer
+
+# Development and testing
+pytest>=8.0
