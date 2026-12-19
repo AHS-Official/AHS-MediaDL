@@ -3,12 +3,18 @@ import sys
 import re
 
 def resource_path(relative_path):
-    try:
-        base_path = sys._MEIPASS
-    except Exception:
-        base_path = os.path.abspath(".")
+    """Return an absolute path to a bundled or source-tree resource."""
+    if getattr(sys, "frozen", False):
+        base_path = getattr(
+            sys,
+            "_MEIPASS",
+            os.path.dirname(os.path.abspath(sys.executable)),
+        )
+    else:
+        base_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     return os.path.join(base_path, relative_path)
-    
+
+
 def clean_and_shorten_title(title, limit=150):
     clean = re.sub(r'[\\/*?:"<>|]', "", title)
     if len(clean) > limit:
@@ -16,11 +22,10 @@ def clean_and_shorten_title(title, limit=150):
     return clean
 
 def get_app_dir():
-    import sys
-    if getattr(sys, 'frozen', False):
-        return os.path.dirname(sys.executable)
-    else:
-        return os.path.dirname(os.path.abspath(sys.argv[0] if sys.argv else __file__))
+    """Return the executable directory or the source project root."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def is_ffmpeg_available():
     import shutil

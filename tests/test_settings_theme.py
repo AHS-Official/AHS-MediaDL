@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
 from PySide6.QtCore import Qt
 
+from utils import helpers as helpers_module
 from utils import settings as settings_module
 from gui import theme as theme_module
 from gui import settings_page as settings_page_module
@@ -231,3 +233,161 @@ def test_settings_widget_restores_custom_kilobyte_speed(monkeypatch, qapp):
     assert widget.custom_speed_spin.value() == 750
     assert widget.custom_speed_unit.currentText() == "KB/s"
     widget.close()
+
+
+def test_config_directory_uses_xdg_config_home():
+    config_dir = settings_module.get_config_dir(
+        platform_name="linux",
+        environ={"XDG_CONFIG_HOME": "/tmp/user-config"},
+        home="/home/test-user",
+    )
+    assert config_dir == os.path.join("/tmp/user-config", "AHS-MediaDL")
+
+
+def test_config_directory_uses_linux_default_when_xdg_path_is_relative():
+    config_dir = settings_module.get_config_dir(
+        platform_name="linux",
+        environ={"XDG_CONFIG_HOME": "relative-config"},
+        home="/home/test-user",
+    )
+    assert config_dir == os.path.join(
+        "/home/test-user", ".config", "AHS-MediaDL"
+    )
+
+
+def test_config_directory_uses_windows_roaming_profile():
+    config_dir = settings_module.get_config_dir(
+        platform_name="win32",
+        environ={"APPDATA": r"C:\Users\tester\AppData\Roaming"},
+        home=r"C:\Users\tester",
+    )
+    assert config_dir == r"C:\Users\tester\AppData\Roaming\AHS-MediaDL"
+
+
+def test_config_directory_uses_macos_application_support():
+    config_dir = settings_module.get_config_dir(
+        platform_name="darwin",
+        environ={},
+        home="/Users/tester",
+    )
+    assert config_dir == os.path.join(
+        "/Users/tester", "Library", "Application Support", "AHS-MediaDL"
+    )
+
+
+def test_load_settings_migrates_legacy_config_file(monkeypatch, tmp_path):
+    config_path = tmp_path / "user-config" / "config.json"
+    legacy_path = tmp_path / "old-app-folder" / "config.json"
+    legacy_path.parent.mkdir()
+    legacy_path.write_text(
+        json.dumps({"theme": "light", "font_family": "system"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(settings_module, "CONFIG_FILE", str(config_path))
+    monkeypatch.setattr(settings_module, "LEGACY_CONFIG_FILE", str(legacy_path))
+
+    loaded = settings_module.load_settings()
+
+    assert loaded["theme"] == "light"
+    assert loaded["font_family"] == "system"
+    assert loaded["language"] == settings_module.default_config["language"]
+    assert json.loads(config_path.read_text(encoding="utf-8")) == loaded
+    assert legacy_path.exists()
+
+
+def test_save_settings_creates_user_config_directory_atomically(monkeypatch, tmp_path):
+    config_path = tmp_path / "nested" / "config" / "config.json"
+    monkeypatch.setattr(settings_module, "CONFIG_FILE", str(config_path))
+    expected = settings_module.default_config.copy()
+    expected.update({"language": "ar", "theme": "dark"})
+
+    assert settings_module.save_settings(expected) is True
+    assert json.loads(config_path.read_text(encoding="utf-8")) == expected
+    assert list(config_path.parent.glob(".config-*.tmp")) == []
+
+
+def test_save_settings_keeps_previous_file_when_replace_fails(monkeypatch, tmp_path):
+    config_path = tmp_path / "config.json"
+    config_path.write_text('{"theme": "light"}', encoding="utf-8")
+    monkeypatch.setattr(settings_module, "CONFIG_FILE", str(config_path))
+
+    def fail_replace(_source, _destination):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(settings_module.os, "replace", fail_replace)
+
+    assert settings_module.save_settings({"theme": "dark"}) is False
+    assert json.loads(config_path.read_text(encoding="utf-8")) == {"theme": "light"}
+    assert list(tmp_path.glob(".config-*.tmp")) == []
+
+
+def test_resource_path_uses_source_tree_not_current_working_directory(
+    monkeypatch, tmp_path
+):
+    project_dir = tmp_path / "project"
+    utils_dir = project_dir / "utils"
+    utils_dir.mkdir(parents=True)
+    monkeypatch.setattr(helpers_module, "__file__", str(utils_dir / "helpers.py"))
+    monkeypatch.delattr(helpers_module.sys, "_MEIPASS", raising=False)
+    monkeypatch.setattr(helpers_module.sys, "frozen", False, raising=False)
+    monkeypatch.chdir(tmp_path)
+
+    assert helpers_module.resource_path("assets/icon.svg") == os.path.join(
+        str(project_dir), "assets", "icon.svg"
+    )
+
+
+def test_resource_path_uses_pyinstaller_bundle_directory(monkeypatch, tmp_path):
+    bundle_dir = tmp_path / "bundle"
+    monkeypatch.setattr(helpers_module.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(helpers_module.sys, "_MEIPASS", str(bundle_dir), raising=False)
+
+    assert helpers_module.resource_path("assets/icon.svg") == os.path.join(
+        str(bundle_dir), "assets", "icon.svg"
+    )
+
+
+def test_settings_widget_preserves_system_font_when_saving_other_settings(
+    monkeypatch, qapp
+):
+    config = settings_module.default_config.copy()
+    monkeypatch.setattr(settings_page_module, "app_config", config)
+    widget = SettingsWidget()
+
+    assert config["font_family"] == "system"
+    assert widget.restart_btn.isHidden()
+
+    widget.notify_check.setChecked(not widget.notify_check.isChecked())
+    widget.save_data()
+
+    assert config["font_family"] == "system"
+    assert widget.restart_btn.isHidden()
+    widget.close()
+
+
+def test_settings_widget_persists_font_only_after_user_changes_it(
+    monkeypatch, qapp
+):
+    from PySide6.QtGui import QFont, QFontDatabase
+
+    config = settings_module.default_config.copy()
+    monkeypatch.setattr(settings_page_module, "app_config", config)
+    widget = SettingsWidget()
+    original_font = widget.font_combo.currentFont().family()
+    another_font = next(
+        (family for family in QFontDatabase.families() if family != original_font),
+        None,
+    )
+
+    if another_font is None:
+        widget.close()
+        pytest.skip("Only one font family is available in this environment")
+
+    widget.font_combo.setCurrentFont(QFont(another_font))
+    widget.check_restart_needed()
+    assert not widget.restart_btn.isHidden()
+
+    widget.save_data()
+    assert config["font_family"] == another_font
+    widget.close()
+

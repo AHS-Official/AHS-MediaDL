@@ -378,7 +378,7 @@ class SettingsWidget(QWidget):
         folder = QFileDialog.getExistingDirectory(self, "Select Download Folder")
         if folder:
             self.custom_loc_btn.setProperty("path", folder)
-            folder_name = folder.split('/')[-1] if '/' in folder else folder
+            folder_name = os.path.basename(os.path.normpath(folder))
             self.custom_loc_btn.setText(f"📁 {folder_name}")
             self.save_data()
 
@@ -394,15 +394,18 @@ class SettingsWidget(QWidget):
         if idx >= 0: self.location_combo.setCurrentIndex(idx)
 
         self.initial_font_family = app_config.get("font_family", "system")
-        if self.initial_font_family != "system":
+        if self.initial_font_family == "system":
+            self.font_combo.setCurrentFont(Theme.font())
+        else:
             self.font_combo.setCurrentText(self.initial_font_family)
-        
+        self.initial_font_display = self.font_combo.currentFont().family()
+
         self.initial_font_size = app_config.get("font_size", 12)
         self.font_size_spin.setValue(self.initial_font_size)
 
         if app_config.get("custom_path"):
             self.custom_loc_btn.setProperty("path", app_config.get("custom_path"))
-            folder_name = app_config["custom_path"].split('/')[-1]
+            folder_name = os.path.basename(os.path.normpath(app_config["custom_path"]))
             self.custom_loc_btn.setText(f"📁 {folder_name}")
             if app_config.get("save_mode") == "custom":
                 self.custom_loc_btn.show()
@@ -442,7 +445,10 @@ class SettingsWidget(QWidget):
 
     def check_restart_needed(self):
         lang_changed = (self.lang_combo.currentData() != getattr(self, 'initial_lang', None))
-        font_f_changed = (self.font_combo.currentText() != getattr(self, 'initial_font_family', None))
+        font_f_changed = (
+            self.font_combo.currentFont().family()
+            != getattr(self, "initial_font_display", None)
+        )
         font_s_changed = (self.font_size_spin.value() != getattr(self, 'initial_font_size', None))
         
         if lang_changed or font_f_changed or font_s_changed:
@@ -461,7 +467,12 @@ class SettingsWidget(QWidget):
         app_config["concurrent_downloads"] = self.concurrent_spin.value()
         app_config["show_thumbnails"] = self.thumb_check.isChecked()
         app_config["browser_cookies"] = self.cookie_combo.currentData()
-        app_config["font_family"] = self.font_combo.currentText()
+        selected_font_family = self.font_combo.currentFont().family()
+        if selected_font_family == self.initial_font_display:
+            # Preserve the system-default sentinel when another setting is saved.
+            app_config["font_family"] = self.initial_font_family
+        else:
+            app_config["font_family"] = selected_font_family
         app_config["font_size"] = self.font_size_spin.value()
 
         if self.speed_combo.currentData() == "custom":
