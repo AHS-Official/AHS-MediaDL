@@ -181,6 +181,10 @@ class SettingsPage(QWidget):
                     "cookies_path_layout",
                     "cookies_path_label",
                     "btn_browse_cookies",
+                    "proxy_label",
+                    "proxy_input",
+                    "custom_ytdlp_args_label",
+                    "custom_ytdlp_args_input",
                 ),
             ),
             (
@@ -243,6 +247,8 @@ class SettingsPage(QWidget):
         self.section_downloads.browse_cookies_requested.connect(
             self.choose_cookies_file_dialog_action
         )
+        self.proxy_input.editingFinished.connect(self.save_downloads_settings)
+        self.custom_ytdlp_args_input.editingFinished.connect(self.save_downloads_settings)
         self.cookies_src_combo.currentIndexChanged.connect(self.save_downloads_settings)
         self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
         self.path_combo.currentIndexChanged.connect(self.toggle_path_widgets_visibility)
@@ -760,6 +766,8 @@ class SettingsPage(QWidget):
         if idx != -1:
             self.cookies_src_combo.setCurrentIndex(idx)
         self.custom_cookies_selected_path = mgr.get("custom_cookies_path", "")
+        self.proxy_input.setText(mgr.get("proxy", ""))
+        self.custom_ytdlp_args_input.setText(mgr.get("custom_ytdlp_args", ""))
 
         self.path_combo.blockSignals(False)
         self.speed_combo.blockSignals(False)
@@ -811,6 +819,8 @@ class SettingsPage(QWidget):
                 "mix_playlist_limit": mix_limit,
                 "cookies_type": self.cookies_src_combo.currentData(),
                 "custom_cookies_path": getattr(self, "custom_cookies_selected_path", ""),
+                "proxy": self.proxy_input.text().strip(),
+                "custom_ytdlp_args": self.custom_ytdlp_args_input.text().strip(),
             }
         )
         self.main_app.update_app_download_rules(mgr.get_all())
@@ -909,6 +919,12 @@ class SettingsPage(QWidget):
             self.concurrent_label.setText(tr("concurrent_label"))
         if hasattr(self, "quality_fallback_lbl"):
             self.quality_fallback_lbl.setText(tr("quality_fallback_label"))
+        if hasattr(self, "proxy_label"):
+            self.proxy_label.setText(tr("proxy_label"))
+            self.proxy_input.setPlaceholderText(tr("proxy_placeholder"))
+        if hasattr(self, "custom_ytdlp_args_label"):
+            self.custom_ytdlp_args_label.setText(tr("custom_ytdlp_args_label"))
+            self.custom_ytdlp_args_input.setPlaceholderText(tr("custom_ytdlp_args_placeholder"))
 
         if hasattr(self, "sub_primary_label"):
             self.sub_primary_label.setText(tr("sub_primary_label"))
