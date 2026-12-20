@@ -68,12 +68,12 @@ class MainWindowAppearanceController:
         red, green, blue = hex_to_rgb(window.theme_manager.get_accent_hex())
         opacity = 0.22 if window.theme_manager.is_dark() else 0.28
         header.setStyleSheet(
-            f\"\"\"
+            f"""
             QWidget#TopHeaderBar {{
                 background: transparent;
                 border-bottom: 1px solid rgba({red}, {green}, {blue}, {opacity});
             }}
-            \"\"\"
+            """
         )
 
     @staticmethod
