@@ -103,7 +103,10 @@ class SettingsPage(QWidget):
 
         theme_manager = self.main_app.theme_manager
         self.section_general = GeneralSettingsSection(
-            theme_manager, self.main_app.download_manager, parent=self
+            theme_manager,
+            self.main_app.download_manager,
+            parent=self,
+            settings_manager=self.main_app.settings_manager,
         )
         self.section_appearance = AppearanceSettingsSection(theme_manager, parent=self)
         self.section_downloads = DownloadsSettingsSection(theme_manager, parent=self)

@@ -1,6 +1,15 @@
 """Settings section for checking and updating external media tools."""
 
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+)
 
 from gui.workers.binary_downloader import BinaryDownloaderWorker, BinaryUpdateCheckWorker
 from services.binary_manager import BinaryManager
@@ -23,10 +32,16 @@ class EngineToolsWidget(QFrame):
         },
     }
 
-    def __init__(self, download_manager, theme_manager, parent=None):
+    def __init__(self, download_manager, theme_manager, parent=None, settings_manager=None):
         super().__init__(parent)
         self.download_manager = download_manager
         self.theme_manager = theme_manager
+        self.settings_manager = settings_manager
+        if settings_manager is not None:
+            BinaryManager.set_preferences(
+                yt_dlp=settings_manager.get("yt_dlp_preference", "auto"),
+                ffmpeg=settings_manager.get("ffmpeg_preference", "auto"),
+            )
         self._workers = {}
         self._check_workers = {}
         self._tool_widgets = {}
@@ -51,7 +66,10 @@ class EngineToolsWidget(QFrame):
                 layout.addWidget(separator)
             layout.addWidget(self._create_tool_section(tool_name))
 
+        self._build_runtime_section(layout)
         self.update_accent_colors()
+        if self.settings_manager is not None:
+            self.settings_manager.setting_changed.connect(self._on_setting_changed)
 
     def _create_tool_section(self, tool_name):
         config = self._TOOL_CONFIG[tool_name]
@@ -72,10 +90,29 @@ class EngineToolsWidget(QFrame):
         version_label.setStyleSheet("color: gray; font-size: 11px;")
         path_label = QLabel(f"({path})", section)
         path_label.setStyleSheet("color: #64748b; font-size: 11px;")
+        path_label.setWordWrap(True)
         info_layout.addWidget(version_label)
-        info_layout.addWidget(path_label)
-        info_layout.addStretch()
+        info_layout.addWidget(path_label, 1)
         section_layout.addLayout(info_layout)
+
+        source_layout = QHBoxLayout()
+        source_label = QLabel(tr("tools_source_label"), section)
+        source_combo = QComboBox(section)
+        self._populate_source_combo(source_combo)
+        preference_key = "yt_dlp_preference" if tool_name == "yt-dlp" else "ffmpeg_preference"
+        current_preference = (
+            self.settings_manager.get(preference_key, "auto")
+            if self.settings_manager is not None
+            else BinaryManager.get_preference(tool_name)
+        )
+        source_combo.setCurrentIndex(max(0, source_combo.findData(current_preference)))
+        source_combo.currentIndexChanged.connect(
+            lambda _index, name=tool_name: self._on_source_changed(name)
+        )
+        source_layout.addWidget(source_label)
+        source_layout.addWidget(source_combo)
+        source_layout.addStretch()
+        section_layout.addLayout(source_layout)
 
         action_layout = QHBoxLayout()
         update_button = QPushButton(tr("tools_btn_check_update"), section)
@@ -94,10 +131,145 @@ class EngineToolsWidget(QFrame):
             "title": title,
             "version": version_label,
             "path": path_label,
+            "source_label": source_label,
+            "source_combo": source_combo,
             "button": update_button,
             "status": status_label,
         }
         return section
+
+    @staticmethod
+    def _populate_source_combo(combo):
+        combo.clear()
+        for value, key in (
+            ("auto", "tools_source_auto"),
+            ("system", "tools_source_system"),
+            ("managed", "tools_source_managed"),
+        ):
+            combo.addItem(tr(key), value)
+
+    def _refresh_tool_section(self, tool_name):
+        widgets = self._tool_widgets.get(tool_name)
+        if not widgets:
+            return
+        path = BinaryManager.get_binary_path(tool_name)
+        version = self._get_local_version(tool_name)
+        source = BinaryManager.get_binary_source(tool_name)
+        source_text = {
+            "managed": tr("tools_source_managed"),
+            "system": tr("tools_source_system"),
+            "missing": tr("tools_status_missing"),
+        }.get(source, tr("tools_status_missing"))
+        widgets["version"].setText(tr("tools_current_version").format(version))
+        widgets["path"].setText(
+            tr("tools_path_details").format(path or tr("tools_status_missing"), source_text)
+        )
+
+    def _on_source_changed(self, tool_name):
+        widgets = self._tool_widgets.get(tool_name)
+        if not widgets:
+            return
+        preference = widgets["source_combo"].currentData()
+        if preference not in {"auto", "system", "managed"}:
+            return
+        setting_key = "yt_dlp_preference" if tool_name == "yt-dlp" else "ffmpeg_preference"
+        if self.settings_manager is not None:
+            self.settings_manager.set(setting_key, preference)
+        BinaryManager.set_preferences(
+            yt_dlp=preference if tool_name == "yt-dlp" else None,
+            ffmpeg=preference if tool_name == "ffmpeg" else None,
+        )
+        self._refresh_tool_section(tool_name)
+        widgets["status"].setText(tr("tools_source_changed"))
+        widgets["status"].setStyleSheet("color: #10b981;")
+
+    def _on_setting_changed(self, key, value):
+        mapping = {
+            "yt_dlp_preference": "yt-dlp",
+            "ffmpeg_preference": "ffmpeg",
+        }
+        tool_name = mapping.get(key)
+        if tool_name is None:
+            if key == "yt_dlp_remote_ejs" and hasattr(self, "remote_ejs_checkbox"):
+                self.remote_ejs_checkbox.blockSignals(True)
+                self.remote_ejs_checkbox.setChecked(bool(value))
+                self.remote_ejs_checkbox.blockSignals(False)
+            return
+        BinaryManager.set_preferences(
+            yt_dlp=value if tool_name == "yt-dlp" else None,
+            ffmpeg=value if tool_name == "ffmpeg" else None,
+        )
+        widgets = self._tool_widgets.get(tool_name)
+        if widgets:
+            combo = widgets["source_combo"]
+            combo.blockSignals(True)
+            combo.setCurrentIndex(max(0, combo.findData(value)))
+            combo.blockSignals(False)
+            self._refresh_tool_section(tool_name)
+
+    def _build_runtime_section(self, parent_layout):
+        separator = QFrame(self)
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setStyleSheet(
+            "background-color: rgba(128, 128, 128, 0.2); margin: 6px 0;"
+        )
+        parent_layout.addWidget(separator)
+
+        self.runtime_title = QLabel(tr("tools_runtime_title"), self)
+        self.runtime_title.setStyleSheet("font-weight: bold; font-size: 13px;")
+        parent_layout.addWidget(self.runtime_title)
+
+        self.runtime_summary = QLabel("", self)
+        self.runtime_summary.setWordWrap(True)
+        self.runtime_summary.setStyleSheet("color: #64748b; font-size: 11px;")
+        parent_layout.addWidget(self.runtime_summary)
+
+        actions = QHBoxLayout()
+        self.refresh_runtime_button = QPushButton(tr("tools_refresh_runtime"), self)
+        self.refresh_runtime_button.clicked.connect(self.refresh_runtime_status)
+        actions.addWidget(self.refresh_runtime_button)
+        actions.addStretch()
+        parent_layout.addLayout(actions)
+
+        self.remote_ejs_checkbox = QCheckBox(tr("tools_remote_ejs_toggle"), self)
+        self.remote_ejs_checkbox.setChecked(
+            bool(self.settings_manager.get("yt_dlp_remote_ejs", False))
+            if self.settings_manager is not None else False
+        )
+        self.remote_ejs_checkbox.setToolTip(tr("tools_remote_ejs_tooltip"))
+        self.remote_ejs_checkbox.toggled.connect(self._on_remote_ejs_toggled)
+        parent_layout.addWidget(self.remote_ejs_checkbox)
+        self.refresh_runtime_status()
+
+    def refresh_runtime_status(self):
+        runtimes = BinaryManager.get_javascript_runtime_status()
+        lines = []
+        for name in ("deno", "node", "quickjs", "bun"):
+            item = runtimes.get(name, {})
+            path = item.get("path")
+            version = item.get("version")
+            lines.append(
+                f"{name}: {version or tr('tools_version_unknown')} ({path})"
+                if path else f"{name}: {tr('tools_status_missing')}"
+            )
+        ejs = BinaryManager.get_ytdlp_ejs_status()
+        if ejs.get("installed"):
+            lines.append(
+                tr("tools_ejs_python_installed").format(ejs.get("version"), ejs.get("location"))
+            )
+        else:
+            lines.append(tr("tools_ejs_python_not_found"))
+        self.runtime_summary.setText("\n".join(lines))
+        deno_available = bool(runtimes.get("deno", {}).get("path"))
+        self.remote_ejs_checkbox.setEnabled(deno_available)
+        self.remote_ejs_checkbox.setToolTip(
+            tr("tools_remote_ejs_tooltip")
+            if deno_available else tr("tools_remote_ejs_requires_deno")
+        )
+
+    def _on_remote_ejs_toggled(self, checked):
+        if self.settings_manager is not None:
+            self.settings_manager.set("yt_dlp_remote_ejs", bool(checked))
 
     @staticmethod
     def _get_local_version(tool_name):
@@ -161,11 +333,12 @@ class EngineToolsWidget(QFrame):
 
         local_path = info.get("local_path")
         in_app_bin = info.get("in_app_bin", False)
+        current_source = widgets["source_combo"].currentData()
         if local_path and not in_app_bin:
             reply = QMessageBox.question(
                 self,
-                tr("tools_system_update_confirm_title"),
-                tr("tools_system_update_confirm_msg").format(
+                tr("tools_managed_install_confirm_title"),
+                tr("tools_managed_install_confirm_message").format(
                     tool=tool_name,
                     path=local_path,
                     current=local_version,
@@ -180,7 +353,27 @@ class EngineToolsWidget(QFrame):
                 widgets["button"].setEnabled(True)
                 return
 
+            if current_source == "system":
+                self._set_source_preference(tool_name, "managed")
+        elif current_source == "system":
+            self._set_source_preference(tool_name, "managed")
+
         self._launch_download_worker(tool_name)
+
+    def _set_source_preference(self, tool_name, preference):
+        key = "yt_dlp_preference" if tool_name == "yt-dlp" else "ffmpeg_preference"
+        if self.settings_manager is not None:
+            self.settings_manager.set(key, preference)
+        BinaryManager.set_preferences(
+            yt_dlp=preference if tool_name == "yt-dlp" else None,
+            ffmpeg=preference if tool_name == "ffmpeg" else None,
+        )
+        widgets = self._tool_widgets[tool_name]
+        combo = widgets["source_combo"]
+        combo.blockSignals(True)
+        combo.setCurrentIndex(max(0, combo.findData(preference)))
+        combo.blockSignals(False)
+        self._refresh_tool_section(tool_name)
 
     def _launch_download_worker(self, tool_name):
         widgets = self._tool_widgets[tool_name]
@@ -230,11 +423,11 @@ class EngineToolsWidget(QFrame):
     def _on_update_finished(self, tool_name, success, result):
         widgets = self._tool_widgets[tool_name]
         if success:
+            self._refresh_tool_section(tool_name)
             version = self._get_local_version(tool_name)
-            path = BinaryManager.get_binary_path(tool_name) or "bin"
-            widgets["version"].setText(tr("tools_current_version").format(version))
-            widgets["path"].setText(f"({path})")
             widgets["status"].setText(tr("engine_update_success").format(version))
+            if tool_name == "yt-dlp":
+                self.refresh_runtime_status()
             widgets["status"].setStyleSheet("color: #10b981; font-weight: bold;")
         else:
             widgets["status"].setText(tr("engine_update_fail").format(result[:50]))
@@ -261,9 +454,21 @@ class EngineToolsWidget(QFrame):
             config = self._TOOL_CONFIG[tool_name]
             widgets["title"].setText(tr(config["title_key"]))
             widgets["button"].setText(tr("tools_btn_check_update"))
+            widgets["source_label"].setText(tr("tools_source_label"))
+            combo = widgets["source_combo"]
+            current_source = combo.currentData()
+            combo.blockSignals(True)
+            self._populate_source_combo(combo)
+            combo.setCurrentIndex(max(0, combo.findData(current_source)))
+            combo.blockSignals(False)
             current_status = widgets["status"].text()
             if current_status in ("", tr("engine_checking")):
                 widgets["status"].setText(tr("engine_checking") if current_status else "")
+        if hasattr(self, "runtime_title"):
+            self.runtime_title.setText(tr("tools_runtime_title"))
+            self.refresh_runtime_button.setText(tr("tools_refresh_runtime"))
+            self.remote_ejs_checkbox.setText(tr("tools_remote_ejs_toggle"))
+            self.refresh_runtime_status()
 
     def update_accent_colors(self):
         accent = self.theme_manager.get_accent_hex()

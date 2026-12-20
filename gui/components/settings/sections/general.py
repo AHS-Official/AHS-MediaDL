@@ -13,9 +13,12 @@ from utils.locales import UI_LANGUAGE_OPTIONS, tr
 class GeneralSettingsSection(SettingsSectionBase):
     reset_requested = Signal()
 
-    def __init__(self, theme_manager, download_manager, parent=None):
+    def __init__(
+        self, theme_manager, download_manager, parent=None, settings_manager=None
+    ):
         super().__init__(theme_manager, parent)
         self.download_manager = download_manager
+        self.settings_manager = settings_manager
         self._build_ui()
 
     def _build_ui(self):
@@ -125,6 +128,7 @@ class GeneralSettingsSection(SettingsSectionBase):
             download_manager=self.download_manager,
             theme_manager=self.theme_manager,
             parent=self,
+            settings_manager=self.settings_manager,
         )
         general_layout.addWidget(self.engine_tools_widget)
 
