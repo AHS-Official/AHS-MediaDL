@@ -30,7 +30,7 @@ class FakeTrayIcon:
 
 
 def install_qt_fakes(test_case):
-    """Install minimal PyQt6 modules for the lazily imported tray code."""
+    """Install minimal PySide6 modules for the lazily imported tray code."""
     created_icons = []
 
     class FakePixmap:
@@ -49,18 +49,18 @@ def install_qt_fakes(test_case):
         def isNull(self):
             return self.null
 
-    qt_package = ModuleType("PyQt6")
+    qt_package = ModuleType("PySide6")
     qt_package.__path__ = []
-    qt_gui = ModuleType("PyQt6.QtGui")
+    qt_gui = ModuleType("PySide6.QtGui")
     qt_gui.QIcon = FakeIcon
     qt_gui.QPixmap = FakePixmap
-    qt_widgets = ModuleType("PyQt6.QtWidgets")
+    qt_widgets = ModuleType("PySide6.QtWidgets")
     qt_widgets.QSystemTrayIcon = SimpleNamespace(MessageIcon=SimpleNamespace(Information=object()))
 
     modules = {
-        "PyQt6": qt_package,
-        "PyQt6.QtGui": qt_gui,
-        "PyQt6.QtWidgets": qt_widgets,
+        "PySide6": qt_package,
+        "PySide6.QtGui": qt_gui,
+        "PySide6.QtWidgets": qt_widgets,
     }
     patcher = patch.dict(sys.modules, modules)
     patcher.start()
@@ -219,7 +219,7 @@ class TestNotificationManager(unittest.TestCase):
 
     def test_qt_import_error_is_logged_and_does_not_escape(self):
         tray = FakeTrayIcon()
-        blocked_imports = {"PyQt6": None, "PyQt6.QtGui": None, "PyQt6.QtWidgets": None}
+        blocked_imports = {"PySide6": None, "PySide6.QtGui": None, "PySide6.QtWidgets": None}
 
         with (
             patch.dict(sys.modules, blocked_imports),

@@ -23,16 +23,16 @@ from services.binary_manager import (
 )
 
 try:
-    from PyQt6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtWidgets import QApplication, QMessageBox
 
     from gui.components.dialogs.setup_dialog import SetupDialog
     from gui.components.settings.engine_tools import EngineToolsWidget
     from gui.workers.binary_downloader import BinaryDownloaderWorker
     from utils.locales import tr
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class TestBinaryManagerService(unittest.TestCase):
@@ -213,7 +213,7 @@ class TestBinaryManagerService(unittest.TestCase):
                 if os.name != "nt":
                     self.assertTrue(bool(dest.stat().st_mode & stat.S_IXUSR))
 
-    @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for BinaryDownloaderWorker")
+    @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for BinaryDownloaderWorker")
     def test_extract_ffmpeg_tar_xz_extracts_executables(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             tmp_path = Path(temp_dir)
@@ -243,7 +243,7 @@ class TestBinaryManagerService(unittest.TestCase):
             if os.name != "nt":
                 self.assertTrue(bool((out_dir / ffmpeg_name).stat().st_mode & stat.S_IXUSR))
 
-    @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for UI tool tests")
+    @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for UI tool tests")
     def test_engine_tools_skips_download_when_up_to_date(self):
         app = QApplication.instance() or QApplication(sys.argv)
         self.assertIsNotNone(app)
@@ -285,7 +285,7 @@ class TestBinaryManagerService(unittest.TestCase):
         )
         self.assertTrue(widget._tool_widgets["yt-dlp"]["button"].isEnabled())
 
-    @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for UI tool tests")
+    @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for UI tool tests")
     def test_engine_tools_confirms_before_overriding_system_tool(self):
         app = QApplication.instance() or QApplication(sys.argv)
         self.assertIsNotNone(app)
@@ -330,7 +330,7 @@ class TestBinaryManagerService(unittest.TestCase):
         launch_mock.assert_not_called()
         self.assertEqual(widget._tool_widgets["yt-dlp"]["status"].text(), tr("setup_cancelled"))
 
-    @unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for SetupDialog tests")
+    @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for SetupDialog tests")
     def test_setup_dialog_handles_unsupported_platform_without_downloading(self):
         app = QApplication.instance() or QApplication(sys.argv)
         self.assertIsNotNone(app)

@@ -13,13 +13,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from services.yt_dlp_service import run_ytdlp_json_stream
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from gui.workers.yt_dlp_workers import InspectWorker
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class _SettingsStub:
@@ -150,7 +150,7 @@ class TestYtDlpJsonStream(unittest.TestCase):
             )
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for InspectWorker tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for InspectWorker tests")
 class TestInspectWorkerStreaming(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

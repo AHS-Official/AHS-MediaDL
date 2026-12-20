@@ -3,21 +3,21 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 try:
-    from PyQt6.QtCore import QObject, QTimer, pyqtSignal
-    from PyQt6.QtWidgets import QApplication, QWidget
+    from PySide6.QtCore import QObject, QTimer, Signal
+    from PySide6.QtWidgets import QApplication, QWidget
 
     from gui.main_window import VideoDownloader
     from managers.download_manager import DownloadManager
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-if PYQT6_AVAILABLE:
+if PYSIDE6_AVAILABLE:
 
     class FakeWorker(QObject):
-        state_changed = pyqtSignal()
+        state_changed = Signal()
 
         def __init__(self, percent=0, *, running=True, paused=False, cancelled=False):
             super().__init__()
@@ -64,7 +64,7 @@ if PYQT6_AVAILABLE:
             return VideoDownloader._on_global_worker_state_changed(self)
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for global progress refresh tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for global progress refresh tests")
 class TestGlobalProgressRefresh(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

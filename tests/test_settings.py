@@ -6,16 +6,16 @@ import unittest
 from unittest.mock import patch
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from managers.settings_manager import SettingsManager
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is not installed in this environment")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is not installed in this environment")
 class TestSettingsManager(unittest.TestCase):
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()

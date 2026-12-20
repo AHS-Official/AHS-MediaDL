@@ -6,21 +6,21 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtCore import QSize, Qt
-    from PyQt6.QtGui import QIcon
-    from PyQt6.QtWidgets import QApplication, QWidget
+    from PySide6.QtCore import QSize, Qt
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QApplication, QWidget
 
     from gui.components.buttons import SidebarNavButton
     from gui.components.common import EmptyStateWidget
     from gui.main_window import VideoDownloader
     from utils.theme import ACCENTS
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-if PYQT6_AVAILABLE:
+if PYSIDE6_AVAILABLE:
 
     class FakeThemeManager:
         def __init__(self, accent_name="orange"):
@@ -51,7 +51,7 @@ if PYQT6_AVAILABLE:
             self.btn_nav_settings = SidebarNavButton(self.sidebar)
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for UI direction/accent tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for UI direction/accent tests")
 class TestSidebarRtlAndAccent(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -105,7 +105,7 @@ class TestMediaPanelsStructure(unittest.TestCase):
             alias.name
             for node in tree.body
             if isinstance(node, ast.ImportFrom)
-            and node.module in {"PyQt6.QtWidgets", "PyQt6.QtCore", "PyQt6.QtGui"}
+            and node.module in {"PySide6.QtWidgets", "PySide6.QtCore", "PySide6.QtGui"}
             for alias in node.names
         }
         self.assertTrue({"QListView", "QPoint", "QPainter", "QRect"}.issubset(imported_names))

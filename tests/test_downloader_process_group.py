@@ -5,13 +5,13 @@ import unittest
 from unittest.mock import Mock, call, patch
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from gui.workers.download_worker import DownloadWorker
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class _SettingsStub:
@@ -20,8 +20,8 @@ class _SettingsStub:
 
 
 @unittest.skipUnless(
-    PYQT6_AVAILABLE and os.name == "posix",
-    "PyQt6 and POSIX process groups are required",
+    PYSIDE6_AVAILABLE and os.name == "posix",
+    "PySide6 and POSIX process groups are required",
 )
 class TestDownloadWorkerProcessGroup(unittest.TestCase):
     def setUp(self):

@@ -7,13 +7,13 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtWidgets import QApplication, QWidget
+    from PySide6.QtWidgets import QApplication, QWidget
 
     from gui.controllers.search_results_controller import SearchResultsController
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class FakeSignal:
@@ -47,7 +47,7 @@ class FakeThreadPool:
         self.started.append(runnable)
 
 
-if PYQT6_AVAILABLE:
+if PYSIDE6_AVAILABLE:
 
     class SearchThumbnailHarness(QWidget):
         def __init__(self):
@@ -57,7 +57,7 @@ if PYQT6_AVAILABLE:
             self.controller = SearchResultsController(self, thumbnail_pool=FakeThreadPool())
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for search thumbnail lifecycle tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for search thumbnail lifecycle tests")
 class TestSearchThumbnailLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -31,7 +31,7 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertFalse(
             any(name == "managers" or name.startswith("managers.") for name in modules)
         )
-        self.assertFalse(any(name.startswith("PyQt6") for name in modules))
+        self.assertFalse(any(name.startswith("PySide6") for name in modules))
 
     def test_managers_do_not_import_gui_modules(self):
         for path in (ROOT / "managers").glob("*.py"):
@@ -69,12 +69,12 @@ class TestArchitectureBoundaries(unittest.TestCase):
 
         service_imports = imported_modules(service_path)
         self.assertFalse(
-            any(name == "PyQt6" or name.startswith("PyQt6.") for name in service_imports)
+            any(name == "PySide6" or name.startswith("PySide6.") for name in service_imports)
         )
         self.assertNotIn("gui.workers.binary_downloader", service_imports)
 
         worker_imports = imported_modules(worker_path)
-        self.assertIn("PyQt6.QtCore", worker_imports)
+        self.assertIn("PySide6.QtCore", worker_imports)
         self.assertIn("services.binary_manager", worker_imports)
 
     def test_services_do_not_import_core_modules(self):
@@ -261,7 +261,7 @@ class TestArchitectureBoundaries(unittest.TestCase):
             for path in (ROOT / layer).rglob("*.py"):
                 modules = imported_modules(path)
                 self.assertFalse(
-                    any(name == "PyQt6" or name.startswith("PyQt6.") for name in modules),
+                    any(name == "PySide6" or name.startswith("PySide6.") for name in modules),
                     f"{path.relative_to(ROOT)} imports Qt directly",
                 )
 
@@ -314,7 +314,7 @@ class TestArchitectureBoundaries(unittest.TestCase):
         self.assertIn("self.worker_factory(", source)
 
     def test_qt_free_core_and_services_can_be_imported_without_workers(self):
-        # Importing service functions must not require PyQt6. This is deliberately
+        # Importing service functions must not require PySide6. This is deliberately
         # a runtime check in addition to the AST boundary checks above.
         from core import ffmpeg_handler
         from services import yt_dlp_service

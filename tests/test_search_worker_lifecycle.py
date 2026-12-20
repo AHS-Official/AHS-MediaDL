@@ -7,13 +7,13 @@ from unittest.mock import patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from gui.workers.yt_dlp_workers import SearchWorker
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class _SettingsStub:
@@ -21,7 +21,7 @@ class _SettingsStub:
         return default
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for SearchWorker lifecycle tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for SearchWorker lifecycle tests")
 class TestSearchWorkerLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class TestUtilsArchitecture(unittest.TestCase):
     def test_utils_do_not_depend_on_application_layers_or_qt(self):
-        forbidden_roots = {"app", "core", "gui", "managers", "services", "PyQt6"}
+        forbidden_roots = {"app", "core", "gui", "managers", "services", "PySide6"}
         violations = []
 
         for path in (ROOT / "utils").rglob("*.py"):
@@ -67,7 +67,7 @@ class TestUtilsArchitecture(unittest.TestCase):
                 else:
                     continue
                 self.assertFalse(
-                    any(name == "PyQt6" or name.startswith("PyQt6.") for name in modules),
+                    any(name == "PySide6" or name.startswith("PySide6.") for name in modules),
                     f"{path.relative_to(ROOT)} imports Qt directly",
                 )
 

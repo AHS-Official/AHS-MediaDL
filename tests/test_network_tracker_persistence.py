@@ -4,17 +4,17 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from gui.main_window import VideoDownloader
     from managers.network_manager import NetworkTracker
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for network tracker persistence tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for network tracker persistence tests")
 class TestNetworkTrackerPersistence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

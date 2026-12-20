@@ -7,15 +7,15 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    import PyQt6  # noqa: F401
+    import PySide6  # noqa: F401
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 else:
     from gui.controllers.navigation_controller import NavigationController
     from gui.controllers.window_appearance_controller import MainWindowAppearanceController
     from utils.locales import tr
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 
 
 class _Button:
@@ -69,7 +69,7 @@ class _NavigationWindow:
         self._refresh_nav_icons = Mock()
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required to import the UI controllers")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required to import the UI controllers")
 class TestNavigationControllerBehavior(unittest.TestCase):
     def setUp(self):
         self.window = _NavigationWindow()
@@ -111,7 +111,7 @@ class TestNavigationControllerBehavior(unittest.TestCase):
         self.window.page_history.load_history_ui.assert_not_called()
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required to import the UI controllers")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required to import the UI controllers")
 class TestMainWindowAppearanceControllerBehavior(unittest.TestCase):
     def test_active_navigation_icon_uses_accent_and_inactive_icons_use_theme_color(self):
         buttons = [_Button(), _Button(), _Button(), _Button()]

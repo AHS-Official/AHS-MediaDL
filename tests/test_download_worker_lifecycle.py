@@ -8,14 +8,14 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from core.downloads.state import DownloadState
     from gui.workers.download_worker import DownloadWorker
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class _SettingsStub:
@@ -23,7 +23,7 @@ class _SettingsStub:
         return default
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadWorker lifecycle tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for DownloadWorker lifecycle tests")
 class TestDownloadWorkerLifecycle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

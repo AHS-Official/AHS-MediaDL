@@ -6,13 +6,13 @@ from unittest.mock import MagicMock
 try:
     from gui.main_window import VideoDownloader
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
     VideoDownloader = None
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-if PYQT6_AVAILABLE:
+if PYSIDE6_AVAILABLE:
 
     class _Settings:
         def get(self, key, default=None):
@@ -70,7 +70,7 @@ if PYQT6_AVAILABLE:
             self.page_onboarding = None
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for sidebar stylesheet tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for sidebar stylesheet tests")
 class TestSidebarLanguageStylesheet(unittest.TestCase):
     def test_refresh_builds_rtl_stylesheet_using_current_preferences(self):
         harness = _StyleHarness()

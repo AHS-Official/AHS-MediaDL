@@ -6,15 +6,15 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtCore import QBuffer, QIODevice
-    from PyQt6.QtGui import QColor, QImage
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import QBuffer, QIODevice
+    from PySide6.QtGui import QColor, QImage
+    from PySide6.QtWidgets import QApplication
 
     from gui.components.cards import SearchResultCard
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class FakeThemeManager:
@@ -28,7 +28,7 @@ class FakeThemeManager:
         return "#ff5e3a"
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for SearchResultCard tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for SearchResultCard tests")
 class TestSearchResultCardThumbnail(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

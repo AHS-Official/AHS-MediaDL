@@ -2,13 +2,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 try:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     from gui.workers.yt_dlp_workers import InspectWorker, SingleInspectRunnable
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
 class _SettingsStub:
@@ -16,7 +16,7 @@ class _SettingsStub:
         return default
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required")
 class TestSingleInspectRunnableCancellation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -95,7 +95,7 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
         )
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required")
 class TestInspectWorkerBatchCancellation(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

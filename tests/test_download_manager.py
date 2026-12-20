@@ -2,21 +2,21 @@ import unittest
 from unittest.mock import MagicMock
 
 try:
-    from PyQt6.QtCore import QObject, pyqtSignal
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtCore import QObject, Signal
+    from PySide6.QtWidgets import QApplication
 
     from managers.download_manager import DownloadManager
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-if PYQT6_AVAILABLE:
+if PYSIDE6_AVAILABLE:
 
     class FakeWorker(QObject):
-        finished = pyqtSignal()
-        state_changed = pyqtSignal()
+        finished = Signal()
+        state_changed = Signal()
 
         def __init__(self, save_path, *, running=False, paused=False, pause_reason=None):
             super().__init__()
@@ -69,8 +69,8 @@ if PYQT6_AVAILABLE:
             self.state_changed.emit()
 
     class FakeNetworkManager(QObject):
-        connection_restored = pyqtSignal()
-        connection_lost = pyqtSignal()
+        connection_restored = Signal()
+        connection_lost = Signal()
 
         def __init__(self, is_connected=True):
             super().__init__()
@@ -100,7 +100,7 @@ if PYQT6_AVAILABLE:
                 callback(currently_connected)
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for DownloadManager")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for DownloadManager")
 class TestDownloadManager(unittest.TestCase):
     def setUp(self):
         self.app = QApplication.instance() or QApplication([])

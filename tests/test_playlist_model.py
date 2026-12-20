@@ -7,18 +7,18 @@ from types import SimpleNamespace
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PyQt6.QtCore import QRect, Qt
-    from PyQt6.QtGui import QFont, QImage, QPainter, QPixmap
-    from PyQt6.QtWidgets import QApplication, QStyleOptionViewItem
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QFont, QImage, QPainter, QPixmap
+    from PySide6.QtWidgets import QApplication, QStyleOptionViewItem
 
     from gui.components.playlist_widgets import PlaylistItemDelegate, PlaylistListModel
 
-    PYQT6_AVAILABLE = True
+    PYSIDE6_AVAILABLE = True
 except ImportError:
-    PYQT6_AVAILABLE = False
+    PYSIDE6_AVAILABLE = False
 
 
-@unittest.skipUnless(PYQT6_AVAILABLE, "PyQt6 is required for playlist model tests")
+@unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for playlist model tests")
 class TestPlaylistListModel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

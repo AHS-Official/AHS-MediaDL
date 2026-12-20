@@ -47,7 +47,7 @@ class TestSettingsSectionsStructure(unittest.TestCase):
 
     def test_general_section_exposes_reset_request(self):
         source = (SECTIONS / "general.py").read_text(encoding="utf-8")
-        self.assertIn("reset_requested = pyqtSignal()", source)
+        self.assertIn("reset_requested = Signal()", source)
         self.assertIn("self.reset_requested.emit", source)
 
     def test_section_widgets_share_a_single_group_box_implementation(self):
