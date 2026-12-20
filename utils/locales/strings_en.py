@@ -1,6 +1,5 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
-    "nav_home": "Search",
     "add_new_download": "Add New Download",
     "nav_downloads": "Downloads",
     "nav_history": "History",

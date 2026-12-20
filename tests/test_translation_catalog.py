@@ -192,9 +192,9 @@ class TestTranslationCatalog(unittest.TestCase):
         previous_language = locales.lang
         try:
             locales.set_current_language("ar")
-            self.assertEqual(locales.tr("nav_home"), locales.LANGUAGE_CATALOGS["ar"]["nav_home"])
+            self.assertEqual(locales.tr("add_new_download"), locales.LANGUAGE_CATALOGS["ar"]["add_new_download"])
             locales.set_current_language("en")
-            self.assertEqual(locales.tr("nav_home"), locales.LANGUAGE_CATALOGS["en"]["nav_home"])
+            self.assertEqual(locales.tr("add_new_download"), locales.LANGUAGE_CATALOGS["en"]["add_new_download"])
         finally:
             locales.set_current_language(previous_language)
 

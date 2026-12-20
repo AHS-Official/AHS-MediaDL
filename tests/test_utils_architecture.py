@@ -122,7 +122,7 @@ class TestUtilsArchitecture(unittest.TestCase):
             ):
                 importlib.reload(locales)
             self.assertEqual(locales.lang, "en")
-            self.assertEqual(locales.tr("nav_home"), locales.LANGUAGE_CATALOGS["en"]["nav_home"])
+            self.assertEqual(locales.tr("add_new_download"), locales.LANGUAGE_CATALOGS["en"]["add_new_download"])
         finally:
             locales.set_current_language(previous_language)
 
@@ -192,7 +192,7 @@ class TestUtilsArchitecture(unittest.TestCase):
         previous_language = locales.lang
         try:
             locales.set_current_language("xx")
-            self.assertEqual(locales.tr("nav_home"), locales.EN_STRINGS["nav_home"])
+            self.assertEqual(locales.tr("add_new_download"), locales.EN_STRINGS["add_new_download"])
             self.assertEqual(locales.tr("missing_translation_key"), "missing_translation_key")
         finally:
             locales.set_current_language(previous_language)
