@@ -169,6 +169,7 @@ class AddDownloadInputPage(QWidget):
         self.video_quality_combo = QComboBox(self.video_row)
         self.video_quality_combo.setObjectName("AddDownloadVideoQuality")
         self.video_quality_combo.setMinimumHeight(34)
+        self.video_quality_combo.setEnabled(False)
         video_layout.addWidget(self.video_quality_combo)
         quick_layout.addWidget(self.video_row)
 
@@ -184,6 +185,7 @@ class AddDownloadInputPage(QWidget):
         self.audio_quality_combo = QComboBox(self.audio_row)
         self.audio_quality_combo.setObjectName("AddDownloadAudioQuality")
         self.audio_quality_combo.setMinimumHeight(34)
+        self.audio_quality_combo.setEnabled(False)
         audio_layout.addWidget(self.audio_quality_combo)
         quick_layout.addWidget(self.audio_row)
 
@@ -237,17 +239,21 @@ class AddDownloadInputPage(QWidget):
         self.validation_label.hide()
 
     def _on_video_toggled(self, checked):
+        self.video_quality_combo.setEnabled(checked)
         if checked and self.audio_switch.isChecked():
             self.audio_switch.blockSignals(True)
             self.audio_switch.setChecked(False)
             self.audio_switch.blockSignals(False)
+            self.audio_quality_combo.setEnabled(False)
         self._update_action_button()
 
     def _on_audio_toggled(self, checked):
+        self.audio_quality_combo.setEnabled(checked)
         if checked and self.video_switch.isChecked():
             self.video_switch.blockSignals(True)
             self.video_switch.setChecked(False)
             self.video_switch.blockSignals(False)
+            self.video_quality_combo.setEnabled(False)
         self._update_action_button()
 
     def _update_action_button(self):
@@ -339,6 +345,8 @@ class AddDownloadInputPage(QWidget):
         self.audio_switch.setChecked(False)
         self.video_switch.blockSignals(False)
         self.audio_switch.blockSignals(False)
+        self.video_quality_combo.setEnabled(False)
+        self.audio_quality_combo.setEnabled(False)
         self.video_quality_combo.setCurrentIndex(0)
         self.audio_quality_combo.setCurrentIndex(0)
         self._update_action_button()

@@ -52,7 +52,9 @@ class AddDownloadDialog(QDialog):
         self.back_button.setFixedSize(34, 34)
         self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.back_button.setToolTip(tr("btn_back"))
-        self.back_button.clicked.connect(self.show_input_page)
+        self.back_button.clicked.connect(
+            lambda _checked=False: self.show_input_page()
+        )
         self.back_button.hide()
         header_layout.addWidget(self.back_button)
 

@@ -31,6 +31,8 @@ class TestAddDownloadInputPage(unittest.TestCase):
         self.assertTrue(self.page.single_mode_button.isChecked())
         self.assertFalse(self.page.video_switch.isChecked())
         self.assertFalse(self.page.audio_switch.isChecked())
+        self.assertFalse(self.page.video_quality_combo.isEnabled())
+        self.assertFalse(self.page.audio_quality_combo.isEnabled())
 
     def test_multiple_mode_ignores_blank_and_duplicate_lines(self):
         self.page._set_input_mode("multi")
@@ -53,14 +55,19 @@ class TestAddDownloadInputPage(unittest.TestCase):
         self.page.video_switch.setChecked(True)
         self.assertTrue(self.page.video_switch.isChecked())
         self.assertFalse(self.page.audio_switch.isChecked())
+        self.assertTrue(self.page.video_quality_combo.isEnabled())
+        self.assertFalse(self.page.audio_quality_combo.isEnabled())
         self.assertEqual(self.page.action_button.text(), tr("add_dialog_quick_video_action"))
 
         self.page.audio_switch.setChecked(True)
         self.assertFalse(self.page.video_switch.isChecked())
         self.assertTrue(self.page.audio_switch.isChecked())
+        self.assertFalse(self.page.video_quality_combo.isEnabled())
+        self.assertTrue(self.page.audio_quality_combo.isEnabled())
         self.assertEqual(self.page.action_button.text(), tr("add_dialog_quick_audio_action"))
 
         self.page.audio_switch.setChecked(False)
+        self.assertFalse(self.page.audio_quality_combo.isEnabled())
         self.assertEqual(self.page.action_button.text(), tr("add_dialog_scan_action"))
 
     def test_submit_emits_urls_and_selected_quick_quality(self):
