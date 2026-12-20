@@ -25,7 +25,13 @@ from PySide6.QtWidgets import (
 )
 
 from gui.components.common import EmptyStateWidget, LoadingSpinner
-from gui.components.dialogs import PackagesDialog, PlaylistSelectionDialog, QualitySelectionDialog
+from gui.components.dialogs import (
+    FormatOptionsDialog,
+    PackagesDialog,
+    PlaylistOptionsDialog,
+    PlaylistSelectionDialog,
+    QualitySelectionDialog,
+)
 from gui.components.media_panels import PlaylistPanel, SingleVideoPanel
 from gui.components.quality_tiles import SkeletonVideoCard
 from gui.components.search_guide import SearchGuideWidget
@@ -580,6 +586,25 @@ class SearchPage(QWidget):
         self.is_playlist_mode = False
         self.selected_playlist_entries = []
         # ── نهاية الإصلاح ──
+        if not self._quick_download_request and self._is_add_download_dialog_flow():
+            if hasattr(self, "skeleton_card"):
+                self.skeleton_card.hide()
+            self.empty_state_widget.hide_loading()
+            self.empty_state_widget.hide()
+            self.inspect_btn.setEnabled(True)
+            self.url_input.setEnabled(True)
+            QTimer.singleShot(
+                0,
+                lambda: self._open_advanced_single_dialog(
+                    title,
+                    duration_secs,
+                    image_data,
+                    format_list,
+                    subtitles_dict or {},
+                    extra_info or {},
+                ),
+            )
+            return
         if hasattr(self, "skeleton_card"):
             self.skeleton_card.hide()
         self.preview_widget.populate(
@@ -600,6 +625,90 @@ class SearchPage(QWidget):
                 0, lambda formats=list(format_list), request=options:
                     self._run_quick_single_download(formats, request)
             )
+
+    def _is_add_download_dialog_flow(self):
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        return dialog is not None and getattr(dialog, "search_page", None) is self
+
+    def _return_to_add_download_input(self):
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        if dialog is not None and getattr(dialog, "search_page", None) is self:
+            dialog.show_input_page()
+            return
+        self.reset_ui_state()
+
+    def _open_advanced_single_dialog(
+        self, title, duration, image_data, format_list, subtitles, extra_info
+    ):
+        dialog = FormatOptionsDialog(
+            self.main_app,
+            self.url_input.text().strip(),
+            title,
+            duration,
+            image_data,
+            extra_info.get("format_options", []),
+            subtitles,
+            extra_info,
+            parent=self.window(),
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.download_payload:
+            pixmap = QPixmap()
+            if image_data:
+                pixmap.loadFromData(image_data)
+            self._queue_advanced_jobs(
+                [dialog.download_payload],
+                thumbnail_pixmap=pixmap if not pixmap.isNull() else None,
+            )
+        else:
+            self._return_to_add_download_input()
+
+    def _open_advanced_playlist_dialog(self, title, image_data, entries):
+        dialog = PlaylistOptionsDialog(
+            self.main_app,
+            self.url_input.text().strip(),
+            title,
+            image_data,
+            entries,
+            parent=self.window(),
+        )
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.download_payload:
+            pixmap = QPixmap()
+            if image_data:
+                pixmap.loadFromData(image_data)
+            self._queue_advanced_jobs(
+                dialog.download_payload.get("jobs", []),
+                thumbnail_pixmap=pixmap if not pixmap.isNull() else None,
+                is_playlist=True,
+            )
+        else:
+            self._return_to_add_download_input()
+
+    def _queue_advanced_jobs(self, jobs, thumbnail_pixmap=None, is_playlist=False):
+        if not jobs:
+            self._return_to_add_download_input()
+            return
+
+        for job in jobs:
+            self.main_app.download_controller.create_download_card(
+                url=job["url"],
+                title=job["title"],
+                format_code=job["format_code"],
+                save_path=job["save_path"],
+                sub_lang=None,
+                is_playlist_sub=is_playlist,
+                media_type=job["media_type"],
+                duration=job["duration"],
+                thumbnail_pixmap=thumbnail_pixmap,
+                thumbnail_url=job.get("thumbnail_url"),
+                download_options=job.get("download_options"),
+            )
+
+        self.main_app.page_downloads.check_empty_state()
+        self.main_app.download_manager.process_queue()
+        self.url_input.clear()
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        if dialog is not None and getattr(dialog, "search_page", None) is self:
+            dialog.accept_download()
 
     def on_inspect_thumbnail_loaded(self, data):
         if data:
@@ -628,6 +737,18 @@ class SearchPage(QWidget):
                 self.inspect_btn.setEnabled(True)
                 self.url_input.setEnabled(True)
                 return
+
+        if not self._quick_download_request and self._is_add_download_dialog_flow():
+            self.empty_state_widget.hide_loading()
+            self.empty_state_widget.hide()
+            self.reset_ui_state()
+            self.inspect_btn.setEnabled(True)
+            self.url_input.setEnabled(True)
+            QTimer.singleShot(
+                0,
+                lambda: self._open_advanced_playlist_dialog(title, image_data, entries),
+            )
+            return
 
         self.empty_state_widget.hide_loading()
         self.empty_state_widget.hide()
