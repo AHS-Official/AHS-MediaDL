@@ -1,8 +1,8 @@
 import os
 from typing import cast
 
-from shiboken6 import Shiboken
 from PySide6.QtCore import QObject, QThread, Signal
+from shiboken6 import Shiboken
 
 from managers.download_queue import take_next_startable_worker
 
