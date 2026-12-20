@@ -812,7 +812,10 @@ class PlaylistOptionsDialog(_OptionsDialog):
             entry = self.entries[entry_index]
             title = clean_and_shorten_title(entry.get("title") or tr("unknown_title"))
             if self.number_items.isChecked():
-                number = entry.get("original_index") or entry_index + 1
+                try:
+                    number = int(entry.get("original_index") or entry_index + 1)
+                except (TypeError, ValueError):
+                    number = entry_index + 1
                 filename = f"{number:02d}. {title}.{extension}"
             else:
                 filename = f"{title}.{extension}"

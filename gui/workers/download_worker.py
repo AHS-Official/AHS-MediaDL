@@ -90,7 +90,7 @@ class DownloadWorker(QThread):
         self.total_combined_size = 0
         self.finished_files_count = 0
         is_two_parts_init = not str(format_code).startswith("audio:") and (
-            "+" in str(format_code) or "bestvideo" in str(format_code)
+            "+" in str(format_code)
         )
         self.expected_files_count = 2 if is_two_parts_init else 1
         self.needs_thumbnail = False
@@ -693,7 +693,6 @@ class DownloadWorker(QThread):
         is_two_parts = not is_audio and (
             getattr(self, "expected_files_count", 1) >= 2
             or ("+" in format_code_str)
-            or ("bestvideo" in format_code_str)
         )
 
         if is_two_parts:

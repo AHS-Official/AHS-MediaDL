@@ -320,14 +320,14 @@ def _convert_and_extract_audio(
     worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check=None
 ):
     actual_downloaded_file = None
-    for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav"]:
+    for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus"]:
         p_double = base_path + ext + ext
         if os.path.exists(p_double):
             actual_downloaded_file = p_double
             break
     if not actual_downloaded_file:
         if not os.path.exists(save_path):
-            for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav"]:
+            for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus"]:
                 p = base_path + ext
                 if os.path.exists(p):
                     actual_downloaded_file = p

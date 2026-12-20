@@ -138,3 +138,28 @@ def test_playlist_subtitle_policy_keeps_automatic_fallback_opt_in():
         secondary_lang="en",
         fallback_enabled=True,
     ) == [{"language": "fr-original", "kind": "auto"}]
+
+
+
+def test_video_only_best_stream_is_counted_as_one_download_part():
+    worker = DownloadWorker(
+        "https://example.test/video",
+        "bestvideo",
+        "/tmp/video.mp4",
+        settings=SettingsStub(),
+        download_options={"subtitle_tracks": []},
+    )
+
+    assert worker.expected_files_count == 1
+
+
+def test_video_and_audio_streams_are_counted_as_two_download_parts():
+    worker = DownloadWorker(
+        "https://example.test/video",
+        "137+bestaudio/best",
+        "/tmp/video.mp4",
+        settings=SettingsStub(),
+        download_options={"subtitle_tracks": []},
+    )
+
+    assert worker.expected_files_count == 2
