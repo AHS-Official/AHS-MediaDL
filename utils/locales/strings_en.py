@@ -1,6 +1,7 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
     "add_new_download": "Add New Download",
+    "add_download_dialog_subtitle": "Paste a video or audio URL, or search YouTube to start a download.",
     "filter_all": "All",
     "filter_in_progress": "In progress",
     "filter_completed": "Completed",

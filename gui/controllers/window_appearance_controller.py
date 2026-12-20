@@ -179,6 +179,10 @@ class MainWindowAppearanceController:
         ):
             window.page_settings.update_accent_colors()
 
+        add_download_dialog = getattr(window, "_add_download_dialog", None)
+        if add_download_dialog is not None and hasattr(add_download_dialog, "update_theme"):
+            add_download_dialog.update_theme()
+
         if hasattr(window, "cards_layout") and window.cards_layout:
             for i in range(window.cards_layout.count()):
                 widget = window.cards_layout.itemAt(i).widget()

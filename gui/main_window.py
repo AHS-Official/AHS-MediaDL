@@ -583,6 +583,7 @@ class VideoDownloader(QWidget):
             getattr(self, "page_history", None),
             getattr(self, "page_settings", None),
             getattr(self, "page_onboarding", None),
+            getattr(self, "_add_download_dialog", None),
         ]
         for page in pages:
             if page:

@@ -33,6 +33,43 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.assertEqual(dialog.minimumWidth(), 760)
         self.assertEqual(dialog.minimumHeight(), 560)
 
+    def test_dialog_builds_a_dedicated_header_and_close_control(self):
+        search_page = QWidget()
+        search_page.cancel_active_workers = Mock()
+
+        dialog = AddDownloadDialog(None, search_page)
+        self.addCleanup(dialog.deleteLater)
+
+        self.assertEqual(dialog.objectName(), "AddDownloadDialog")
+        self.assertEqual(dialog.title_label.objectName(), "AddDownloadTitle")
+        self.assertEqual(dialog.subtitle_label.objectName(), "AddDownloadSubtitle")
+        self.assertEqual(dialog.close_button.objectName(), "AddDownloadClose")
+        self.assertTrue(dialog.close_button.isEnabled())
+
+    def test_dialog_shell_can_retranslate_without_rebuilding_search_page(self):
+        search_page = QWidget()
+        search_page.cancel_active_workers = Mock()
+
+        dialog = AddDownloadDialog(None, search_page)
+        self.addCleanup(dialog.deleteLater)
+        original_page = dialog.search_page
+
+        dialog.retranslate_ui()
+
+        self.assertIs(dialog.search_page, original_page)
+        self.assertEqual(dialog.windowTitle(), dialog.title_label.text())
+
+    def test_dialog_shell_can_refresh_its_theme(self):
+        search_page = QWidget()
+        search_page.cancel_active_workers = Mock()
+        dialog = AddDownloadDialog(None, search_page)
+        self.addCleanup(dialog.deleteLater)
+
+        dialog.update_theme()
+
+        self.assertTrue(dialog.title_label.styleSheet())
+        self.assertTrue(dialog.close_button.styleSheet())
+
     def test_closing_dialog_cancels_search_or_inspection_workers(self):
         search_page = QWidget()
         search_page.cancel_active_workers = Mock()
