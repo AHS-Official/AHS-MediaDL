@@ -109,5 +109,5 @@ class TestDownloadCardWorkerConnections(unittest.TestCase):
         self.assertEqual(self.card.status_label.text(), "new • 75%")
 
 
-if __import__("__main__").__name__ == "__main__":
+if __name__ == "__main__":
     unittest.main()
