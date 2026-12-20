@@ -22,8 +22,8 @@ from gui.components.buttons import (
     SidebarNavButton,
 )
 from gui.components.dialogs import DownloadsPopup, NotificationsPopup
-from gui.components.dialogs.add_download_dialog import AddDownloadDialog
 from gui.components.dialogs.about_dialog import AboutDialog
+from gui.components.dialogs.add_download_dialog import AddDownloadDialog
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
