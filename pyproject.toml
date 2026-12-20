@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ahs-mediadl"
 version = "1.4.5"
-description = "A modern desktop application for downloading and managing media using PyQt6, yt-dlp, and FFmpeg."
+description = "A modern desktop application for downloading and managing media using PySide6, yt-dlp, and FFmpeg."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -13,7 +13,7 @@ authors = [
     { name = "Abdelrahman" }
 ]
 dependencies = [
-    "PyQt6>=6.7.0,<7.0",
+    "PySide6>=6.12.0,<7.0",
     "yt-dlp>=2024.8.6",
     "requests>=2.32.0",
     "certifi>=2024.2.2",
