@@ -54,6 +54,8 @@ class SettingsManager(QObject):
             "auto_collect_links": True,
             "cookies_type": "none",
             "custom_cookies_path": "",
+            "proxy": "",
+            "custom_ytdlp_args": "",
             "yt_dlp_preference": "auto",
             "ffmpeg_preference": "auto",
             "yt_dlp_remote_ejs": False,
