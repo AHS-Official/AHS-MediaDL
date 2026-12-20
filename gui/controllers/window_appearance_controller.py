@@ -77,6 +77,15 @@ class MainWindowAppearanceController:
         )
 
     @staticmethod
+    def _refresh_sidebar_separator_style(window):
+        """Keep both navigation group dividers visible in light and dark themes."""
+        border_color = "#334155" if window.theme_manager.is_dark() else "#e2e8f0"
+        for separator in getattr(window, "sidebar_separators", ()):
+            separator.setStyleSheet(
+                f"QFrame#SidebarSeparator {{ background-color: {border_color}; border: none; }}"
+            )
+
+    @staticmethod
     def _apply_layout_direction(window, is_rtl):
         """Apply the selected language direction to the window and sidebar controls."""
         direction = Qt.LayoutDirection.RightToLeft if is_rtl else Qt.LayoutDirection.LeftToRight
@@ -156,10 +165,7 @@ class MainWindowAppearanceController:
         window._refresh_nav_icons()
         MainWindowAppearanceController._refresh_add_download_button(window)
         MainWindowAppearanceController._refresh_top_header_style(window)
-        menu_icon = (
-            "assets/icons/collapse.svg" if window.sidebar_expanded else "assets/icons/expand.svg"
-        )
-        window.btn_menu.setIcon(get_colored_icon(menu_icon, icon_color))
+        MainWindowAppearanceController._refresh_sidebar_separator_style(window)
         if hasattr(window, "btn_dl_progress") and window.btn_dl_progress:
             window.btn_dl_progress.setIcon(
                 get_colored_icon("assets/icons/download.svg", icon_color)
