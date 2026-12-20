@@ -10,6 +10,7 @@ Compatible with Python development mode, PyInstaller, and Nuitka standalone
 on both Windows and Linux (x64 and ARM64).
 """
 
+import importlib.metadata
 import json
 import os
 import platform
@@ -55,6 +56,27 @@ _SUPPORTED_TARGETS = {
 
 class BinaryManager:
     """Manages locating, validating, and updating external binaries."""
+
+    _preferences = {"yt-dlp": "auto", "ffmpeg": "auto"}
+
+    @classmethod
+    def set_preferences(
+        cls, *, yt_dlp: str | None = None, ffmpeg: str | None = None
+    ) -> None:
+        """Set whether yt-dlp and FFmpeg should resolve from system or app storage."""
+        for name, value in (("yt-dlp", yt_dlp), ("ffmpeg", ffmpeg)):
+            if value is None:
+                continue
+            preference = str(value).strip().lower()
+            if preference not in {"auto", "system", "managed"}:
+                raise ValueError(f"Unsupported {name} preference: {value}")
+            cls._preferences[name] = preference
+
+    @classmethod
+    def get_preference(cls, binary_name: str) -> str:
+        """Return the configured source policy for a tool."""
+        key = "ffmpeg" if binary_name in {"ffmpeg", "ffprobe"} else binary_name
+        return cls._preferences.get(key, "auto")
 
     @staticmethod
     def normalize_platform(
@@ -247,38 +269,37 @@ class BinaryManager:
 
     @classmethod
     def get_binary_path(cls, binary_name: str) -> str | None:
-        """
-        Searches for a binary in order of priority:
-        1. <app_root>/bin/
-        2. <app_root>/
-        3. <user_data_dir>/bin/
-        4. System PATH via shutil.which()
-        """
+        """Resolve a tool according to its Auto, System, or Managed source preference."""
+        preference = cls.get_preference(binary_name)
         app_root = get_app_root_dir()
         appdata_dir = get_data_dir()
         exts = [".exe", ""] if os.name == "nt" else [""]
 
-        search_dirs = [
+        managed_dirs = [
             os.path.join(app_root, "bin"),
             app_root,
             os.path.join(appdata_dir, "bin"),
             appdata_dir,
         ]
+        if preference != "system":
+            for search_dir in managed_dirs:
+                if not os.path.exists(search_dir):
+                    continue
+                for ext in exts:
+                    candidate = os.path.join(search_dir, f"{binary_name}{ext}")
+                    if os.path.isfile(candidate) and (
+                        os.name == "nt" or os.access(candidate, os.X_OK)
+                    ):
+                        return os.path.abspath(candidate)
 
-        for s_dir in search_dirs:
-            if not os.path.exists(s_dir):
-                continue
-            for ext in exts:
-                candidate = os.path.join(s_dir, f"{binary_name}{ext}")
-                if os.path.isfile(candidate) and (os.name == "nt" or os.access(candidate, os.X_OK)):
-                    return os.path.abspath(candidate)
+        if preference == "managed":
+            return None
 
-        # Fallback to System PATH
         system_bin = shutil.which(binary_name)
         if system_bin:
             return os.path.abspath(system_bin)
 
-        # On Windows, query Registry PATH dynamically if not updated in current process env
+        # On Windows, query Registry PATH dynamically if it is not in this process PATH.
         if os.name == "nt":
             try:
                 import winreg
@@ -309,6 +330,74 @@ class BinaryManager:
                 pass
 
         return None
+
+    @classmethod
+    def get_binary_source(cls, binary_name: str) -> str:
+        """Return 'managed', 'system', or 'missing' for the currently selected tool."""
+        path = cls.get_binary_path(binary_name)
+        if not path:
+            return "missing"
+        return "managed" if cls.is_binary_in_app_bin(binary_name) else "system"
+
+    @staticmethod
+    def _runtime_version(path: str) -> str:
+        try:
+            result = subprocess.run(
+                [path, "--version"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+                creationflags=(
+                    int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    if os.name == "nt"
+                    else 0
+                ),
+            )
+        except (OSError, subprocess.SubprocessError):
+            return "unknown"
+        output = (result.stdout or result.stderr or "").strip()
+        return output.splitlines()[0][:120] if output else "unknown"
+
+    @classmethod
+    def get_javascript_runtime_status(cls) -> dict[str, dict[str, str | None]]:
+        """Inspect supported JavaScript runtimes without installing or executing scripts."""
+        aliases = {
+            "deno": ("deno",),
+            "node": ("node",),
+            "quickjs": ("qjs", "quickjs"),
+            "bun": ("bun",),
+        }
+        status: dict[str, dict[str, str | None]] = {}
+        for runtime, binary_names in aliases.items():
+            path = next(
+                (candidate for name in binary_names if (candidate := cls.get_binary_path(name))),
+                None,
+            )
+            status[runtime] = {
+                "path": path,
+                "version": cls._runtime_version(path) if path else None,
+            }
+        return status
+
+    @staticmethod
+    def get_ytdlp_ejs_status() -> dict[str, str | bool | None]:
+        """Inspect the host Python environment for the optional yt-dlp EJS package."""
+        try:
+            distribution = importlib.metadata.distribution("yt-dlp-ejs")
+        except importlib.metadata.PackageNotFoundError:
+            return {
+                "installed": False,
+                "version": None,
+                "location": None,
+                "note": "not-found-in-host-python",
+            }
+        return {
+            "installed": True,
+            "version": distribution.version,
+            "location": str(distribution.locate_file("")),
+            "note": "host-python-package",
+        }
 
     @classmethod
     def is_ffmpeg_available(cls) -> bool:

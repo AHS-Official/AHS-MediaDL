@@ -36,6 +36,45 @@ except ImportError:
 
 
 class TestBinaryManagerService(unittest.TestCase):
+    def test_source_preferences_select_managed_or_system_tools(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            app_root = Path(temp_dir) / "app"
+            data_root = Path(temp_dir) / "data"
+            managed_binary = app_root / "bin" / "yt-dlp"
+            managed_binary.parent.mkdir(parents=True)
+            managed_binary.write_bytes(b"managed")
+            if os.name != "nt":
+                managed_binary.chmod(0o755)
+
+            with (
+                patch("services.binary_manager.get_app_root_dir", return_value=str(app_root)),
+                patch("services.binary_manager.get_data_dir", return_value=str(data_root)),
+                patch("services.binary_manager.shutil.which", return_value="/usr/bin/yt-dlp"),
+            ):
+                BinaryManager.set_preferences(yt_dlp="auto")
+                self.assertEqual(
+                    BinaryManager.get_binary_path("yt-dlp"), str(managed_binary.resolve())
+                )
+                BinaryManager.set_preferences(yt_dlp="system")
+                self.assertEqual(BinaryManager.get_binary_path("yt-dlp"), "/usr/bin/yt-dlp")
+                BinaryManager.set_preferences(yt_dlp="managed")
+                self.assertEqual(
+                    BinaryManager.get_binary_path("yt-dlp"), str(managed_binary.resolve())
+                )
+                self.assertEqual(BinaryManager.get_binary_source("yt-dlp"), "managed")
+            BinaryManager.set_preferences(yt_dlp="auto", ffmpeg="auto")
+
+    def test_managed_preference_does_not_fall_back_to_system_path(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with (
+                patch("services.binary_manager.get_app_root_dir", return_value=temp_dir),
+                patch("services.binary_manager.get_data_dir", return_value=str(Path(temp_dir) / "data")),
+                patch("services.binary_manager.shutil.which", return_value="/usr/bin/yt-dlp"),
+            ):
+                BinaryManager.set_preferences(yt_dlp="managed")
+                self.assertIsNone(BinaryManager.get_binary_path("yt-dlp"))
+            BinaryManager.set_preferences(yt_dlp="auto", ffmpeg="auto")
+
     def test_prefers_app_local_binary(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             app_root = Path(temp_dir) / "app"

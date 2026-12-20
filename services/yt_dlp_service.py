@@ -43,11 +43,27 @@ def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
         if custom_path and os.path.exists(custom_path):
             args += ["--cookies", custom_path]
 
-    # Auto-detect available JS runtime (Deno, Node, Bun, QuickJS)
-    for rt in ["deno", "node", "bun", "quickjs"]:
-        rt_path = BinaryManager.get_binary_path(rt) or shutil.which(rt)
-        if rt_path:
-            args += ["--js-runtimes", f"{rt}:{rt_path}"]
+    # Register available JavaScript runtimes. Deno remains yt-dlp's default.
+    runtime_aliases = {
+        "deno": ("deno",),
+        "node": ("node",),
+        "quickjs": ("qjs", "quickjs"),
+        "bun": ("bun",),
+    }
+    for runtime, binary_names in runtime_aliases.items():
+        runtime_path = next(
+            (
+                path for name in binary_names
+                if (path := BinaryManager.get_binary_path(name))
+            ),
+            None,
+        )
+        if runtime_path:
+            args += ["--js-runtimes", f"{runtime}:{runtime_path}"]
+
+    # Remote EJS downloads are opt-in. Deno supports the npm remote component.
+    if settings.get("yt_dlp_remote_ejs", False) and BinaryManager.get_binary_path("deno"):
+        args += ["--remote-components", "ejs:npm"]
 
     # YouTube client arguments to prevent 403 Forbidden
     args += ["--extractor-args", "youtube:player_client=default,ios"]
