@@ -49,7 +49,27 @@ def test_diagnostics_contains_runtime_and_tool_sections():
 
 
 def test_diagnostics_excludes_cookie_paths_and_secrets():
-    report = build_diagnostics_text(SettingsStub())
+    with (
+        patch("utils.diagnostics.BinaryManager.get_binary_path", return_value=None),
+        patch(
+            "utils.diagnostics.BinaryManager.get_binary_source",
+            return_value="missing",
+        ),
+        patch(
+            "utils.diagnostics.BinaryManager.get_javascript_runtime_status",
+            return_value={
+                "deno": {"path": None, "version": None},
+                "node": {"path": None, "version": None},
+                "quickjs": {"path": None, "version": None},
+                "bun": {"path": None, "version": None},
+            },
+        ),
+        patch(
+            "utils.diagnostics.BinaryManager.get_ytdlp_ejs_status",
+            return_value={"installed": False},
+        ),
+    ):
+        report = build_diagnostics_text(SettingsStub())
 
     assert "/home/private/cookies.txt" not in report
     assert "custom_cookies_path" not in report

@@ -346,7 +346,7 @@ class BinaryManager:
                 [path, "--version"],
                 capture_output=True,
                 text=True,
-                timeout=5,
+                timeout=2,
                 check=False,
                 creationflags=(
                     int(getattr(subprocess, "CREATE_NO_WINDOW", 0))

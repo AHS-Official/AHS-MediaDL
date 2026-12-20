@@ -4,12 +4,43 @@ import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
-from services.yt_dlp_service import run_ytdlp_json
+from services.yt_dlp_service import get_ytdlp_cli_args, run_ytdlp_json
 
 
 class _SettingsStub:
     def get(self, _key, default=None):
         return default
+
+
+class TestYtDlpRuntimeArguments(unittest.TestCase):
+    def test_remote_ejs_download_is_opt_in_and_requires_deno(self):
+        class RemoteSettings:
+            def get(self, key, default=None):
+                return {"yt_dlp_remote_ejs": True}.get(key, default)
+
+        with patch(
+            "services.yt_dlp_service.BinaryManager.get_binary_path",
+            side_effect=lambda name: "/usr/bin/deno" if name == "deno" else None,
+        ):
+            args = get_ytdlp_cli_args(RemoteSettings())
+
+        self.assertIn("--js-runtimes", args)
+        self.assertIn("deno:/usr/bin/deno", args)
+        remote_index = args.index("--remote-components")
+        self.assertEqual(args[remote_index + 1], "ejs:npm")
+
+    def test_remote_ejs_is_not_requested_when_deno_is_missing(self):
+        class RemoteSettings:
+            def get(self, key, default=None):
+                return {"yt_dlp_remote_ejs": True}.get(key, default)
+
+        with patch(
+            "services.yt_dlp_service.BinaryManager.get_binary_path",
+            return_value=None,
+        ):
+            args = get_ytdlp_cli_args(RemoteSettings())
+
+        self.assertNotIn("--remote-components", args)
 
 
 @unittest.skipUnless(os.name == "posix", "POSIX process groups are required")

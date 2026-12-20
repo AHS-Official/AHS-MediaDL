@@ -35,7 +35,7 @@ def _binary_version(path: str | None, tool_name: str) -> str:
             args,
             capture_output=True,
             text=True,
-            timeout=3,
+            timeout=2,
             check=False,
         )
     except (OSError, subprocess.SubprocessError):

@@ -136,6 +136,7 @@ class EngineToolsWidget(QFrame):
             "button": update_button,
             "status": status_label,
         }
+        self._refresh_tool_section(tool_name)
         return section
 
     @staticmethod
@@ -329,6 +330,7 @@ class EngineToolsWidget(QFrame):
             widgets["status"].setText(tr("tools_up_to_date").format(local_version))
             widgets["status"].setStyleSheet("color: #10b981; font-weight: bold;")
             widgets["button"].setEnabled(True)
+            self._refresh_tool_section(tool_name)
             return
 
         local_path = info.get("local_path")

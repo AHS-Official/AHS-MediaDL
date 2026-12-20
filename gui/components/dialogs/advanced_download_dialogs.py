@@ -678,7 +678,6 @@ class PlaylistOptionsDialog(_OptionsDialog):
             item.setSizeHint(QSize(0, 82))
             item.setFlags(
                 item.flags()
-                | Qt.ItemFlag.ItemIsUserCheckable
                 | Qt.ItemFlag.ItemIsEnabled
                 | Qt.ItemFlag.ItemIsSelectable
             )
