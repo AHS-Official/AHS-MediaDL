@@ -280,12 +280,33 @@ class FormatOptionsDialog(_OptionsDialog):
             if not resolution or resolution == "unknown":
                 height = item.get("height")
                 resolution = f"{height}p" if height else "Video"
+            codec = str(item.get("vcodec") or "").split(".")[0]
+            bitrate = item.get("tbr")
             fps = item.get("fps")
-            fps_label = f" · {fps:g} FPS" if isinstance(fps, (int, float)) and fps else ""
-            return f"{resolution} · {ext} · {size_label}{fps_label} · [{item['format_id']}]"
+            details = [
+                resolution,
+                ext,
+                codec if codec and codec != "none" else "",
+                f"{round(bitrate)} kbps"
+                if isinstance(bitrate, (int, float)) and bitrate
+                else "",
+                size_label,
+                note,
+                f"{fps:g} FPS" if isinstance(fps, (int, float)) and fps else "",
+            ]
+            return " · ".join(value for value in details if value) + f" · [{item['format_id']}]"
+
+        codec = str(item.get("acodec") or "").split(".")[0]
         abr = item.get("abr")
-        bitrate = f"{round(abr)} kbps" if isinstance(abr, (int, float)) and abr else note
-        return f"{ext} · {bitrate or tr('adv_audio_stream')} · {size_label} · [{item['format_id']}]"
+        bitrate = f"{round(abr)} kbps" if isinstance(abr, (int, float)) and abr else ""
+        details = [
+            ext,
+            codec if codec and codec != "none" else "",
+            bitrate,
+            size_label,
+            note,
+        ]
+        return " · ".join(value for value in details if value) + f" · [{item['format_id']}]"
 
     def _recommended_tracks(self):
         primary = self.main_app.settings_manager.get("primary_sub_lang", "ar")

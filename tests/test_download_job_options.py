@@ -166,13 +166,13 @@ def test_video_and_audio_streams_are_counted_as_two_download_parts():
 
 
 
-def test_playlist_filename_reservation_prevents_duplicate_titles():
+def test_playlist_filename_reservation_prevents_duplicate_titles(tmp_path):
     from gui.components.dialogs.advanced_download_dialogs import _OptionsDialog
 
     reserved = set()
-    first = _OptionsDialog._unique_path("/tmp", "Same title.mp4", reserved)
+    first = _OptionsDialog._unique_path(str(tmp_path), "Same title.mp4", reserved)
     reserved.add(first)
-    second = _OptionsDialog._unique_path("/tmp", "Same title.mp4", reserved)
+    second = _OptionsDialog._unique_path(str(tmp_path), "Same title.mp4", reserved)
 
-    assert first == "/tmp/Same title.mp4"
-    assert second == "/tmp/Same title_1.mp4"
+    assert first == str(tmp_path / "Same title.mp4")
+    assert second == str(tmp_path / "Same title_1.mp4")
