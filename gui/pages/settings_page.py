@@ -47,10 +47,12 @@ class SettingsPage(QWidget):
         self.btn_back.setIconSize(QSize(20, 20))
         self.btn_back.setFixedSize(35, 35)
         self.btn_back.setToolTip(tr("btn_back"))
+        self.btn_back.hide()
         self.btn_back.clicked.connect(self.handle_back_navigation)
         top_bar.addWidget(self.btn_back)
         self.title_lbl = QLabel(tr("settings_title"))
         self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.title_lbl.hide()
         top_bar.addWidget(self.title_lbl)
         self.toast_label = QLabel("")
         self.toast_label.setStyleSheet(
@@ -504,6 +506,8 @@ class SettingsPage(QWidget):
             self.settings_content_stack.setCurrentWidget(self.overview_scroll)
             self.current_section_index = None
             self.title_lbl.setText(tr("settings_title"))
+            self.btn_back.hide()
+            self.title_lbl.hide()
             self._update_back_button_icon()
             return
         self.main_app.navigation_controller.change_page(1)
@@ -517,6 +521,8 @@ class SettingsPage(QWidget):
         self.settings_content_stack.setCurrentWidget(self.sections_stack)
         _key, title_key, _description_key, _icon_path = self._settings_card_definitions[index]
         self.title_lbl.setText(tr(title_key))
+        self.btn_back.show()
+        self.title_lbl.show()
         self._update_back_button_icon()
 
     def load_general_settings(self):

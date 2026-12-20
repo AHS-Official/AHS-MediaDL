@@ -78,6 +78,9 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertIn("self.settings_content_stack", source)
         self.assertIn("self.settings_cards_grid", source)
         self.assertIn("SettingsCategoryCard", source)
+        self.assertIn("self.btn_back.hide()", source)
+        self.assertIn("self.title_lbl.hide()", source)
+        self.assertIn("self.btn_back.show()", source)
         self.assertNotIn("QSplitter", source)
         self.assertNotIn("QListWidget", source)
 
