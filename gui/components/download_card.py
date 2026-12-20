@@ -2,7 +2,8 @@
 
 import os
 
-from PySide6.QtCore import QObject, QSize, Qt, Signal
+from PySide6.QtCore import QApplication, QEvent, QMimeData, QObject, QSize, Qt, Signal
+from PySide6.QtGui import QDrag
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -32,6 +33,7 @@ class DownloadCard(QFrame):
         self.download_state = DownloadState.QUEUED
         self.eta_seconds = 0
         self._worker_connections = []
+        self._drag_start_position = None
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
         self.setMinimumHeight(110)
@@ -71,6 +73,9 @@ class DownloadCard(QFrame):
         card_font.setBold(True)
         card_font.setPointSize(card_font.pointSize() + 1)
         self.title_label.setFont(card_font)
+        self.title_label.installEventFilter(self)
+        self.thumb_label.installEventFilter(self)
+        self.title_label.setToolTip(f"{title}\n{tr('queue_drag_hint')}")
         top_row_layout.addWidget(self.title_label)
         top_row_layout.setStretch(0, 1)
         self.btn_pause = self.create_icon_button("assets/icons/pause.svg", tr("tooltip_pause"))
@@ -122,6 +127,39 @@ class DownloadCard(QFrame):
         self.btn_pause.clicked.connect(self.action_pause_resume)
         self.btn_play.clicked.connect(self.action_play_file)
         self.btn_open.clicked.connect(self.action_open_folder)
+
+    def eventFilter(self, watched, event):
+        if watched in (self.title_label, self.thumb_label):
+            event_type = event.type()
+            if event_type == QEvent.Type.MouseButtonPress:
+                if event.button() == Qt.MouseButton.LeftButton:
+                    self._drag_start_position = event.position().toPoint()
+            elif event_type == QEvent.Type.MouseMove:
+                if (
+                    self._drag_start_position is not None
+                    and event.buttons() & Qt.MouseButton.LeftButton
+                    and (
+                        event.position().toPoint() - self._drag_start_position
+                    ).manhattanLength() >= QApplication.startDragDistance()
+                ):
+                    self._drag_start_position = None
+                    self._start_queue_reorder_drag()
+                    return True
+            elif event_type == QEvent.Type.MouseButtonRelease:
+                self._drag_start_position = None
+        return super().eventFilter(watched, event)
+
+    def _start_queue_reorder_drag(self):
+        worker = getattr(self, "worker", None)
+        if worker is None or getattr(worker, "is_cancelled", False):
+            return
+        if getattr(worker, "download_state", DownloadState.QUEUED) != DownloadState.QUEUED:
+            return
+        mime_data = QMimeData()
+        mime_data.setText(str(id(worker)))
+        drag = QDrag(self)
+        drag.setMimeData(mime_data)
+        drag.exec(Qt.DropAction.MoveAction)
 
     def create_icon_button(self, icon_path, tooltip):
         btn = QPushButton()

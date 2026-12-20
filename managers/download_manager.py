@@ -219,6 +219,22 @@ class DownloadManager(QObject):
 
         return worker
 
+    def reorder_waiting_workers(self, ordered_workers):
+        """Replace waiting order without touching active or cancelled workers."""
+        current = list(self.waiting_workers)
+        requested = list(ordered_workers)
+        if (
+            len(requested) != len(current)
+            or len({id(worker) for worker in requested}) != len(requested)
+            or {id(worker) for worker in requested} != {id(worker) for worker in current}
+        ):
+            return False
+        if requested == current:
+            return False
+        self.waiting_workers[:] = requested
+        self.queue_updated.emit()
+        return True
+
     def remove_worker(self, worker):
         if worker in self.active_workers:
             self.active_workers.remove(worker)

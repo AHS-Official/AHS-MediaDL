@@ -111,6 +111,26 @@ class TestDownloadManager(unittest.TestCase):
 
         self.dm = DownloadManager(self.mock_settings, self.mock_network, worker_factory=FakeWorker)
 
+    def test_reorder_waiting_workers_updates_queue_order(self):
+        first = FakeWorker("/tmp/first.mp4")
+        second = FakeWorker("/tmp/second.mp4")
+        third = FakeWorker("/tmp/third.mp4")
+        self.dm.waiting_workers[:] = [first, second, third]
+
+        self.assertTrue(self.dm.reorder_waiting_workers([third, first, second]))
+        self.assertEqual(self.dm.waiting_workers, [third, first, second])
+        self.assertFalse(self.dm.reorder_waiting_workers([third, first, second]))
+
+    def test_reorder_rejects_incomplete_or_foreign_worker_lists(self):
+        first = FakeWorker("/tmp/first.mp4")
+        second = FakeWorker("/tmp/second.mp4")
+        foreign = FakeWorker("/tmp/foreign.mp4")
+        self.dm.waiting_workers[:] = [first, second]
+
+        self.assertFalse(self.dm.reorder_waiting_workers([second]))
+        self.assertFalse(self.dm.reorder_waiting_workers([second, foreign]))
+        self.assertEqual(self.dm.waiting_workers, [first, second])
+
     def test_max_concurrent_custom(self):
         self.mock_settings.get.side_effect = lambda key, default=None: {
             "concurrent_type": "custom",

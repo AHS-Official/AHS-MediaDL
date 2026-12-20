@@ -7,13 +7,14 @@ downloads_page.py
   - شاشة فارغة تفاعلية ذكية مع كشف الحافظة وزر التحميل السريع.
 """
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -71,6 +72,13 @@ class DownloadsPage(QWidget):
             self.filter_buttons[key] = button
             filter_layout.addWidget(button)
         self.filter_buttons["all"].setChecked(True)
+        self.search_edit = QLineEdit(self.filter_bar)
+        self.search_edit.setObjectName("DownloadsSearch")
+        self.search_edit.setClearButtonEnabled(True)
+        self.search_edit.setPlaceholderText(tr("search_downloads_placeholder"))
+        self.search_edit.setFixedWidth(230)
+        self.search_edit.textChanged.connect(self._update_filter_view)
+        filter_layout.addWidget(self.search_edit)
         filter_layout.addStretch(1)
         queue_layout.addWidget(self.filter_bar)
 
@@ -125,6 +133,8 @@ class DownloadsPage(QWidget):
 
         self.cards_container = QWidget()
         self.cards_container.setStyleSheet("background: transparent;")
+        self.cards_container.setAcceptDrops(True)
+        self.cards_container.installEventFilter(self)
         self.cards_layout = QVBoxLayout(self.cards_container)
         self.cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.cards_layout.setContentsMargins(0, 0, 0, 0)
@@ -173,6 +183,88 @@ class DownloadsPage(QWidget):
         self.stats_timer = QTimer(self)
         self.stats_timer.timeout.connect(self._refresh_stats)
         self.stats_timer.start(1000)
+
+    def eventFilter(self, watched, event):
+        if watched is self.cards_container:
+            event_type = event.type()
+            if event_type in (QEvent.Type.DragEnter, QEvent.Type.DragMove):
+                if event.mimeData().hasText():
+                    event.acceptProposedAction()
+                    return True
+            elif event_type == QEvent.Type.Drop and event.mimeData().hasText():
+                self._handle_queue_drop(
+                    event.mimeData().text(), event.position().toPoint()
+                )
+                event.acceptProposedAction()
+                return True
+        return super().eventFilter(watched, event)
+
+    def _card_at_container_position(self, position):
+        child = self.cards_container.childAt(position)
+        while child is not None and child is not self.cards_container:
+            if isinstance(child, DownloadCard):
+                return child
+            child = child.parentWidget()
+        return None
+
+    def _handle_queue_drop(self, worker_key, position):
+        cards = self.get_download_cards()
+        source = next(
+            (
+                card for card in cards
+                if getattr(card, "worker", None) is not None
+                and str(id(card.worker)) == worker_key
+            ),
+            None,
+        )
+        target = self._card_at_container_position(position)
+        manager = self.main_app.download_manager
+        waiting = list(manager.waiting_workers)
+        if source is None or source.worker not in waiting:
+            return False
+
+        waiting_cards = [
+            card for card in cards if getattr(card, "worker", None) in waiting
+        ]
+        if target is None:
+            target_index = len(waiting_cards)
+            after = False
+        else:
+            if target.worker not in waiting:
+                return False
+            target_index = waiting_cards.index(target)
+            target_position = target.mapFrom(self.cards_container, position)
+            after = target_position.y() >= target.height() // 2
+
+        source_index = waiting_cards.index(source)
+        new_index = target_index + (1 if after else 0)
+        if source_index < new_index:
+            new_index -= 1
+        new_index = max(0, min(new_index, len(waiting_cards) - 1))
+        if source_index == new_index:
+            return False
+
+        reordered_cards = list(waiting_cards)
+        moved = reordered_cards.pop(source_index)
+        reordered_cards.insert(new_index, moved)
+        if not manager.reorder_waiting_workers([card.worker for card in reordered_cards]):
+            return False
+
+        waiting_ids = {id(worker) for worker in waiting}
+        replacements = iter(reordered_cards)
+        ordered_cards = [
+            next(replacements)
+            if getattr(card, "worker", None) is not None
+            and id(card.worker) in waiting_ids
+            else card
+            for card in cards
+        ]
+        for card in ordered_cards:
+            self.cards_layout.removeWidget(card)
+        for card in ordered_cards:
+            self.cards_layout.addWidget(card)
+        self._update_filter_view(ordered_cards)
+        return True
 
     def _go_to_search(self):
         """يفتح نافذة إضافة تحميل جديد."""
@@ -232,7 +324,13 @@ class DownloadsPage(QWidget):
                     hasattr(card, "btn_play") and not card.btn_play.isHidden()
                 ),
             )
-            visible = self.current_filter == "all" or category == self.current_filter
+            query = self.search_edit.text().strip().casefold()
+            title = str(getattr(card.title_label, "_full_text", card.title_label.text()))
+            matches_query = not query or query in title.casefold()
+            visible = (
+                (self.current_filter == "all" or category == self.current_filter)
+                and matches_query
+            )
             card.setVisible(visible)
             visible_count += int(visible)
 
@@ -242,7 +340,11 @@ class DownloadsPage(QWidget):
         self.scroll_area.setVisible(has_visible_cards)
         self.empty_container.setVisible(not has_visible_cards)
 
-        if has_cards and not has_visible_cards:
+        query = self.search_edit.text().strip()
+        if has_cards and not has_visible_cards and query:
+            self.empty_state_widget.title_label.setText(tr("search_downloads_no_results"))
+            self.empty_state_widget.subtitle_label.setText(tr("search_downloads_no_results_sub"))
+        elif has_cards and not has_visible_cards:
             self.empty_state_widget.title_label.setText(tr("empty_filter_title"))
             self.empty_state_widget.subtitle_label.setText(tr("empty_filter_sub"))
         else:
@@ -578,6 +680,8 @@ class DownloadsPage(QWidget):
         self.update_theme()
 
     def retranslate_ui(self):
+        if hasattr(self, "search_edit"):
+            self.search_edit.setPlaceholderText(tr("search_downloads_placeholder"))
         for key, button in self.filter_buttons.items():
             button.setText(tr(self.filter_label_keys[key]))
         if hasattr(self, "btn_pause_all"):
