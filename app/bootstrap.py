@@ -8,6 +8,7 @@ import os
 import sys
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication
 
@@ -44,11 +45,11 @@ def init_qt_app(settings_manager, app_name: str = "AHS-MediaDL") -> QApplication
             os.environ["QT_SCALE_FACTOR"] = str(scale)
     except Exception:
         pass
+    QGuiApplication.setDesktopFileName(app_name)
     app = QApplication(sys.argv)
     app.setApplicationName(app_name)
     app.setApplicationDisplayName(app_name)
     app.setOrganizationName("AHS")
-    app.setDesktopFileName(app_name)
     return app
 
 
