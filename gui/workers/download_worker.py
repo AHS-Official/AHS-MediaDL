@@ -508,6 +508,9 @@ class DownloadWorker(QThread):
             self.settings.get("filename_template", "%(title)s.%(ext)s") or ""
         ).strip()
         default_template = "%(title)s.%(ext)s"
+        output_directory = os.path.dirname(os.path.abspath(base_path))
+        if output_directory:
+            os.makedirs(output_directory, exist_ok=True)
         output_template = f"{base_path}.%(ext)s"
         use_custom_template = bool(
             filename_template and filename_template != default_template
