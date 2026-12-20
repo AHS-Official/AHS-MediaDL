@@ -32,6 +32,7 @@ from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
 from gui.pages.search_page import SearchPage
 from gui.pages.settings_page import SettingsPage
+from services.binary_manager import BinaryManager
 from utils.locales import tr
 from utils.logger import logger
 from utils.paths import get_data_path
@@ -46,6 +47,11 @@ class VideoDownloader(QWidget):
         self.application_services = application_services
         self.application_services.attach_to(self)
         self.settings_manager = application_services.settings_manager
+        BinaryManager.set_preferences(
+            yt_dlp=self.settings_manager.get("yt_dlp_preference", "auto"),
+            ffmpeg=self.settings_manager.get("ffmpeg_preference", "auto"),
+        )
+        self.settings_manager.setting_changed.connect(self._on_tool_setting_changed)
         self.theme_manager = application_services.theme_manager
         self.network_manager = application_services.network_manager
         self.network_tracker = application_services.network_tracker
@@ -289,6 +295,12 @@ class VideoDownloader(QWidget):
         self.last_monitored_url = ""
         clipboard = QApplication.clipboard()
         clipboard.dataChanged.connect(self.system_controller.on_clipboard_changed)
+
+    def _on_tool_setting_changed(self, key, value):
+        if key == "yt_dlp_preference":
+            BinaryManager.set_preferences(yt_dlp=value)
+        elif key == "ffmpeg_preference":
+            BinaryManager.set_preferences(ffmpeg=value)
 
     def _schedule_incomplete_download_save(self, *_args):
         if getattr(self, "is_exiting", False) or not hasattr(self, "_queue_save_timer"):
