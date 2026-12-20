@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from services.platform_integration import update_startup_shortcut
 from utils.locales import tr
+from utils.media_urls import extract_media_url
 
 
 class SystemController:
@@ -60,18 +61,10 @@ class SystemController:
             ):
                 normalized_text = "https://" + normalized_text
 
-        supported_domains = (
-            "youtu.be/",
-            "youtube.com/",
-            "facebook.com/",
-            "fb.watch/",
-            "tiktok.com/",
-            "instagram.com/",
-            "twitter.com/",
-            "x.com/",
-        )
-        if not any(domain in normalized_text for domain in supported_domains):
+        media_url = extract_media_url(normalized_text)
+        if not media_url:
             return
+        normalized_text = media_url
 
         self.mw.last_monitored_url = text
         if auto_collect_links:
