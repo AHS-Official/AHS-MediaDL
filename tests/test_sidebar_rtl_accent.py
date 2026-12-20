@@ -84,6 +84,7 @@ class TestSidebarRtlAndAccent(unittest.TestCase):
             window.btn_nav_downloads,
             window.btn_nav_history,
             window.btn_nav_settings,
+            window.btn_nav_about,
         ):
             self.assertEqual(widget.layoutDirection(), ltr)
 
