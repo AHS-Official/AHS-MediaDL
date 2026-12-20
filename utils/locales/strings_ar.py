@@ -350,7 +350,6 @@ STRINGS = {
     "playlist_large_warning": "قائمة التشغيل تحتوي على {count} عنصر.\nمعالجة قائمة بهذا الحجم قد تؤثر على الأداء أو تستغرق وقتاً طويلاً.\n\nهل تريد المتابعة؟",
     "videos_plural": "فيديو",
     # Centralized labels for media metadata and empty states
-    "sidebar_toggle_tooltip": "AHS-MediaDL — انقر لتبديل الشريط الجانبي",
     "font_system_default": "خط النظام الافتراضي",
     "lrc_format_label": "LRC (كلمات الأغاني)",
     "text_files_filter": "ملفات نصية",
