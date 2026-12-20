@@ -243,6 +243,18 @@ class VideoDownloader(QWidget):
         self.page_history = HistoryPage(self)
         self.page_settings = SettingsPage(self)
         self.cards_layout = self.page_downloads.cards_layout
+        self._queue_save_timer = QTimer(self)
+        self._queue_save_timer.setSingleShot(True)
+        self._queue_save_timer.setInterval(800)
+        self._queue_save_timer.timeout.connect(self._save_incomplete_download_snapshot)
+        self._queue_periodic_save_timer = QTimer(self)
+        self._queue_periodic_save_timer.setInterval(15000)
+        self._queue_periodic_save_timer.timeout.connect(self._save_incomplete_download_snapshot)
+        self._queue_periodic_save_timer.start()
+        self.download_manager.queue_updated.connect(self._schedule_incomplete_download_save)
+        self.download_manager.worker_added.connect(self._schedule_incomplete_download_save)
+        self.download_manager.download_started.connect(self._schedule_incomplete_download_save)
+        self.download_manager.download_finished.connect(self._schedule_incomplete_download_save)
 
         # Retain index 0 as a compatibility slot for the old Search navigation
         # target. The actual search workflow now lives in AddDownloadDialog.
@@ -277,6 +289,16 @@ class VideoDownloader(QWidget):
         self.last_monitored_url = ""
         clipboard = QApplication.clipboard()
         clipboard.dataChanged.connect(self.system_controller.on_clipboard_changed)
+
+    def _schedule_incomplete_download_save(self, *_args):
+        if getattr(self, "is_exiting", False) or not hasattr(self, "_queue_save_timer"):
+            return
+        self._queue_save_timer.start()
+
+    def _save_incomplete_download_snapshot(self):
+        if getattr(self, "is_exiting", False):
+            return
+        MainWindowShutdownController.save_incomplete_downloads(self)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

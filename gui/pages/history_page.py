@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -29,6 +30,13 @@ class HistoryPage(QWidget):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(16, 8, 16, 12)
         main_layout.setSpacing(10)
+
+        self.history_search = QLineEdit(self)
+        self.history_search.setObjectName("HistorySearch")
+        self.history_search.setClearButtonEnabled(True)
+        self.history_search.setPlaceholderText(tr("search_history_placeholder"))
+        self.history_search.textChanged.connect(self._apply_history_search)
+        main_layout.addWidget(self.history_search)
 
         # Selection Action Bar (Shown only in Selection Mode)
         self.selection_bar = QFrame()
@@ -161,8 +169,37 @@ class HistoryPage(QWidget):
                 self.cards.append(card)
                 self.cards_layout.addWidget(card)
 
+        self._apply_history_search()
         self.empty_state_widget.setVisible(not has_items)
         self.scroll_area.setVisible(has_items)
+
+    def _apply_history_search(self, *_args):
+        query = (
+            self.history_search.text().strip().casefold()
+            if hasattr(self, "history_search")
+            else ""
+        )
+        visible_count = 0
+        for card in self.cards:
+            title = str(card.item_data.get("title") or card.title_label.text())
+            visible = not query or query in title.casefold()
+            card.setVisible(visible)
+            visible_count += int(visible)
+
+        has_history = bool(self.cards)
+        has_visible = visible_count > 0
+        self.scroll_area.setVisible(has_visible)
+        self.empty_state_widget.setVisible(not has_visible)
+        if has_history and query and not has_visible:
+            self.empty_state_widget.title_label.setText(tr("search_history_no_results"))
+            if hasattr(self.empty_state_widget, "subtitle_label"):
+                self.empty_state_widget.subtitle_label.setText(
+                    tr("search_history_no_results_sub")
+                )
+        else:
+            self.empty_state_widget.title_label.setText(tr("empty_history_title"))
+            if hasattr(self.empty_state_widget, "subtitle_label"):
+                self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
 
     def add_history_item(self, item):
         """Insert an already-persisted history item into the visible page."""
@@ -183,8 +220,7 @@ class HistoryPage(QWidget):
         self.cards.insert(0, new_card)
         self.cards_layout.insertWidget(0, new_card)
 
-        self.empty_state_widget.setVisible(False)
-        self.scroll_area.setVisible(True)
+        self._apply_history_search()
 
     def enter_selection_mode(self, target_card=None):
         self.selection_mode = True
@@ -359,6 +395,8 @@ class HistoryPage(QWidget):
         """)
 
     def retranslate_ui(self):
+        if hasattr(self, "history_search"):
+            self.history_search.setPlaceholderText(tr("search_history_placeholder"))
         if hasattr(self, "btn_select_all"):
             self.btn_select_all.setText(tr("btn_select_all"))
         if hasattr(self, "btn_cancel_selection"):

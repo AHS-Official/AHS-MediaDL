@@ -70,6 +70,33 @@ class TestMainWindowStructure(unittest.TestCase):
         }
         self._assert_delegates(expected)
 
+    def test_queue_autosave_is_debounced_and_periodic(self):
+        init_ui = _find_method(self.main_class, "initUI")
+        calls = [
+            node for node in ast.walk(init_ui)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in {"setSingleShot", "setInterval"}
+        ]
+        self.assertTrue(
+            any(
+                node.func.attr == "setSingleShot"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value is True
+                for node in calls
+            )
+        )
+        self.assertTrue(
+            any(
+                node.func.attr == "setInterval"
+                and node.args
+                and isinstance(node.args[0], ast.Constant)
+                and node.args[0].value == 15000
+                for node in calls
+            )
+        )
+
     def test_main_window_delegates_shutdown_behavior(self):
         expected = {
             "_has_pending_downloads": "MainWindowShutdownController",

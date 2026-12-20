@@ -89,72 +89,87 @@ class MainWindowShutdownController:
         window._begin_graceful_shutdown()
 
     @staticmethod
-    def _begin_graceful_shutdown(window):
-        """Persist resumable work, request cancellation and poll thread status."""
-        # Save truly incomplete downloads before cancellation changes their state.
+    def save_incomplete_downloads(window, *, show_error=False):
+        """Atomically persist unfinished cards for startup recovery."""
         incomplete = []
         from core.downloads.recovery import get_persisted_pause_reason
         from gui.components.cards import DownloadCard
 
-        for i in range(window.cards_layout.count()):
-            item = window.cards_layout.itemAt(i)
-            if item:
-                widget = item.widget()
-                if isinstance(widget, DownloadCard):
-                    worker = getattr(widget, "worker", None)
-                    is_cancelled = getattr(worker, "is_cancelled", False) if worker else False
-                    is_finished_or_failed = (
-                        not widget.btn_open.isHidden()
-                        or not widget.btn_reload.isHidden()
-                        or is_cancelled
-                    )
-                    if not is_finished_or_failed:
-                        incomplete.append(
-                            {
-                                "title": widget.title_label._full_text,
-                                "url": widget.url,
-                                "format_code": widget.format_code,
-                                "save_path": widget.save_path,
-                                "sub_lang": widget.sub_lang,
-                                "is_playlist_sub": widget.is_playlist_sub,
-                                "media_type": getattr(widget, "media_type", "video"),
-                                "duration": getattr(widget, "duration", "00:00"),
-                                "thumbnail_url": getattr(widget, "thumbnail_url", None),
-                                "download_options": getattr(widget, "download_options", None),
-                                "pause_reason": get_persisted_pause_reason(worker),
-                            }
-                        )
+        for index in range(window.cards_layout.count()):
+            layout_item = window.cards_layout.itemAt(index)
+            widget = layout_item.widget() if layout_item else None
+            if not isinstance(widget, DownloadCard):
+                continue
+            worker = getattr(widget, "worker", None)
+            is_cancelled = getattr(worker, "is_cancelled", False) if worker else False
+            is_finished_or_failed = (
+                not widget.btn_open.isHidden()
+                or not widget.btn_reload.isHidden()
+                or is_cancelled
+            )
+            if is_finished_or_failed:
+                continue
+
+            title_label = getattr(widget, "title_label", None)
+            title = getattr(title_label, "_full_text", None)
+            if title is None and title_label is not None:
+                title = title_label.text()
+            incomplete.append(
+                {
+                    "title": title or tr("unknown_title"),
+                    "url": widget.url,
+                    "format_code": widget.format_code,
+                    "save_path": widget.save_path,
+                    "sub_lang": widget.sub_lang,
+                    "is_playlist_sub": widget.is_playlist_sub,
+                    "media_type": getattr(widget, "media_type", "video"),
+                    "duration": getattr(widget, "duration", "00:00"),
+                    "thumbnail_url": getattr(widget, "thumbnail_url", None),
+                    "download_options": getattr(widget, "download_options", None),
+                    "pause_reason": get_persisted_pause_reason(worker),
+                }
+            )
 
         inc_file = get_data_path(os.path.join("data", "incomplete_downloads.json"))
+        temp_file = inc_file + ".tmp"
         try:
             if incomplete:
                 os.makedirs(os.path.dirname(inc_file), exist_ok=True)
-                temp_file = inc_file + ".tmp"
-                with open(temp_file, "w", encoding="utf-8") as f:
-                    json.dump(incomplete, f, ensure_ascii=False, indent=4)
-                    f.flush()
-                    os.fsync(f.fileno())
+                with open(temp_file, "w", encoding="utf-8") as file:
+                    json.dump(incomplete, file, ensure_ascii=False, indent=4)
+                    file.flush()
+                    os.fsync(file.fileno())
                 os.replace(temp_file, inc_file)
             elif os.path.exists(inc_file):
                 os.remove(inc_file)
-        except Exception as e:
-            logger.warning(f"Error saving incomplete downloads: {e}")
-            temp_file = locals().get("temp_file")
-            if temp_file and os.path.exists(temp_file):
+            return True
+        except Exception as error:
+            logger.warning("Error saving incomplete downloads: %s", error)
+            if os.path.exists(temp_file):
                 try:
                     os.remove(temp_file)
                 except OSError:
                     pass
+            if show_error:
+                from PySide6.QtWidgets import QMessageBox
 
-            from PySide6.QtWidgets import QMessageBox
+                QMessageBox.critical(
+                    window,
+                    tr("recovery_save_failed_title"),
+                    tr("recovery_save_failed_message").format(error=error),
+                )
+            return False
 
-            QMessageBox.critical(
-                window,
-                tr("recovery_save_failed_title"),
-                tr(
-                    "recovery_save_failed_message",
-                ).format(error=e),
-            )
+    @staticmethod
+    def _begin_graceful_shutdown(window):
+        """Persist resumable work, request cancellation and poll thread status."""
+        for timer_name in ("_queue_save_timer", "_queue_periodic_save_timer"):
+            timer = getattr(window, timer_name, None)
+            if timer is not None:
+                timer.stop()
+        if not MainWindowShutdownController.save_incomplete_downloads(
+            window, show_error=True
+        ):
             window.is_exiting = False
             window.bypass_close_event = False
             return
