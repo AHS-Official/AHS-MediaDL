@@ -25,14 +25,14 @@ from gui.controllers.global_download_progress_controller import GlobalDownloadPr
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
 from gui.controllers.window_tray_controller import WindowTrayController
-from gui.icons import get_colored_icon, get_masked_app_icon
+from gui.icons import get_app_icon, get_colored_icon, get_masked_app_icon
 from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
 from gui.pages.search_page import SearchPage
 from gui.pages.settings_page import SettingsPage
 from utils.locales import tr
 from utils.logger import logger
-from utils.paths import get_data_path, resource_path
+from utils.paths import get_data_path
 
 
 class VideoDownloader(QWidget):
@@ -77,13 +77,13 @@ class VideoDownloader(QWidget):
 
     def initUI(self):
         self.setWindowTitle("AHS-MediaDL")
-        icon_path = resource_path(os.path.join("assets", "icon.ico"))
-        if os.path.exists(icon_path):
-            self.setWindowIcon(QIcon(icon_path))
+        app_icon = get_app_icon(self.theme_manager)
+        if not app_icon.isNull():
+            self.setWindowIcon(app_icon)
         self.resize(1000, 720)
         self.setMinimumSize(880, 580)
 
-        WindowTrayController.setup(self, icon_path)
+        WindowTrayController.setup(self, app_icon)
 
         window_layout = QVBoxLayout(self)
         window_layout.setContentsMargins(0, 0, 0, 0)
@@ -111,7 +111,7 @@ class VideoDownloader(QWidget):
         self.lbl_logo.setFixedSize(34, 34)
         self.lbl_logo.setScaledContents(True)
         self.lbl_logo.setStyleSheet("background: transparent; border: none;")
-        self.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
+        self.lbl_logo.setPixmap(get_masked_app_icon(34, 8, self.theme_manager))
         self.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
         self.lbl_logo.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_logo.mousePressEvent = lambda e: self.logo_clicked()

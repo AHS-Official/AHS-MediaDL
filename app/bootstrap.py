@@ -56,7 +56,6 @@ def init_qt_app(settings_manager, app_name: str = "AHS-MediaDL") -> QApplication
 def run_main_app_mode() -> None:
     """Runs the application in standard GUI mode."""
     register_protocol_handler()
-    create_linux_desktop_entry()
     register_start_menu_shortcut()
     set_app_user_model_id("AHS-MediaDL")
 
@@ -68,6 +67,7 @@ def run_main_app_mode() -> None:
     # Create settings before QApplication to apply scaling, then reuse the same
     # instances throughout the application lifetime.
     settings_manager, theme_manager = create_bootstrap_services()
+    create_linux_desktop_entry(theme_manager)
 
     from utils.locales import set_current_language
 

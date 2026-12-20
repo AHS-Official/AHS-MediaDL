@@ -74,6 +74,15 @@ class TestThemeManager(unittest.TestCase):
             ACCENTS["green"]["accent_hover_hex"],
         )
 
+    def test_app_icon_gradient_end_tracks_selected_accent(self):
+        for accent_name in ("orange", "blue", "purple", "green"):
+            with self.subTest(accent=accent_name):
+                manager = ThemeManager(FakeSettingsProvider(accent_theme=accent_name))
+                self.assertEqual(
+                    manager.get_app_icon_gradient_end_hex(),
+                    ACCENTS[accent_name]["app_icon_gradient_end_hex"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

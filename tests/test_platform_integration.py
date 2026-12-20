@@ -3,10 +3,23 @@
 import os
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
 from services import platform_integration
+
+
+class FakeThemeManager:
+    def __init__(self, accent_hex, end_hex):
+        self.accent_hex = accent_hex
+        self.end_hex = end_hex
+
+    def get_accent_hex(self):
+        return self.accent_hex
+
+    def get_app_icon_gradient_end_hex(self):
+        return self.end_hex
 
 
 class TestLinuxStartupIntegration(unittest.TestCase):
@@ -41,6 +54,50 @@ class TestLinuxStartupIntegration(unittest.TestCase):
         platform_integration.update_startup_shortcut(False)
 
         self.assertFalse(self.autostart_path.exists())
+
+    def test_desktop_entry_icon_tracks_selected_accent(self):
+        theme_manager = FakeThemeManager("#8b5cf6", "#4c1d95")
+        platform_integration.create_linux_desktop_entry(theme_manager)
+
+        desktop_path = (
+            Path(self.temp_home.name)
+            / ".local"
+            / "share"
+            / "applications"
+            / "AHS-MediaDL.desktop"
+        )
+        icon_path = (
+            Path(self.temp_home.name)
+            / ".local"
+            / "share"
+            / "icons"
+            / "hicolor"
+            / "scalable"
+            / "apps"
+            / "com.ahs.mediadl.svg"
+        )
+        self.assertTrue(desktop_path.is_file())
+        self.assertTrue(icon_path.is_file())
+        self.assertIn(f"Icon={icon_path}", desktop_path.read_text(encoding="utf-8"))
+
+        root = ET.parse(icon_path).getroot()
+        stops = {
+            element.get("id"): element
+            for element in root.iter()
+            if element.tag.endswith("stop")
+        }
+        self.assertEqual(stops["bg-accent-start"].get("stop-color"), "#8b5cf6")
+        self.assertEqual(stops["bg-accent-end"].get("stop-color"), "#4c1d95")
+
+        platform_integration.update_linux_desktop_icon(FakeThemeManager("#10b981", "#064e3b"))
+        updated_root = ET.parse(icon_path).getroot()
+        updated_stops = {
+            element.get("id"): element
+            for element in updated_root.iter()
+            if element.tag.endswith("stop")
+        }
+        self.assertEqual(updated_stops["bg-accent-start"].get("stop-color"), "#10b981")
+        self.assertEqual(updated_stops["bg-accent-end"].get("stop-color"), "#064e3b")
 
 
 if __name__ == "__main__":

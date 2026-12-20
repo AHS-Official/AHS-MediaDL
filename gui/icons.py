@@ -7,6 +7,7 @@ from typing import Any
 from utils.paths import resource_path
 
 _icon_cache = {}
+_app_icon_cache = {}
 _icon_cache_lock = threading.Lock()
 
 
@@ -50,25 +51,54 @@ def get_colored_icon(relative_path: str, color_hex: str) -> Any:
     return QIcon(path)
 
 
-def get_masked_app_icon(size: int = 34, radius: int = 8) -> Any:
-    """
-    Loads application icon (icon.ico) and masks it with smooth anti-aliased rounded corners.
+def get_app_icon(theme_manager=None) -> Any:
+    """Load the application SVG using the user's selected accent colors."""
+    from PySide6.QtCore import QByteArray
+    from PySide6.QtGui import QIcon, QPixmap
 
-    :param size: Target display width/height in pixels.
-    :param radius: Corner rounding radius in pixels.
-    :return: High-DPI QPixmap with rounded corners.
-    """
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QIcon, QPainter, QPainterPath, QPixmap
+    from utils.app_icon import render_app_icon_svg
 
-    ico_path = resource_path(os.path.join("assets", "icon.ico"))
-    if not os.path.exists(ico_path):
-        return QPixmap()
+    if theme_manager is None:
+        accent_start, accent_end = "#3584e4", "#1a5fb4"
+    else:
+        accent_start = theme_manager.get_accent_hex()
+        accent_end = theme_manager.get_app_icon_gradient_end_hex()
+
+    cache_key = (accent_start, accent_end)
+    with _icon_cache_lock:
+        cached_icon = _app_icon_cache.get(cache_key)
+        if cached_icon is not None:
+            return QIcon(cached_icon)
+
+    try:
+        svg_content = render_app_icon_svg(accent_start, accent_end)
+        pixmap = QPixmap()
+        if pixmap.loadFromData(QByteArray(svg_content.encode("utf-8")), "SVG"):
+            icon = QIcon(pixmap)
+            with _icon_cache_lock:
+                _app_icon_cache[cache_key] = icon
+            return QIcon(icon)
+    except Exception as exc:
+        from utils.logger import logger
+
+        logger.warning("Error loading accent-aware application icon: %s", exc)
+
+    fallback_path = resource_path(os.path.join("assets", "icon.ico"))
+    return QIcon(fallback_path) if os.path.exists(fallback_path) else QIcon()
+
+
+def get_masked_app_icon(
+    size: int = 34, radius: int = 8, theme_manager=None
+) -> Any:
+    """Render the accent-aware application SVG with rounded corners."""
+    from PySide6.QtCore import Qt, QSize
+    from PySide6.QtGui import QPainter, QPainterPath, QPixmap
+
     scale_factor = 4
     render_size = size * scale_factor
     render_radius = radius * scale_factor
 
-    original_pixmap = QIcon(ico_path).pixmap(render_size, render_size)
+    original_pixmap = get_app_icon(theme_manager).pixmap(QSize(render_size, render_size))
     if original_pixmap.isNull():
         return original_pixmap
 

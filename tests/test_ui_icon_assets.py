@@ -52,6 +52,17 @@ class TestUiIconAssets(unittest.TestCase):
                 self.assertTrue(root.tag.endswith("svg"))
                 self.assertIn("currentColor", path.read_text(encoding="utf-8"))
 
+    def test_application_brand_icon_has_accent_gradient_stops(self):
+        path = PROJECT_ROOT / "assets" / "com.ahs.mediadl.svg"
+        self.assertTrue(path.is_file(), f"Missing application icon: {path}")
+        root = ET.parse(path).getroot()
+        stop_ids = {
+            element.get("id")
+            for element in root.iter()
+            if element.tag.endswith("stop")
+        }
+        self.assertTrue({"bg-accent-start", "bg-accent-end"}.issubset(stop_ids))
+
 
 if __name__ == "__main__":
     unittest.main()

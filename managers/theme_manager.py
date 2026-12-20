@@ -47,6 +47,10 @@ class ThemeManager:
     def get_accent_hover_hex(self) -> str:
         return self.get_accent_palette()["accent_hover_hex"]
 
+    def get_app_icon_gradient_end_hex(self) -> str:
+        """Return the darker end of the selected application icon gradient."""
+        return self.get_accent_palette()["app_icon_gradient_end_hex"]
+
     def get_style(self, font_family="System Default", font_size=12, is_rtl=False) -> str:
         return get_style_sheet(
             self.get_theme_mode(),

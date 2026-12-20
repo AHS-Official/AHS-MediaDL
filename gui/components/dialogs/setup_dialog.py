@@ -5,10 +5,7 @@ Appears on first launch if FFmpeg or yt-dlp binaries are missing.
 Downloads and installs tools with live progress, or allows manual local import.
 """
 
-import os
-
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -21,10 +18,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from gui.icons import get_app_icon, get_masked_app_icon
 from gui.workers.binary_downloader import BinaryDownloaderWorker
 from services.binary_manager import BinaryManager
 from utils.locales import tr
-from utils.paths import resource_path
 
 
 class SetupDialog(QDialog):
@@ -40,9 +37,7 @@ class SetupDialog(QDialog):
             Qt.WindowType.Dialog | Qt.WindowType.CustomizeWindowHint | Qt.WindowType.WindowTitleHint
         )
 
-        icon_path = resource_path(os.path.join("assets", "icon.ico"))
-        if os.path.exists(icon_path):
-            self.setWindowIcon(QIcon(icon_path))
+        self.setWindowIcon(get_app_icon(self.theme_manager))
 
         self.initUI()
         self.start_download()
@@ -105,17 +100,11 @@ class SetupDialog(QDialog):
         header_layout = QHBoxLayout()
         header_layout.setSpacing(12)
 
-        icon_path = resource_path(os.path.join("assets", "icon.ico"))
-        if os.path.exists(icon_path):
-            logo_lbl = QLabel(self)
-            pix = QPixmap(icon_path).scaled(
-                42,
-                42,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            logo_lbl.setPixmap(pix)
-            header_layout.addWidget(logo_lbl)
+        logo_lbl = QLabel(self)
+        logo_lbl.setFixedSize(42, 42)
+        logo_lbl.setScaledContents(True)
+        logo_lbl.setPixmap(get_masked_app_icon(42, 8, self.theme_manager))
+        header_layout.addWidget(logo_lbl)
 
         title_vbox = QVBoxLayout()
         title_vbox.setSpacing(2)

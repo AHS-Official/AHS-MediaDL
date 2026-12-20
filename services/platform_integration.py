@@ -5,10 +5,72 @@ import os
 import subprocess
 import sys
 
+from utils.app_icon import render_app_icon_svg
 from utils.logger import logger
+from utils.paths import resource_path
 
 
-def create_linux_desktop_entry():
+def _linux_user_icon_path():
+    """Return the writable per-user SVG icon path used by the desktop entry."""
+    return os.path.join(
+        os.path.expanduser("~"),
+        ".local",
+        "share",
+        "icons",
+        "hicolor",
+        "scalable",
+        "apps",
+        "com.ahs.mediadl.svg",
+    )
+
+
+def _write_text_atomically(path, content):
+    temporary_path = path + ".tmp"
+    with open(temporary_path, "w", encoding="utf-8") as file:
+        file.write(content)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(temporary_path, path)
+
+
+def update_linux_desktop_icon(theme_manager):
+    """Regenerate the user's Linux launcher icon when the accent changes."""
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        icon_path = _linux_user_icon_path()
+        os.makedirs(os.path.dirname(icon_path), exist_ok=True)
+        svg_content = render_app_icon_svg(
+            theme_manager.get_accent_hex(),
+            theme_manager.get_app_icon_gradient_end_hex(),
+        )
+        _write_text_atomically(icon_path, svg_content)
+
+        desktop_file = os.path.join(
+            os.path.expanduser("~"), ".local", "share", "applications", "AHS-MediaDL.desktop"
+        )
+        if os.path.isfile(desktop_file):
+            with open(desktop_file, encoding="utf-8") as file:
+                lines = file.read().splitlines()
+            updated_lines = []
+            icon_line_written = False
+            for line in lines:
+                if line.startswith("Icon="):
+                    updated_lines.append(f"Icon={icon_path}")
+                    icon_line_written = True
+                else:
+                    updated_lines.append(line)
+            if not icon_line_written:
+                updated_lines.append(f"Icon={icon_path}")
+            _write_text_atomically(desktop_file, "\n".join(updated_lines) + "\n")
+            os.chmod(desktop_file, 0o755)
+        return icon_path
+    except Exception as exc:
+        logger.warning("Failed to update Linux desktop icon: %s", exc)
+        return None
+
+
+def create_linux_desktop_entry(theme_manager=None):
     if not sys.platform.startswith("linux"):
         return
     try:
@@ -17,8 +79,9 @@ def create_linux_desktop_entry():
         os.makedirs(desktop_dir, exist_ok=True)
         desktop_file = os.path.join(desktop_dir, "AHS-MediaDL.desktop")
 
-        app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
+        icon_path = update_linux_desktop_icon(theme_manager) if theme_manager is not None else None
+        if not icon_path:
+            icon_path = resource_path(os.path.join("assets", "com.ahs.mediadl.svg"))
         script_path = os.path.abspath(sys.argv[0])
 
         content = f"""[Desktop Entry]
@@ -183,7 +246,9 @@ def update_startup_shortcut(enabled):
             autostart_file = os.path.join(autostart_dir, "AHS-MediaDL.desktop")
             if enabled:
                 app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                icon_path = os.path.abspath(os.path.join(app_dir, "assets", "icon.ico"))
+                icon_path = _linux_user_icon_path()
+                if not os.path.isfile(icon_path):
+                    icon_path = resource_path(os.path.join("assets", "com.ahs.mediadl.svg"))
                 script_path = os.path.abspath(os.path.join(app_dir, "main.py"))
 
                 content = f"""[Desktop Entry]

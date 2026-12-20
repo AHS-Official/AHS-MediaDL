@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
-from gui.icons import get_colored_icon, get_masked_app_icon
+from gui.icons import get_app_icon, get_colored_icon, get_masked_app_icon
 from utils.logger import logger
 
 
@@ -77,6 +77,24 @@ class MainWindowAppearanceController:
         window._apply_layout_direction(is_rtl)
         if hasattr(window, "theme_manager"):
             window.theme_manager.set_theme_mode(theme_name)
+
+        app_icon = get_app_icon(window.theme_manager)
+        if not app_icon.isNull():
+            window.setWindowIcon(app_icon)
+            app = QApplication.instance()
+            if app is not None:
+                app.setWindowIcon(app_icon)
+            tray_icon = getattr(window, "tray_icon", None)
+            if tray_icon is not None:
+                tray_icon.setIcon(app_icon)
+
+        try:
+            from services.platform_integration import update_linux_desktop_icon
+
+            update_linux_desktop_icon(window.theme_manager)
+        except Exception as exc:
+            logger.warning("Failed to refresh Linux desktop icon: %s", exc)
+
         try:
             qss_content = window.theme_manager.get_style(font_family, font_size, is_rtl=is_rtl)
             window.setStyleSheet(qss_content)
@@ -98,7 +116,7 @@ class MainWindowAppearanceController:
         if hasattr(window, "btn_network_speed") and window.btn_network_speed:
             window.btn_network_speed.update_style()
         if hasattr(window, "lbl_logo") and window.lbl_logo:
-            window.lbl_logo.setPixmap(get_masked_app_icon(34, 8))
+            window.lbl_logo.setPixmap(get_masked_app_icon(34, 8, window.theme_manager))
         if hasattr(window, "logo_text") and window.logo_text:
             window.logo_text.setStyleSheet(
                 f"color: {window.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;"

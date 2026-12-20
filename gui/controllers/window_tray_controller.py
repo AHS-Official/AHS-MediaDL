@@ -1,8 +1,8 @@
 """System tray and top-level window visibility behavior."""
 
-import os
 import sys
 
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from utils.locales import tr
@@ -12,12 +12,12 @@ class WindowTrayController:
     """Own the system tray menu and window visibility actions."""
 
     @staticmethod
-    def setup(window, icon_path):
+    def setup(window, icon):
         window.tray_icon = QSystemTrayIcon(window)
-        if icon_path and os.path.exists(icon_path):
-            from PySide6.QtGui import QIcon
-
-            window.tray_icon.setIcon(QIcon(icon_path))
+        if icon is not None:
+            tray_icon = icon if isinstance(icon, QIcon) else QIcon(icon)
+            if not tray_icon.isNull():
+                window.tray_icon.setIcon(tray_icon)
         window.tray_icon.setToolTip("AHS-MediaDL")
 
         window.tray_menu = QMenu(window)
