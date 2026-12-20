@@ -367,12 +367,6 @@ class HistoryPage(QWidget):
             self.empty_state_widget.title_label.setText(tr("empty_history_title"))
             if hasattr(self.empty_state_widget, "subtitle_label"):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
-            if (
-                hasattr(self.empty_state_widget, "_action_btn")
-                and self.empty_state_widget._action_btn
-            ):
-                self.empty_state_widget._action_btn.setText(tr("btn_start_downloading"))
-
         if hasattr(self, "update_selection_bar_ui"):
             self.update_selection_bar_ui()
         self._style_empty_state()

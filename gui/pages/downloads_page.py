@@ -10,8 +10,8 @@ downloads_page.py
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
-    QFrame,
     QButtonGroup,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -331,6 +331,7 @@ class DownloadsPage(QWidget):
         if not has_cards:
             self.check_clipboard_link()
         else:
+            self.btn_clipboard_download.hide()
             self._refresh_stats()
 
     def _refresh_stats(self):
