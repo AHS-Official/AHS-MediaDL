@@ -69,7 +69,6 @@ class VideoDownloader(QWidget):
         self.settings_file = self.settings_manager.settings_file
         self.notifications_list = self.notification_manager.notifications_list
         self.last_save_dir = self.settings_manager.get("last_save_dir")
-        self.sidebar_expanded = True
         self.bypass_close_event = False
         self.is_exiting = False
         self._shutdown_complete = False
@@ -114,9 +113,6 @@ class VideoDownloader(QWidget):
         self.lbl_logo.setScaledContents(True)
         self.lbl_logo.setStyleSheet("background: transparent; border: none;")
         self.lbl_logo.setPixmap(get_masked_app_icon(34, 8, self.theme_manager))
-        self.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
-        self.lbl_logo.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.lbl_logo.mousePressEvent = lambda e: self.logo_clicked()
         self.header_layout.addWidget(
             self.lbl_logo, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
@@ -132,15 +128,6 @@ class VideoDownloader(QWidget):
         self.header_spacer.setStyleSheet("background: transparent; border: none;")
         self.header_spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.header_layout.addWidget(self.header_spacer)
-        self.btn_menu = QPushButton()
-        self.btn_menu.setObjectName("btn_menu")
-        self.btn_menu.setIcon(
-            get_colored_icon("assets/icons/collapse.svg", self.theme_manager.get_theme_color())
-        )
-        self.btn_menu.setIconSize(QSize(16, 16))
-        self.btn_menu.setFixedSize(28, 28)
-        self.btn_menu.clicked.connect(self.navigation_controller.toggle_sidebar)
-        self.header_layout.addWidget(self.btn_menu)
         sidebar_layout.addWidget(self.header_widget)
         sidebar_layout.addSpacing(10)
         icon_color = self.theme_manager.get_theme_color()
@@ -155,10 +142,17 @@ class VideoDownloader(QWidget):
         self.btn_nav_home.setToolTip(tr("add_new_download"))
         self.btn_nav_home.clicked.connect(self.open_add_download_dialog)
 
-        sidebar_separator = QFrame(self.sidebar)
-        sidebar_separator.setFrameShape(QFrame.Shape.HLine)
-        sidebar_separator.setFrameShadow(QFrame.Shadow.Plain)
-        sidebar_separator.setObjectName("SidebarSeparator")
+        self.sidebar_separators = []
+
+        def create_sidebar_separator():
+            separator = QFrame(self.sidebar)
+            separator.setObjectName("SidebarSeparator")
+            separator.setFrameShape(QFrame.Shape.HLine)
+            separator.setFrameShadow(QFrame.Shadow.Plain)
+            separator.setFixedHeight(1)
+            self.sidebar_separators.append(separator)
+            return separator
+
         self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads"))
         self.btn_nav_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_nav_downloads.setIconSize(QSize(20, 20))
@@ -174,10 +168,11 @@ class VideoDownloader(QWidget):
         self.btn_nav_history.setToolTip(tr("nav_history"))
         self.btn_nav_history.clicked.connect(lambda: self.navigation_controller.change_page(2))
         sidebar_layout.addWidget(self.btn_nav_home)
-        sidebar_layout.addWidget(sidebar_separator)
+        sidebar_layout.addWidget(create_sidebar_separator())
         sidebar_layout.addWidget(self.btn_nav_downloads)
         sidebar_layout.addWidget(self.btn_nav_history)
         sidebar_layout.addStretch()
+        sidebar_layout.addWidget(create_sidebar_separator())
         self.btn_nav_settings = SidebarNavButton(tr("nav_settings"))
         self.btn_nav_settings.setIcon(get_colored_icon("assets/icons/settings.svg", icon_color))
         self.btn_nav_settings.setIconSize(QSize(20, 20))
@@ -309,9 +304,6 @@ class VideoDownloader(QWidget):
             self.network_stats_dialog.show()
             self.network_stats_dialog.raise_()
             self.network_stats_dialog.activateWindow()
-
-    def logo_clicked(self):
-        self.navigation_controller.toggle_sidebar()
 
     def open_add_download_dialog(self, initial_url=""):
         """Open the existing SearchPage workflow in a standalone modal dialog."""
@@ -548,20 +540,12 @@ class VideoDownloader(QWidget):
         # Refresh QSS too: its sidebar text alignment and border side depend on RTL/LTR.
         self._refresh_directional_stylesheet(is_rtl)
 
-        if self.sidebar_expanded:
-            self.btn_nav_home.setText(tr("add_new_download"))
-            self.btn_nav_downloads.setText(tr("nav_downloads"))
-            self.btn_nav_history.setText(tr("nav_history"))
-            self.btn_nav_settings.setText(tr("nav_settings"))
-            if hasattr(self, "btn_nav_about"):
-                self.btn_nav_about.setText(tr("nav_about"))
-        else:
-            self.btn_nav_home.setText("")
-            self.btn_nav_downloads.setText("")
-            self.btn_nav_history.setText("")
-            self.btn_nav_settings.setText("")
-            if hasattr(self, "btn_nav_about"):
-                self.btn_nav_about.setText("")
+        self.btn_nav_home.setText(tr("add_new_download"))
+        self.btn_nav_downloads.setText(tr("nav_downloads"))
+        self.btn_nav_history.setText(tr("nav_history"))
+        self.btn_nav_settings.setText(tr("nav_settings"))
+        if hasattr(self, "btn_nav_about"):
+            self.btn_nav_about.setText(tr("nav_about"))
 
         self.btn_nav_home.setToolTip(tr("add_new_download"))
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
