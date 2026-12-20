@@ -52,16 +52,24 @@ class TestUiIconAssets(unittest.TestCase):
                 self.assertTrue(root.tag.endswith("svg"))
                 self.assertIn("currentColor", path.read_text(encoding="utf-8"))
 
-    def test_application_brand_icon_has_accent_gradient_stops(self):
-        path = PROJECT_ROOT / "assets" / "com.ahs.mediadl.svg"
+    def test_application_brand_icon_uses_the_original_recolorable_svg(self):
+        path = PROJECT_ROOT / "assets" / "Icon.svg"
         self.assertTrue(path.is_file(), f"Missing application icon: {path}")
         root = ET.parse(path).getroot()
-        stop_ids = {
+        gradient_ids = {
             element.get("id")
             for element in root.iter()
-            if element.tag.endswith("stop")
+            if element.tag.endswith("linearGradient")
         }
-        self.assertTrue({"bg-accent-start", "bg-accent-end"}.issubset(stop_ids))
+        self.assertTrue({"bgGrad", "fgGrad", "rimGrad"}.issubset(gradient_ids))
+        background = next(
+            element for element in root.iter()
+            if element.tag.endswith("linearGradient") and element.get("id") == "bgGrad"
+        )
+        self.assertGreaterEqual(
+            sum(1 for element in background if element.tag.endswith("stop")),
+            4,
+        )
 
 
 if __name__ == "__main__":
