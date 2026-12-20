@@ -2,7 +2,7 @@
 
 import os
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -31,6 +31,7 @@ class DownloadCard(QFrame):
         self._is_paused = False
         self.download_state = DownloadState.QUEUED
         self.eta_seconds = 0
+        self._worker_connections = []
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setFrameShadow(QFrame.Shadow.Raised)
         self.setMinimumHeight(110)
@@ -378,34 +379,43 @@ class DownloadCard(QFrame):
 
     def attach_worker(self, worker):
         """Connects worker signals to card slots and sets current worker."""
-        worker.progress_signal.connect(self.update_progress)
-        worker.status_signal.connect(self.update_status)
-        worker.finished_signal.connect(self.set_save_path)
         self.set_worker(worker)
 
+    def _disconnect_worker_signals(self):
+        """Disconnect only signal connections previously created by this card."""
+        for connection in self._worker_connections:
+            QObject.disconnect(connection)
+        self._worker_connections.clear()
+
     def set_worker(self, worker):
+        """Attach a worker without duplicate connections or unsafe slot disconnects."""
+        if getattr(self, "worker", None) is worker:
+            return
+
+        self._disconnect_worker_signals()
         self.worker = worker
-        metrics_signal = getattr(worker, "progress_details_signal", None)
-        if metrics_signal is not None:
-            try:
-                metrics_signal.disconnect(self.update_download_metrics)
-            except (TypeError, RuntimeError):
-                pass
-            metrics_signal.connect(self.update_download_metrics)
-        state_signal = getattr(worker, "download_state_changed", None)
-        if state_signal is not None:
-            try:
-                state_signal.disconnect(self.update_download_state)
-            except (TypeError, RuntimeError):
-                pass
-            state_signal.connect(self.update_download_state)
+
+        signal_slots = (
+            ("progress_signal", self.update_progress),
+            ("status_signal", self.update_status),
+            ("finished_signal", self.set_save_path),
+            ("progress_details_signal", self.update_download_metrics),
+            ("download_state_changed", self.update_download_state),
+        )
+        for signal_name, slot in signal_slots:
+            signal = getattr(worker, signal_name, None)
+            if signal is not None:
+                self._worker_connections.append(signal.connect(slot))
+
         initial_state = getattr(worker, "download_state", None)
         if initial_state is not None:
             self.update_download_state(initial_state)
-        if not getattr(self, "has_real_thumbnail", False) and hasattr(
-            worker, "thumb_loaded_signal"
-        ):
-            worker.thumb_loaded_signal.connect(self.update_thumbnail_from_bytes)
+
+        thumbnail_signal = getattr(worker, "thumb_loaded_signal", None)
+        if not getattr(self, "has_real_thumbnail", False) and thumbnail_signal is not None:
+            self._worker_connections.append(
+                thumbnail_signal.connect(self.update_thumbnail_from_bytes)
+            )
             worker.needs_thumbnail = True
 
     def update_thumbnail_from_bytes(self, image_data):
