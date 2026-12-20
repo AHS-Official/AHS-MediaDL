@@ -1,3 +1,4 @@
+from .advanced_download_dialogs import FormatOptionsDialog, PlaylistOptionsDialog
 from .download_dialogs import PlaylistSelectionDialog, QualitySelectionDialog
 from .packages_dialog import PackagesDialog
 from .popups import DownloadsPopup, InteractiveToast, NetworkStatsDialog, NotificationsPopup
@@ -12,4 +13,6 @@ __all__ = [
     "QualitySelectionDialog",
     "PlaylistSelectionDialog",
     "SetupDialog",
+    "FormatOptionsDialog",
+    "PlaylistOptionsDialog",
 ]
