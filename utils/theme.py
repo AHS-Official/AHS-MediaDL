@@ -369,14 +369,6 @@ def get_style_sheet(
         {btn_checked_border}: 3px solid {c["accent_hex"]};
         {btn_unchecked_border}: none;
     }}
-    QWidget#Sidebar QPushButton#btn_menu,
-    QWidget#Sidebar QPushButton:checked#btn_menu {{
-        background-color: transparent;
-        border: none;
-        color: {c["text_secondary"]};
-        text-align: center;
-    }}
-
     /* ═══════════════════════════════════════════
        PROGRESS BAR
     ═══════════════════════════════════════════ */
