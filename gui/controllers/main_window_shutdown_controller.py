@@ -120,6 +120,7 @@ class MainWindowShutdownController:
                                 "media_type": getattr(widget, "media_type", "video"),
                                 "duration": getattr(widget, "duration", "00:00"),
                                 "thumbnail_url": getattr(widget, "thumbnail_url", None),
+                                "download_options": getattr(widget, "download_options", None),
                                 "pause_reason": get_persisted_pause_reason(worker),
                             }
                         )

@@ -373,6 +373,7 @@ class VideoDownloader(QWidget):
                     duration=duration,
                     thumbnail_pixmap=None,
                     thumbnail_url=item.get("thumbnail_url"),
+                    download_options=item.get("download_options"),
                 )
 
                 # Restore an explicit user pause before the queue is allowed to start.
