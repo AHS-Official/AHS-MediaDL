@@ -770,6 +770,9 @@ def process_download_post_processing(
         "audio_subtitle_format", settings.get("audio_sub_format", "lrc")
     )
     audio_container = options.get("audio_format", settings.get("audio_container", "mp3"))
+    embed_audio_lyrics = bool(
+        options.get("embed_audio_lyrics", settings.get("embed_audio_sub", True))
+    )
     selected_tracks = options.get("subtitle_tracks")
     has_explicit_track_selection = selected_tracks is not None
 
@@ -844,5 +847,38 @@ def process_download_post_processing(
                 ffmpeg_path,
                 cancel_check,
             )
+
+    if format_code.startswith("audio:") and embed_audio_lyrics:
+        from pathlib import Path
+
+        from core.audio_lyrics import process_audio_lyrics
+
+        preferred_languages: list[str] = []
+        if isinstance(selected_tracks, list):
+            preferred_languages.extend(
+                str(track.get("language") or "").strip()
+                for track in selected_tracks
+                if isinstance(track, dict) and track.get("language")
+            )
+        if sub_lang:
+            preferred_languages.insert(0, str(sub_lang))
+        preferred_languages.extend(
+            str(settings.get(key, "") or "").strip()
+            for key in ("primary_sub_lang", "secondary_sub_lang")
+        )
+        preferred_languages = list(dict.fromkeys(
+            language for language in preferred_languages if language and language != "none"
+        ))
+
+        if worker and hasattr(worker, "status_signal"):
+            worker.status_signal.emit(tr("status_embed_audio_lyrics"))
+        try:
+            if process_audio_lyrics(
+                Path(save_path),
+                preferred_langs=preferred_languages,
+            ):
+                logger.info("Embedded subtitle lyrics into audio file: %s", save_path)
+        except Exception:
+            logger.exception("Failed to embed subtitle lyrics into audio file: %s", save_path)
 
     return save_path
