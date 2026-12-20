@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from utils.diagnostics import build_diagnostics_text
+from services.diagnostics_service import build_diagnostics_text
 
 
 class SettingsStub:
@@ -18,13 +18,13 @@ class SettingsStub:
 
 def test_diagnostics_contains_runtime_and_tool_sections():
     with (
-        patch("utils.diagnostics.BinaryManager.get_binary_path", return_value=None),
+        patch("services.diagnostics_service.BinaryManager.get_binary_path", return_value=None),
         patch(
-            "utils.diagnostics.BinaryManager.get_binary_source",
+            "services.diagnostics_service.BinaryManager.get_binary_source",
             return_value="missing",
         ),
         patch(
-            "utils.diagnostics.BinaryManager.get_javascript_runtime_status",
+            "services.diagnostics_service.BinaryManager.get_javascript_runtime_status",
             return_value={
                 "deno": {"path": "/usr/bin/deno", "version": "deno 2.3.0"},
                 "node": {"path": None, "version": None},
@@ -33,7 +33,7 @@ def test_diagnostics_contains_runtime_and_tool_sections():
             },
         ),
         patch(
-            "utils.diagnostics.BinaryManager.get_ytdlp_ejs_status",
+            "services.diagnostics_service.BinaryManager.get_ytdlp_ejs_status",
             return_value={"installed": False},
         ),
     ):
@@ -50,13 +50,13 @@ def test_diagnostics_contains_runtime_and_tool_sections():
 
 def test_diagnostics_excludes_cookie_paths_and_secrets():
     with (
-        patch("utils.diagnostics.BinaryManager.get_binary_path", return_value=None),
+        patch("services.diagnostics_service.BinaryManager.get_binary_path", return_value=None),
         patch(
-            "utils.diagnostics.BinaryManager.get_binary_source",
+            "services.diagnostics_service.BinaryManager.get_binary_source",
             return_value="missing",
         ),
         patch(
-            "utils.diagnostics.BinaryManager.get_javascript_runtime_status",
+            "services.diagnostics_service.BinaryManager.get_javascript_runtime_status",
             return_value={
                 "deno": {"path": None, "version": None},
                 "node": {"path": None, "version": None},
@@ -65,7 +65,7 @@ def test_diagnostics_excludes_cookie_paths_and_secrets():
             },
         ),
         patch(
-            "utils.diagnostics.BinaryManager.get_ytdlp_ejs_status",
+            "services.diagnostics_service.BinaryManager.get_ytdlp_ejs_status",
             return_value={"installed": False},
         ),
     ):

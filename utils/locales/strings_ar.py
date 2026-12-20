@@ -48,13 +48,11 @@ STRINGS = {
     "nav_history": "السجل",
     "nav_settings": "الإعدادات",
     "nav_about": "حول التطبيق",
-    "about_message": "AHS MediaDL\nتطبيق لإدارة وتنزيل الوسائط.",
     "about_dialog_subtitle": "معلومات التطبيق وبيئة التشغيل وتقرير التشخيص.",
     "about_diagnostics_title": "معلومات التشخيص",
     "about_copy_diagnostics": "نسخ تقرير التشخيص",
     "about_close": "إغلاق",
     "about_diagnostics_copied": "تم نسخ تقرير التشخيص.",
-    "about_application_version": "إصدار التطبيق",
 
     "btn_back": "عودة",
     "download_date_lbl": "تم التحميل",
@@ -374,8 +372,6 @@ STRINGS = {
     "tools_unsupported_platform": "التنزيل التلقائي غير مدعوم لهذا النظام أو المعمارية. يرجى التثبيت يدوياً أو اختيار مجلد.",
     "tools_version_check_failed": "تعذر الوصول إلى خادم التحديثات.",
     "tools_up_to_date": "محدّث بالفعل ({})",
-    "tools_system_update_confirm_title": "أداة مثبتة في النظام",
-    "tools_system_update_confirm_msg": "الأداة {tool} تعمل حالياً من النظام ({path}، إصدار {current}).\nهل تريد تنزيل الإصدار {latest} داخل مجلد bin الخاص بالتطبيق بدون تعديل ملفات النظام؟",
     "tools_active_downloads_warn": "⚠️ توجد تحميلات جارية حالياً!\nيرجى إيقافها مؤقتاً أو الانتظار حتى تكتمل قبل تحديث المحركات لتجنب قفل الملفات في ويندوز.",
     # Media Inspect Hero Card & Quality Selection
     "tab_video": "فيديو",

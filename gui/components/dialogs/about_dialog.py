@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from utils.diagnostics import build_diagnostics_text
+from services.diagnostics_service import build_diagnostics_text
 from utils.locales import tr
 
 

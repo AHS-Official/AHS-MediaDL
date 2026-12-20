@@ -38,7 +38,6 @@ def test_ytdlp_cli_args_uses_injected_cookie_settings():
             "services.yt_dlp_service.BinaryManager.get_binary_path",
             return_value=None,
         ) as binary_lookup,
-        patch("services.yt_dlp_service.shutil.which", return_value=None),
     ):
         args = get_ytdlp_cli_args(settings)
 

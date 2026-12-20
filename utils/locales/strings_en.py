@@ -48,13 +48,11 @@ STRINGS = {
     "nav_history": "History",
     "nav_settings": "Settings",
     "nav_about": "About",
-    "about_message": "AHS MediaDL\nA media download manager.",
     "about_dialog_subtitle": "Application information, runtime environment, and diagnostics report.",
     "about_diagnostics_title": "Diagnostics",
     "about_copy_diagnostics": "Copy diagnostics report",
     "about_close": "Close",
     "about_diagnostics_copied": "Diagnostics report copied.",
-    "about_application_version": "Application version",
 
     "btn_back": "Back",
     "download_date_lbl": "Downloaded",
@@ -374,8 +372,6 @@ STRINGS = {
     "tools_unsupported_platform": "Automatic tool download is not supported for this OS/architecture. Please install or browse manually.",
     "tools_version_check_failed": "Could not reach update server.",
     "tools_up_to_date": "Already up to date ({})",
-    "tools_system_update_confirm_title": "System Tool Detected",
-    "tools_system_update_confirm_msg": "{tool} is currently provided by the system ({path}, version {current}).\nDownload version {latest} into the app's local bin folder without modifying system files?",
     "tools_active_downloads_warn": "⚠️ Active downloads are currently running!\nPlease pause them or wait until they finish before updating tools to prevent file-lock errors in Windows.",
     # Media Inspect Hero Card & Quality Selection
     "tab_video": "Video",

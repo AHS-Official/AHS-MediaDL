@@ -101,7 +101,7 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_batch_worker_propagates_cancellation_to_runnables(self):
+    def test_batch_worker_stops_results_when_cancelled_during_scan(self):
         worker = InspectWorker(
             [
                 "https://example.test/one",
@@ -110,34 +110,30 @@ class TestInspectWorkerBatchCancellation(unittest.TestCase):
             settings=_SettingsStub(),
         )
         emitted = []
+
         worker.playlist_signal.connect(lambda *args: emitted.append(args))
-        pool_instances = []
 
-        class CancellingThreadPool:
-            def __init__(self):
-                self.runnables = []
-                pool_instances.append(self)
+        def cancel_during_scan(_service, urls, *, cancel_check):
+            self.assertEqual(
+                tuple(urls),
+                (
+                    "https://example.test/one",
+                    "https://example.test/two",
+                ),
+            )
+            self.assertFalse(cancel_check())
+            worker.cancel()
+            return ()
 
-            def setMaxThreadCount(self, _count):
-                pass
-
-            def start(self, runnable):
-                self.runnables.append(runnable)
-
-            def waitForDone(self):
-                worker.cancel()
-                for runnable in self.runnables:
-                    runnable.run()
-
-        with (
-            patch("gui.workers.yt_dlp_workers.QThreadPool", CancellingThreadPool),
-            patch("gui.workers.yt_dlp_workers.run_ytdlp_json") as run_json,
-        ):
+        with patch(
+            "services.multi_url_service.MultiURLScanService.scan_many",
+            autospec=True,
+            side_effect=cancel_during_scan,
+        ) as scan_many:
             worker.run()
 
-        self.assertEqual(len(pool_instances), 1)
-        self.assertEqual(len(pool_instances[0].runnables), 2)
-        run_json.assert_not_called()
+        scan_many.assert_called_once()
+        self.assertTrue(scan_many.call_args.kwargs["cancel_check"]())
         self.assertEqual(emitted, [])
 
 
