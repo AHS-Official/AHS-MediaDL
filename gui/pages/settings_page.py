@@ -212,6 +212,9 @@ class SettingsPage(QWidget):
                     "audio_container_combo",
                     "audio_sub_lbl",
                     "audio_sub_combo",
+                    "embed_audio_lyrics_cb",
+                    "embed_audio_lyrics_lbl",
+                    "embed_audio_lyrics_info_icon",
                 ),
             ),
         )
@@ -271,6 +274,7 @@ class SettingsPage(QWidget):
         self.external_sub_combo.currentIndexChanged.connect(self.save_output_settings)
         self.audio_sub_combo.currentIndexChanged.connect(self.save_output_settings)
         self.audio_container_combo.currentIndexChanged.connect(self.save_output_settings)
+        self.embed_audio_lyrics_cb.toggled.connect(self.save_output_settings)
         self.load_general_settings()
         self.load_appearance_settings()
         self.load_downloads_settings()
@@ -917,6 +921,9 @@ class SettingsPage(QWidget):
             self.video_container_lbl.setText(tr("video_container_label"))
         if hasattr(self, "audio_container_lbl"):
             self.audio_container_lbl.setText(tr("audio_container_label"))
+        if hasattr(self, "embed_audio_lyrics_lbl"):
+            self.embed_audio_lyrics_lbl.setText(tr("embed_audio_lyrics_label"))
+            self.embed_audio_lyrics_info_icon.setToolTip(tr("embed_audio_lyrics_tooltip"))
 
         if hasattr(self, "lang_combo"):
             for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
@@ -1122,6 +1129,7 @@ class SettingsPage(QWidget):
         autoplay_subtitles = mgr.get("autoplay_subtitles", False)
         external_sub_format = mgr.get("external_sub_format", "srt")
         audio_sub_format = mgr.get("audio_sub_format", "lrc")
+        embed_audio_lyrics = mgr.get("embed_audio_sub", True)
         audio_container = mgr.get("audio_container", "mp3")
 
         self.video_container_combo.blockSignals(True)
@@ -1130,6 +1138,7 @@ class SettingsPage(QWidget):
         self.external_sub_combo.blockSignals(True)
         self.audio_sub_combo.blockSignals(True)
         self.audio_container_combo.blockSignals(True)
+        self.embed_audio_lyrics_cb.blockSignals(True)
         idx = self.video_container_combo.findData(video_container)
         if idx != -1:
             self.video_container_combo.setCurrentIndex(idx)
@@ -1144,12 +1153,14 @@ class SettingsPage(QWidget):
         idx = self.audio_container_combo.findData(audio_container)
         if idx != -1:
             self.audio_container_combo.setCurrentIndex(idx)
+        self.embed_audio_lyrics_cb.setChecked(embed_audio_lyrics)
         self.video_container_combo.blockSignals(False)
         self.embed_subtitles_cb.blockSignals(False)
         self.autoplay_subtitles_cb.blockSignals(False)
         self.external_sub_combo.blockSignals(False)
         self.audio_sub_combo.blockSignals(False)
         self.audio_container_combo.blockSignals(False)
+        self.embed_audio_lyrics_cb.blockSignals(False)
         self.toggle_video_sub_widgets()
 
     def save_output_settings(self):
@@ -1163,6 +1174,7 @@ class SettingsPage(QWidget):
                 "external_sub_format": self.external_sub_combo.currentData(),
                 "audio_sub_format": self.audio_sub_combo.currentData(),
                 "audio_container": self.audio_container_combo.currentData(),
+                "embed_audio_sub": self.embed_audio_lyrics_cb.isChecked(),
             }
         )
 
