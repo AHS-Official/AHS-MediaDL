@@ -668,9 +668,15 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 )
             ]
         )
-        self.playlist_subtitles_enabled.setChecked(
-            bool(manager.get("playlist_subtitles_enabled", False))
-        )
+        subtitles_enabled = bool(manager.get("playlist_subtitles_enabled", False))
+        self.playlist_subtitles_enabled.setChecked(subtitles_enabled)
+        for widget in (
+            self.primary_language,
+            self.secondary_language,
+            self.download_both,
+            self.allow_any_language,
+        ):
+            widget.setEnabled(subtitles_enabled)
         self.tabs.addTab(page, tr("adv_tab_subtitles"))
 
     def _build_advanced_tab(self):
