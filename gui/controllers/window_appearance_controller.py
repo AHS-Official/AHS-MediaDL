@@ -17,14 +17,45 @@ class MainWindowAppearanceController:
         icon_color = window.theme_manager.get_theme_color()
         accent_color = window.theme_manager.get_accent_hex()
         nav_map = [
-            (window.btn_nav_home, "assets/icons/search-lens.svg"),
-            (window.btn_nav_downloads, "assets/icons/download.svg"),
-            (window.btn_nav_history, "assets/icons/history.svg"),
-            (window.btn_nav_settings, "assets/icons/settings.svg"),
+            (window.btn_nav_home, "assets/icons/plus.svg", "#ffffff"),
+            (window.btn_nav_downloads, "assets/icons/download.svg", None),
+            (window.btn_nav_history, "assets/icons/history.svg", None),
+            (window.btn_nav_settings, "assets/icons/settings.svg", None),
         ]
-        for btn, icon_path in nav_map:
-            color = accent_color if btn.isChecked() else icon_color
+        about_button = getattr(window, "btn_nav_about", None)
+        if about_button is not None:
+            nav_map.append((about_button, "assets/icons/info.svg", None))
+        for btn, icon_path, forced_color in nav_map:
+            color = forced_color or (accent_color if btn.isChecked() else icon_color)
             btn.setIcon(get_colored_icon(icon_path, color))
+
+    @staticmethod
+    def _refresh_add_download_button(window):
+        """Keep the primary sidebar action synchronized with the chosen accent."""
+        button = getattr(window, "btn_nav_home", None)
+        if button is None:
+            return
+        accent = window.theme_manager.get_accent_hex()
+        hover_getter = getattr(window.theme_manager, "get_accent_hover_hex", None)
+        hover = hover_getter() if callable(hover_getter) else accent
+        button.setStyleSheet(
+            f"""
+            QPushButton#btn_add_download {{
+                background-color: {accent};
+                color: #ffffff;
+                border: none;
+                border-radius: 9px;
+                font-weight: 700;
+                padding: 7px 10px;
+            }}
+            QPushButton#btn_add_download:hover {{
+                background-color: {hover};
+            }}
+            QPushButton#btn_add_download:pressed {{
+                background-color: {accent};
+            }}
+            """
+        )
 
     @staticmethod
     def _apply_layout_direction(window, is_rtl):
@@ -44,6 +75,7 @@ class MainWindowAppearanceController:
             "btn_nav_downloads",
             "btn_nav_history",
             "btn_nav_settings",
+            "btn_nav_about",
         ):
             widget = getattr(window, name, None)
             if widget is not None:
@@ -103,6 +135,7 @@ class MainWindowAppearanceController:
         icon_color = window.theme_manager.get_theme_color()
         # Refresh nav icons with accent for active button
         window._refresh_nav_icons()
+        MainWindowAppearanceController._refresh_add_download_button(window)
         menu_icon = (
             "assets/icons/collapse.svg" if window.sidebar_expanded else "assets/icons/expand.svg"
         )

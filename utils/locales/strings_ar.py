@@ -1,9 +1,12 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
     "nav_home": "البحث",
+    "add_new_download": "إضافة تحميل جديد",
     "nav_downloads": "التنزيلات",
     "nav_history": "السجل",
     "nav_settings": "الإعدادات",
+    "nav_about": "حول التطبيق",
+    "about_message": "AHS MediaDL\nتطبيق لإدارة وتنزيل الوسائط.",
     "btn_back": "عودة",
     "download_date_lbl": "تم التحميل",
     # صفحة الرئيسية (Home Page)
@@ -346,7 +349,7 @@ STRINGS = {
     "playlist_folder_create_failed": "تعذّر إنشاء مجلد قائمة التشغيل:\n{folder}\nالخطأ: {error}",
     "badge_audio": "صوت",
     "empty_downloads_hint": "الصق رابطًا أو ابحث في يوتيوب للبدء",
-    "empty_history_hint": "انتقل إلى صفحة البحث والصق رابطًا للبدء",
+    "empty_history_hint": "اضغط على «إضافة تحميل جديد» لبدء التنزيل",
     "manual_tag": "يدوي",
     "auto_tag": "تلقائي",
     "original_tag": "أصلي",

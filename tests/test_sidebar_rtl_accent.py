@@ -49,6 +49,7 @@ if PYSIDE6_AVAILABLE:
             self.btn_nav_downloads = SidebarNavButton(self.sidebar)
             self.btn_nav_history = SidebarNavButton(self.sidebar)
             self.btn_nav_settings = SidebarNavButton(self.sidebar)
+            self.btn_nav_about = SidebarNavButton(self.sidebar)
 
 
 @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required for UI direction/accent tests")
@@ -70,6 +71,7 @@ class TestSidebarRtlAndAccent(unittest.TestCase):
             window.btn_nav_downloads,
             window.btn_nav_history,
             window.btn_nav_settings,
+            window.btn_nav_about,
         ):
             self.assertEqual(widget.layoutDirection(), rtl)
 

@@ -5,8 +5,10 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtNetwork import QLocalServer
 from PySide6.QtWidgets import (
     QApplication,
+    QFrame,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -20,6 +22,7 @@ from gui.components.buttons import (
     SidebarNavButton,
 )
 from gui.components.dialogs import DownloadsPopup, NotificationsPopup
+from gui.components.dialogs.add_download_dialog import AddDownloadDialog
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
@@ -141,15 +144,21 @@ class VideoDownloader(QWidget):
         sidebar_layout.addWidget(self.header_widget)
         sidebar_layout.addSpacing(10)
         icon_color = self.theme_manager.get_theme_color()
-        accent_color = self.theme_manager.get_accent_hex()
-        self.btn_nav_home = SidebarNavButton(tr("nav_home"))
-        self.btn_nav_home.setIcon(get_colored_icon("assets/icons/search-lens.svg", accent_color))
-        self.btn_nav_home.setIconSize(QSize(20, 20))
-        self.btn_nav_home.setFixedHeight(42)
-        self.btn_nav_home.setCheckable(True)
-        self.btn_nav_home.setChecked(True)
-        self.btn_nav_home.setToolTip(tr("nav_home"))
-        self.btn_nav_home.clicked.connect(lambda: self.navigation_controller.change_page(0))
+        # Main add action: keep the existing SearchPage workflow, but present
+        # it in a focused modal instead of treating it as a navigation page.
+        self.btn_nav_home = SidebarNavButton(tr("add_new_download"), self.sidebar)
+        self.btn_nav_home.setObjectName("btn_add_download")
+        self.btn_nav_home.setIcon(get_colored_icon("assets/icons/plus.svg", "#ffffff"))
+        self.btn_nav_home.setIconSize(QSize(18, 18))
+        self.btn_nav_home.setFixedHeight(50)
+        self.btn_nav_home.setCheckable(False)
+        self.btn_nav_home.setToolTip(tr("add_new_download"))
+        self.btn_nav_home.clicked.connect(self.open_add_download_dialog)
+
+        sidebar_separator = QFrame(self.sidebar)
+        sidebar_separator.setFrameShape(QFrame.Shape.HLine)
+        sidebar_separator.setFrameShadow(QFrame.Shadow.Plain)
+        sidebar_separator.setObjectName("SidebarSeparator")
         self.btn_nav_downloads = SidebarNavButton(tr("nav_downloads"))
         self.btn_nav_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_nav_downloads.setIconSize(QSize(20, 20))
@@ -165,6 +174,7 @@ class VideoDownloader(QWidget):
         self.btn_nav_history.setToolTip(tr("nav_history"))
         self.btn_nav_history.clicked.connect(lambda: self.navigation_controller.change_page(2))
         sidebar_layout.addWidget(self.btn_nav_home)
+        sidebar_layout.addWidget(sidebar_separator)
         sidebar_layout.addWidget(self.btn_nav_downloads)
         sidebar_layout.addWidget(self.btn_nav_history)
         sidebar_layout.addStretch()
@@ -175,7 +185,14 @@ class VideoDownloader(QWidget):
         self.btn_nav_settings.setCheckable(True)
         self.btn_nav_settings.setToolTip(tr("nav_settings"))
         self.btn_nav_settings.clicked.connect(lambda: self.navigation_controller.change_page(3))
+        self.btn_nav_about = SidebarNavButton(tr("nav_about"))
+        self.btn_nav_about.setIcon(get_colored_icon("assets/icons/info.svg", icon_color))
+        self.btn_nav_about.setIconSize(QSize(20, 20))
+        self.btn_nav_about.setFixedHeight(42)
+        self.btn_nav_about.setToolTip(tr("nav_about"))
+        self.btn_nav_about.clicked.connect(self.show_about_dialog)
         sidebar_layout.addWidget(self.btn_nav_settings)
+        sidebar_layout.addWidget(self.btn_nav_about)
         sidebar_layout.addSpacing(10)
         app_layout.addWidget(self.sidebar)
         content_container = QWidget()
@@ -194,7 +211,7 @@ class VideoDownloader(QWidget):
         top_header_layout = QHBoxLayout(self.top_header_bar)
         top_header_layout.setContentsMargins(5, 5, 5, 5)
         top_header_layout.setSpacing(10)
-        self.page_title_lbl = QLabel(tr("nav_home"))
+        self.page_title_lbl = QLabel(tr("nav_downloads"))
         self.page_title_lbl.setObjectName("PageTitleLabel")
         self.page_title_lbl.setStyleSheet("""
             QLabel#PageTitleLabel {
@@ -202,6 +219,7 @@ class VideoDownloader(QWidget):
                 font-weight: bold;
             }
         """)
+        top_header_layout.addStretch()
         top_header_layout.addWidget(self.page_title_lbl)
         top_header_layout.addStretch()
         self.btn_network_speed = NetworkSpeedWidget(
@@ -230,25 +248,31 @@ class VideoDownloader(QWidget):
         content_layout.addWidget(self.pages_stack)
         app_layout.addWidget(content_container)
         self.page_search = SearchPage(self)
+        self._add_download_dialog = None
         self.page_downloads = DownloadsPage(self)
         self.page_history = HistoryPage(self)
         self.page_settings = SettingsPage(self)
         self.cards_layout = self.page_downloads.cards_layout
-        self.pages_stack.addWidget(self.page_search)
-        self.pages_stack.addWidget(self.page_downloads)
-        self.pages_stack.addWidget(self.page_history)
+
+        # Retain index 0 as a compatibility slot for the old Search navigation
+        # target. The actual search workflow now lives in AddDownloadDialog.
+        self.page_add_placeholder = QWidget(self.pages_stack)
+        self.pages_stack.addWidget(self.page_add_placeholder)  # 0: Add Download dialog
+        self.pages_stack.addWidget(self.page_downloads)         # 1: Downloads
+        self.pages_stack.addWidget(self.page_history)           # 2: History
+        self.pages_stack.addWidget(self.page_settings)           # 3: Settings
+
         from gui.pages.onboarding_page import OnboardingPage
 
         self.page_onboarding = OnboardingPage(self)
         self.main_stack.addWidget(self.main_app_widget)
-        self.main_stack.addWidget(self.page_settings)
         self.main_stack.addWidget(self.page_onboarding)
 
         theme_mode = self.settings_manager.get("theme", "auto")
         font_family = self.settings_manager.get("font_family", "System Default")
         font_size = self.settings_manager.get("font_size", 12)
         self.apply_appearance(theme_mode, font_family, font_size)
-        self.navigation_controller.change_page(0, animate=False)
+        self.navigation_controller.change_page(1, animate=False)
         GlobalDownloadProgressController.install(self)
 
         first_launch = self.settings_manager.get("first_launch", True)
@@ -293,6 +317,27 @@ class VideoDownloader(QWidget):
 
     def logo_clicked(self):
         self.navigation_controller.toggle_sidebar()
+
+    def open_add_download_dialog(self, initial_url=""):
+        """Open the existing SearchPage workflow in a standalone modal dialog."""
+        if self._add_download_dialog is None:
+            self._add_download_dialog = AddDownloadDialog(self, self.page_search)
+
+        if initial_url:
+            self.page_search.url_input.setText(str(initial_url))
+            self.page_search.on_input_submit()
+        else:
+            self.page_search.url_input.setFocus()
+
+        if self._add_download_dialog.isVisible():
+            self._add_download_dialog.raise_()
+            self._add_download_dialog.activateWindow()
+            return None
+        return self._add_download_dialog.exec()
+
+    def show_about_dialog(self):
+        """Show About without adding another navigation page."""
+        QMessageBox.about(self, tr("nav_about"), tr("about_message"))
 
     def _refresh_nav_icons(self):
         """Compatibility delegate to the dedicated main-window controller."""
@@ -509,20 +554,26 @@ class VideoDownloader(QWidget):
         self._refresh_directional_stylesheet(is_rtl)
 
         if self.sidebar_expanded:
-            self.btn_nav_home.setText(tr("nav_home"))
+            self.btn_nav_home.setText(tr("add_new_download"))
             self.btn_nav_downloads.setText(tr("nav_downloads"))
             self.btn_nav_history.setText(tr("nav_history"))
             self.btn_nav_settings.setText(tr("nav_settings"))
+            if hasattr(self, "btn_nav_about"):
+                self.btn_nav_about.setText(tr("nav_about"))
         else:
             self.btn_nav_home.setText("")
             self.btn_nav_downloads.setText("")
             self.btn_nav_history.setText("")
             self.btn_nav_settings.setText("")
+            if hasattr(self, "btn_nav_about"):
+                self.btn_nav_about.setText("")
 
-        self.btn_nav_home.setToolTip(tr("nav_home"))
+        self.btn_nav_home.setToolTip(tr("add_new_download"))
         self.btn_nav_downloads.setToolTip(tr("nav_downloads"))
         self.btn_nav_history.setToolTip(tr("nav_history"))
         self.btn_nav_settings.setToolTip(tr("nav_settings"))
+        if hasattr(self, "btn_nav_about"):
+            self.btn_nav_about.setToolTip(tr("nav_about"))
 
         WindowTrayController.retranslate(self)
 

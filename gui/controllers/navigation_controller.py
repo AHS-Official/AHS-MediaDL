@@ -36,20 +36,23 @@ class NavigationController:
             self.mw.btn_nav_downloads.setText("")
             self.mw.btn_nav_history.setText("")
             self.mw.btn_nav_settings.setText("")
+            if hasattr(self.mw, "btn_nav_about"):
+                self.mw.btn_nav_about.setText("")
             self.mw.lbl_logo.setToolTip(tr("sidebar_toggle_tooltip"))
             self.mw.sidebar_expanded = False
         else:
             self.mw.logo_text.show()
             self.mw.header_spacer.show()
             self.mw.btn_menu.show()
-            self.mw.btn_nav_home.setText(tr("nav_home"))
+            self.mw.btn_nav_home.setText(tr("add_new_download"))
             self.mw.btn_nav_downloads.setText(tr("nav_downloads"))
             self.mw.btn_nav_history.setText(tr("nav_history"))
             self.mw.btn_nav_settings.setText(tr("nav_settings"))
+            if hasattr(self.mw, "btn_nav_about"):
+                self.mw.btn_nav_about.setText(tr("nav_about"))
             collapse_icon = "expand.svg" if is_rtl else "collapse.svg"
             self.mw.btn_menu.setIcon(get_colored_icon(f"assets/icons/{collapse_icon}", icon_color))
             self.mw.lbl_logo.setToolTip("")
-            self.mw.sidebar_expanded = True
 
         self.mw._refresh_nav_icons()
         self.mw.sidebar_anim.start()
@@ -82,35 +85,36 @@ class NavigationController:
         animation.start()
 
     def change_page(self, index, animate=True):
-        if index == 3:
-            if animate:
-                self.fade_widget_transition(self.mw.main_stack, 1)
-            else:
-                self.mw.main_stack.setCurrentIndex(1)
-            self.mw.btn_nav_settings.setChecked(True)
-            self.mw.btn_nav_home.setChecked(False)
-            self.mw.btn_nav_downloads.setChecked(False)
-            self.mw.btn_nav_history.setChecked(False)
+        # Compatibility route for older call sites: index 0 now opens the
+        # add-download dialog without changing the page behind it.
+        if index == 0:
+            self.mw.open_add_download_dialog()
+            return
+        if index not in (1, 2, 3):
+            return
+
+        if animate:
+            self.fade_widget_transition(self.mw.main_stack, 0)
+            self.fade_widget_transition(self.mw.pages_stack, index)
         else:
-            if animate:
-                self.fade_widget_transition(self.mw.main_stack, 0)
-                self.fade_widget_transition(self.mw.pages_stack, index)
-            else:
-                self.mw.main_stack.setCurrentIndex(0)
-                self.mw.pages_stack.setCurrentIndex(index)
-            self.mw.btn_nav_home.setChecked(index == 0)
-            self.mw.btn_nav_downloads.setChecked(index == 1)
-            self.mw.btn_nav_history.setChecked(index == 2)
-            self.mw.btn_nav_settings.setChecked(False)
-            if hasattr(self.mw, "page_title_lbl"):
-                if index == 0:
-                    self.mw.page_title_lbl.setText(tr("nav_home"))
-                elif index == 1:
-                    self.mw.page_title_lbl.setText(tr("nav_downloads"))
-                elif index == 2:
-                    self.mw.page_title_lbl.setText(tr("nav_history"))
-            if index == 2 and hasattr(self.mw, "page_history"):
-                self.mw.page_history.load_history_ui()
+            self.mw.main_stack.setCurrentIndex(0)
+            self.mw.pages_stack.setCurrentIndex(index)
+
+        self.mw.btn_nav_downloads.setChecked(index == 1)
+        self.mw.btn_nav_history.setChecked(index == 2)
+        self.mw.btn_nav_settings.setChecked(index == 3)
+
+        titles = {
+            1: tr("nav_downloads"),
+            2: tr("nav_history"),
+            3: tr("nav_settings"),
+        }
+        if hasattr(self.mw, "page_title_lbl"):
+            self.mw.page_title_lbl.setText(titles[index])
+
+        if index == 2 and hasattr(self.mw, "page_history"):
+            self.mw.page_history.load_history_ui()
+
         self.mw._refresh_nav_icons()
 
     def run_sidebar_teaser_animation(self):

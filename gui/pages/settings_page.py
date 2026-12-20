@@ -49,7 +49,7 @@ class SettingsPage(QWidget):
         )
         self.btn_back.setIconSize(QSize(20, 20))
         self.btn_back.setFixedSize(35, 35)
-        self.btn_back.clicked.connect(lambda: self.main_app.navigation_controller.change_page(0))
+        self.btn_back.clicked.connect(lambda: self.main_app.navigation_controller.change_page(1))
         top_bar.addWidget(self.btn_back)
         self.title_lbl = QLabel(tr("settings_title"))
         self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")

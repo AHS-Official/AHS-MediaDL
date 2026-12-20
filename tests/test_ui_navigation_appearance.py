@@ -64,6 +64,8 @@ class _NavigationWindow:
         self.btn_nav_downloads = _Button()
         self.btn_nav_history = _Button()
         self.btn_nav_settings = _Button()
+        self.btn_nav_about = _Button()
+        self.open_add_download_dialog = Mock()
         self.page_title_lbl = _Label()
         self.page_history = Mock()
         self._refresh_nav_icons = Mock()
@@ -96,25 +98,33 @@ class TestNavigationControllerBehavior(unittest.TestCase):
         self.assertEqual(self.window.page_title_lbl.text, tr("nav_history"))
         self.window.page_history.load_history_ui.assert_called_once_with()
 
-    def test_settings_navigation_selects_settings_stack_without_changing_page_stack(self):
+    def test_settings_navigation_keeps_settings_inside_the_main_window_stack(self):
         self.window.pages_stack.setCurrentIndex(2)
 
         self.controller.change_page(3, animate=False)
 
-        self.assertEqual(self.window.main_stack.currentIndex(), 1)
-        self.assertEqual(self.window.pages_stack.currentIndex(), 2)
+        self.assertEqual(self.window.main_stack.currentIndex(), 0)
+        self.assertEqual(self.window.pages_stack.currentIndex(), 3)
         self.assertTrue(self.window.btn_nav_settings.isChecked())
-        self.assertFalse(self.window.btn_nav_home.isChecked())
         self.assertFalse(self.window.btn_nav_downloads.isChecked())
         self.assertFalse(self.window.btn_nav_history.isChecked())
         self.window._refresh_nav_icons.assert_called_once_with()
         self.window.page_history.load_history_ui.assert_not_called()
 
+    def test_former_search_route_opens_the_add_download_dialog(self):
+        self.window.pages_stack.setCurrentIndex(1)
+
+        self.controller.change_page(0, animate=False)
+
+        self.window.open_add_download_dialog.assert_called_once_with()
+        self.assertEqual(self.window.pages_stack.currentIndex(), 1)
+        self.window._refresh_nav_icons.assert_not_called()
+
 
 @unittest.skipUnless(PYSIDE6_AVAILABLE, "PySide6 is required to import the UI controllers")
 class TestMainWindowAppearanceControllerBehavior(unittest.TestCase):
     def test_active_navigation_icon_uses_accent_and_inactive_icons_use_theme_color(self):
-        buttons = [_Button(), _Button(), _Button(), _Button()]
+        buttons = [_Button(), _Button(), _Button(), _Button(), _Button()]
         buttons[1].setChecked(True)
         window = Mock()
         window.theme_manager.get_theme_color.return_value = "#e2e8f0"
@@ -124,6 +134,7 @@ class TestMainWindowAppearanceControllerBehavior(unittest.TestCase):
             window.btn_nav_downloads,
             window.btn_nav_history,
             window.btn_nav_settings,
+            window.btn_nav_about,
         ) = buttons
 
         with patch(
@@ -135,13 +146,14 @@ class TestMainWindowAppearanceControllerBehavior(unittest.TestCase):
         self.assertEqual(
             [button.icon for button in buttons],
             [
-                ("assets/icons/search-lens.svg", "#e2e8f0"),
+                ("assets/icons/plus.svg", "#ffffff"),
                 ("assets/icons/download.svg", "#f97316"),
                 ("assets/icons/history.svg", "#e2e8f0"),
                 ("assets/icons/settings.svg", "#e2e8f0"),
+                ("assets/icons/info.svg", "#e2e8f0"),
             ],
         )
-        self.assertEqual(make_icon.call_count, 4)
+        self.assertEqual(make_icon.call_count, 5)
 
     def test_directional_stylesheet_uses_current_font_preferences(self):
         window = Mock()

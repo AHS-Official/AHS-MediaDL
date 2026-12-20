@@ -31,12 +31,7 @@ class SystemController:
 
     def handle_incoming_url(self, url):
         self.mw.restore_window()
-        if hasattr(self.mw, "navigation_controller"):
-            self.mw.navigation_controller.change_page(0)
-        else:
-            self.mw.change_page(0)
-        self.mw.page_search.url_input.setText(url)
-        self.mw.page_search.inspect_url()
+        self.mw.open_add_download_dialog(initial_url=url)
 
     def on_clipboard_changed(self):
         clipboard_monitor = self.mw.settings_manager.get("clipboard_monitor", True)

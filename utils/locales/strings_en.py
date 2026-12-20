@@ -1,9 +1,12 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
     "nav_home": "Search",
+    "add_new_download": "Add New Download",
     "nav_downloads": "Downloads",
     "nav_history": "History",
     "nav_settings": "Settings",
+    "nav_about": "About",
+    "about_message": "AHS MediaDL\nA media download manager.",
     "btn_back": "Back",
     "download_date_lbl": "Downloaded",
     # صفحة الرئيسية (Home Page)
@@ -346,7 +349,7 @@ STRINGS = {
     "playlist_folder_create_failed": "Failed to create playlist folder:\n{folder}\nError: {error}",
     "badge_audio": "Audio",
     "empty_downloads_hint": "Paste a URL or search YouTube to begin",
-    "empty_history_hint": "Head to Search and paste a URL to begin",
+    "empty_history_hint": "Use Add New Download to start a download",
     "manual_tag": "Manual",
     "auto_tag": "Automatic",
     "original_tag": "Original",

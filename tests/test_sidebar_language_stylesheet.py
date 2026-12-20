@@ -61,6 +61,7 @@ if PYSIDE6_AVAILABLE:
             self.btn_nav_downloads = _Button()
             self.btn_nav_history = _Button()
             self.btn_nav_settings = _Button()
+            self.btn_nav_about = _Button()
             self.action_restore = None
             self.action_exit = None
             self.page_search = None
