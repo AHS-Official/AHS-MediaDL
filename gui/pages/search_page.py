@@ -449,6 +449,10 @@ class SearchPage(QWidget):
         self.url_input.selectAll()
 
     def quick_settings_action(self):
+        """Close the add dialog before showing the main-window settings page."""
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        if dialog is not None and dialog.isVisible():
+            dialog.close()
         self.main_app.navigation_controller.change_page(3)
 
     def cancel_active_workers(self):
