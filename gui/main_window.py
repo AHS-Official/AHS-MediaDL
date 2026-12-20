@@ -202,12 +202,7 @@ class VideoDownloader(QWidget):
         self.top_header_bar = QWidget()
         self.top_header_bar.setFixedHeight(50)
         self.top_header_bar.setObjectName("TopHeaderBar")
-        self.top_header_bar.setStyleSheet("""
-            QWidget#TopHeaderBar {
-                background: transparent;
-                border-bottom: 1px solid rgba(59, 130, 246, 0.18);
-            }
-        """)
+        self.top_header_bar.setStyleSheet("background: transparent; border: none;")
         top_header_layout = QHBoxLayout(self.top_header_bar)
         top_header_layout.setContentsMargins(5, 5, 5, 5)
         top_header_layout.setSpacing(10)

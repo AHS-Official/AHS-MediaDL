@@ -136,6 +136,7 @@ class MainWindowAppearanceController:
         # Refresh nav icons with accent for active button
         window._refresh_nav_icons()
         MainWindowAppearanceController._refresh_add_download_button(window)
+        MainWindowAppearanceController._refresh_top_header_style(window)
         menu_icon = (
             "assets/icons/collapse.svg" if window.sidebar_expanded else "assets/icons/expand.svg"
         )

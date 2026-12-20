@@ -155,6 +155,21 @@ class TestMainWindowAppearanceControllerBehavior(unittest.TestCase):
         )
         self.assertEqual(make_icon.call_count, 5)
 
+    def test_top_header_divider_tracks_the_selected_accent_in_both_themes(self):
+        for is_dark, expected_opacity in ((True, "0.22"), (False, "0.28")):
+            with self.subTest(is_dark=is_dark):
+                window = Mock()
+                header = Mock()
+                window.top_header_bar = header
+                window.theme_manager.get_accent_hex.return_value = "#f97316"
+                window.theme_manager.is_dark.return_value = is_dark
+
+                MainWindowAppearanceController._refresh_top_header_style(window)
+
+                stylesheet = header.setStyleSheet.call_args.args[0]
+                self.assertIn("rgba(249, 115, 22,", stylesheet)
+                self.assertIn(expected_opacity, stylesheet)
+
     def test_directional_stylesheet_uses_current_font_preferences(self):
         window = Mock()
         window.settings_manager.get.side_effect = lambda key, default=None: {

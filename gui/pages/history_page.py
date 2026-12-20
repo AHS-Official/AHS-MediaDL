@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from gui.components.cards import HistoryCard
 from gui.components.dialogs.history_dialogs import DeleteConfirmDialog, DetailsDialog
+from gui.icons import get_colored_icon
 from utils.locales import tr
 from utils.theme import hex_to_rgb
 

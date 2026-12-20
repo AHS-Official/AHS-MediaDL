@@ -49,6 +49,14 @@ class TestHistoryDialogSeparation(unittest.TestCase):
         }
         self.assertNotIn("gui.pages.history_page", imported_modules)
 
+    def test_history_page_imports_icon_renderer_used_by_empty_state(self):
+        imports = {
+            node.module: {alias.name for alias in node.names}
+            for node in self.page_tree.body
+            if isinstance(node, ast.ImportFrom)
+        }
+        self.assertIn("get_colored_icon", imports.get("gui.icons", set()))
+
     def test_details_dialog_uses_injected_theme_manager_for_fallback_icons(self):
         details_dialog = _classes(self.dialog_tree)["DetailsDialog"]
         theme_color_calls = [
