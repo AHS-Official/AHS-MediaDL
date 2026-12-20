@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -36,7 +37,6 @@ class _OptionsDialog(QDialog):
         self.main_app = main_app
         self.media_title = title or tr("unknown_title")
         self.setModal(True)
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
         self.setLayoutDirection(main_app.layoutDirection())
         self.setMinimumSize(720, 560)
@@ -233,7 +233,7 @@ class FormatOptionsDialog(_OptionsDialog):
         self.video_combo.addItem(tr("adv_none"), "none")
         self._video_format_by_id = {}
         for item in self.format_options:
-            if not item.get("has_video"):
+            if not item.get("has_video") or item.get("has_audio"):
                 continue
             format_id = str(item.get("format_id", ""))
             if not format_id:
@@ -314,7 +314,7 @@ class FormatOptionsDialog(_OptionsDialog):
 
         scroll = QScrollArea(page)
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         content = QWidget(scroll)
         rows = QVBoxLayout(content)
         rows.setContentsMargins(6, 6, 6, 6)
@@ -802,7 +802,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         }
 
         jobs = []
-        for position, entry_index in enumerate(selected_indexes, start=1):
+        for entry_index in selected_indexes:
             entry = self.entries[entry_index]
             title = clean_and_shorten_title(entry.get("title") or tr("unknown_title"))
             if self.number_items.isChecked():

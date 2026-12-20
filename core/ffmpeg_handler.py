@@ -402,6 +402,18 @@ def _convert_and_extract_audio(
                         "aac",
                         final_audio_path,
                     ]
+                elif audio_container == "opus":
+                    cmd = [
+                        ffmpeg_path,
+                        "-y",
+                        "-i",
+                        actual_downloaded_file,
+                        "-c:a",
+                        "libopus",
+                        "-b:a",
+                        "128k",
+                        final_audio_path,
+                    ]
                 else:
                     cmd = [
                         ffmpeg_path,
