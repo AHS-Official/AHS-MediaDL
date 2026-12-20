@@ -49,6 +49,13 @@ STRINGS = {
     "nav_settings": "الإعدادات",
     "nav_about": "حول التطبيق",
     "about_message": "AHS MediaDL\nتطبيق لإدارة وتنزيل الوسائط.",
+    "about_dialog_subtitle": "معلومات التطبيق وبيئة التشغيل وتقرير التشخيص.",
+    "about_diagnostics_title": "معلومات التشخيص",
+    "about_copy_diagnostics": "نسخ تقرير التشخيص",
+    "about_close": "إغلاق",
+    "about_diagnostics_copied": "تم نسخ تقرير التشخيص.",
+    "about_application_version": "إصدار التطبيق",
+
     "btn_back": "عودة",
     "download_date_lbl": "تم التحميل",
     # صفحة الرئيسية (Home Page)

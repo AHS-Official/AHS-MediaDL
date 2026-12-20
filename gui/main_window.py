@@ -23,6 +23,7 @@ from gui.components.buttons import (
 )
 from gui.components.dialogs import DownloadsPopup, NotificationsPopup
 from gui.components.dialogs.add_download_dialog import AddDownloadDialog
+from gui.components.dialogs.about_dialog import AboutDialog
 from gui.controllers.global_download_progress_controller import GlobalDownloadProgressController
 from gui.controllers.main_window_shutdown_controller import MainWindowShutdownController
 from gui.controllers.window_appearance_controller import MainWindowAppearanceController
@@ -360,8 +361,9 @@ class VideoDownloader(QWidget):
         return self._add_download_dialog.exec()
 
     def show_about_dialog(self):
-        """Show About without adding another navigation page."""
-        QMessageBox.about(self, tr("nav_about"), tr("about_message"))
+        """Show the application information and copyable diagnostics report."""
+        dialog = AboutDialog(self, theme_manager=self.theme_manager)
+        dialog.exec()
 
     def _refresh_nav_icons(self):
         """Compatibility delegate to the dedicated main-window controller."""

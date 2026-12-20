@@ -49,6 +49,13 @@ STRINGS = {
     "nav_settings": "Settings",
     "nav_about": "About",
     "about_message": "AHS MediaDL\nA media download manager.",
+    "about_dialog_subtitle": "Application information, runtime environment, and diagnostics report.",
+    "about_diagnostics_title": "Diagnostics",
+    "about_copy_diagnostics": "Copy diagnostics report",
+    "about_close": "Close",
+    "about_diagnostics_copied": "Diagnostics report copied.",
+    "about_application_version": "Application version",
+
     "btn_back": "Back",
     "download_date_lbl": "Downloaded",
     # صفحة الرئيسية (Home Page)
