@@ -1,6 +1,8 @@
 from PySide6.QtCore import QPropertyAnimation
 from PySide6.QtWidgets import QGraphicsOpacityEffect
 
+from utils.locales import tr
+
 
 class NavigationController:
     def __init__(self, main_window):
