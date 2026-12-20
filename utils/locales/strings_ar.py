@@ -115,6 +115,7 @@ STRINGS = {
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "في انتظار الدور...",
     "status_processing": "جاري المعالجة...",
+    "status_embed_audio_lyrics": "جاري تضمين كلمات الأغاني داخل الملف الصوتي...",
     "status_downloading_subs": "جاري تنزيل ملفات الترجمة...",
     "status_starting": "جاري بدء التحميل...",
     "status_done": "تم التنزيل",
@@ -233,6 +234,9 @@ STRINGS = {
     "autoplay_subtitles_label": "تشغيل تلقائي",
     "external_sub_format_label": "صيغة خارجية:",
     "audio_sub_format_label": "صيغة الكلمات:",
+    "embed_audio_lyrics_label": "تضمين الكلمات داخل الملف الصوتي",
+    "embed_audio_lyrics_tooltip": "يحفظ كلمات الترجمة كبيانات داخل الملف الصوتي، مع الاحتفاظ بالتوقيت المتزامن في MP3 عند توفره.",
+    "adv_embed_audio_lyrics": "تضمين كلمات الترجمة داخل الملف الصوتي",
     "audio_container_label": "صيغة الصوت:",
     # New localized strings (Tooltips, Dialogs and Status updates)
     "toast_restart_required": "⚠️ يجب إعادة التشغيل لتطبيق التغييرات!",
