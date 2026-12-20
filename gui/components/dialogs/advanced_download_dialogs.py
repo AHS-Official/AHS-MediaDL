@@ -845,6 +845,21 @@ class PlaylistOptionsDialog(_OptionsDialog):
             }
             self.items_list.setItemWidget(item, row)
 
+        if self.is_multi_url:
+            default_heights = {
+                "1080p": 1080,
+                "720p": 720,
+                "480p": 480,
+                "360p": 360,
+            }
+            default_height = default_heights.get(
+                self.main_app.settings_manager.get("default_preset", "best_video")
+            )
+            if default_height is not None:
+                default_index = self.global_quality_combo.findData(default_height)
+                if default_index >= 0:
+                    self.global_quality_combo.setCurrentIndex(default_index)
+
         layout.addWidget(self.items_list, 1)
         self.select_all_button.clicked.connect(
             lambda: self._set_all_items(Qt.CheckState.Checked)

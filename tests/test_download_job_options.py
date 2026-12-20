@@ -115,7 +115,10 @@ def test_worker_applies_fragment_limit_and_custom_filename_template(tmp_path):
         "best",
         str(tmp_path / "inspected-name.mp4"),
         settings=settings,
-        download_options={"subtitle_tracks": []},
+        download_options={
+            "subtitle_tracks": [],
+            "filename_prefix": "01. ",
+        },
     )
 
     with (
@@ -125,7 +128,9 @@ def test_worker_applies_fragment_limit_and_custom_filename_template(tmp_path):
         args = worker._build_cli_args(str(tmp_path / "inspected-name"))
 
     assert args[args.index("-N") + 1] == "7"
-    assert args[args.index("-o") + 1] == str(tmp_path / "%(title)s [%(id)s].%(ext)s")
+    assert args[args.index("-o") + 1] == str(
+        tmp_path / "01. %(title)s [%(id)s].%(ext)s"
+    )
     assert args[args.index("--print") + 1] == "after_move:__AHS_FILEPATH__%(filepath)s"
 
 
