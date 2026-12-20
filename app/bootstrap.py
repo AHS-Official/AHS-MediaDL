@@ -116,7 +116,7 @@ def run_main_app_mode() -> None:
     def on_new_connection() -> None:
         client_socket = server.nextPendingConnection()
         if client_socket and client_socket.waitForReadyRead(300):
-            data = client_socket.readAll().data().decode("utf-8", errors="replace").strip()
+            data = bytes(client_socket.readAll().data()).decode("utf-8", errors="replace").strip()
             if data == "TOGGLE":
                 ex.toggle_window_visibility()
             elif data == "RESTORE":
