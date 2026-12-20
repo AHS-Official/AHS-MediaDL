@@ -22,7 +22,7 @@ STRINGS = {
     "add_dialog_results_title": "نتائج الفحص",
     "add_dialog_results_subtitle": "راجع التفاصيل واختر الجودة والعناصر التي تريد تنزيلها.",
     "add_dialog_input_error": "الصق رابطًا واحدًا على الأقل للمتابعة.",
-    "add_dialog_quick_format_unavailable": "الجودة المختارة غير متاحة لهذا الرابط. ارجع واختر الفحص اليدوي."
+    "add_dialog_quick_format_unavailable": "الجودة المختارة غير متاحة لهذا الرابط. ارجع واختر الفحص اليدوي.",
     "filter_all": "الكل",
     "filter_in_progress": "قيد التنفيذ",
     "filter_completed": "مكتملة",

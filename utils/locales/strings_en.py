@@ -22,7 +22,7 @@ STRINGS = {
     "add_dialog_results_title": "Inspection results",
     "add_dialog_results_subtitle": "Review the details and choose the quality and items to download.",
     "add_dialog_input_error": "Paste at least one URL to continue.",
-    "add_dialog_quick_format_unavailable": "The selected media quality is unavailable for this link. Go back and use manual inspection."
+    "add_dialog_quick_format_unavailable": "The selected media quality is unavailable for this link. Go back and use manual inspection.",
     "filter_all": "All",
     "filter_in_progress": "In progress",
     "filter_completed": "Completed",

@@ -262,8 +262,7 @@ class AddDownloadInputPage(QWidget):
             icon_path = "assets/icons/search-lens.svg"
 
         self.action_button.setText(label)
-        icon_color = "#ffffff" if self._is_dark() else self._accent_color()
-        self.action_button.setIcon(get_colored_icon(icon_path, icon_color))
+        self.action_button.setIcon(get_colored_icon(icon_path, "#ffffff"))
         self.action_button.setIconSize(QSize(17, 17))
 
     @staticmethod
@@ -408,6 +407,14 @@ class AddDownloadInputPage(QWidget):
         self.quick_description.setStyleSheet(f"color: {secondary}; font-size: 11px;")
         self.multi_hint.setStyleSheet(f"color: {secondary}; font-size: 11px;")
         self.validation_label.setStyleSheet("color: #dc2626; font-size: 11px;")
+        checkbox_style = (
+            f"QCheckBox {{ color: {primary}; spacing: 8px; font-size: 12px; }}"
+            f"QCheckBox::indicator {{ width: 17px; height: 17px; }}"
+            f"QCheckBox::indicator:unchecked {{ border: 1px solid {border}; border-radius: 5px; background: {surface}; }}"
+            f"QCheckBox::indicator:checked {{ border: 1px solid {accent}; border-radius: 5px; background: {accent}; }}"
+        )
+        self.video_switch.setStyleSheet(checkbox_style)
+        self.audio_switch.setStyleSheet(checkbox_style)
         combo_style = (
             f"QComboBox {{ background: {surface}; color: {primary}; border: 1px solid {border}; border-radius: 7px; padding: 6px 9px; }}"
             f"QComboBox:hover, QComboBox:focus {{ border-color: {accent}; }}"

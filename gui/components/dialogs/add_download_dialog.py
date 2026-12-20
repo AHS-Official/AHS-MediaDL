@@ -115,7 +115,8 @@ class AddDownloadDialog(QDialog):
             "results": ("add_dialog_results_title", "add_dialog_results_subtitle"),
             "input": ("add_new_download", "add_download_dialog_subtitle"),
         }
-        title_key, subtitle_key = states.get(state, states["input"])
+        self._header_state = state if state in states else "input"
+        title_key, subtitle_key = states[self._header_state]
         self.title_label.setText(tr(title_key))
         self.subtitle_label.setText(tr(subtitle_key))
         self.setWindowTitle(tr(title_key))
@@ -239,8 +240,7 @@ class AddDownloadDialog(QDialog):
 
     def retranslate_ui(self):
         self.setLayoutDirection(QApplication.layoutDirection())
-        state = "results" if self.content_stack.currentWidget() is self.search_page else "input"
-        self._set_header_state(state)
+        self._set_header_state(getattr(self, "_header_state", "input"))
         self.back_button.setToolTip(tr("btn_back"))
         self.close_button.setToolTip(tr("btn_cancel"))
         self.input_page.retranslate_ui()
