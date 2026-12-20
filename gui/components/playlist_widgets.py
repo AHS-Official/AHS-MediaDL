@@ -1,6 +1,6 @@
 """Qt model/view widgets used by the playlist preview panel."""
 
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QAbstractListModel,
     QModelIndex,
     QObject,
@@ -8,11 +8,11 @@ from PyQt6.QtCore import (
     QSize,
     Qt,
     QTimer,
-    pyqtSignal,
-    pyqtSlot,
+    Signal,
+    Slot,
 )
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPen, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPen, QPixmap
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QListView,
@@ -148,7 +148,7 @@ class PlaylistItemSkeleton(QFrame):
 class PlaylistListModel(QAbstractListModel):
     """Keeps the complete playlist data without creating one QWidget per entry."""
 
-    selection_changed = pyqtSignal()
+    selection_changed = Signal()
 
     EntryRole = int(Qt.ItemDataRole.UserRole) + 1
     ThumbnailRole = int(Qt.ItemDataRole.UserRole) + 2
@@ -263,11 +263,11 @@ class PlaylistThumbnailCallback(QObject):
         self.panel = panel
         self.generation = generation
 
-    @pyqtSlot(int, bytes)
+    @Slot(int, bytes)
     def on_loaded(self, index, data):
         self.panel._on_playlist_thumb_loaded(index, data, self.generation)
 
-    @pyqtSlot(int)
+    @Slot(int)
     def on_finished(self, index):
         self.panel._on_playlist_thumb_finished(index, self.generation)
 
@@ -312,7 +312,7 @@ class PlaylistItemDelegate(QStyledItemDelegate):
         painter.save()
         try:
             # Use ordinary rectangles rather than QPainterPath. This keeps the
-            # delegate compatible with the QRect supplied by Qt on PyQt6.
+            # delegate compatible with the QRect supplied by Qt on PySide6.
             row_rect = option.rect.adjusted(2, 1, -2, -1)
             painter.fillRect(row_rect, bg_color)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -434,7 +434,7 @@ class PlaylistItemDelegate(QStyledItemDelegate):
 class PlaylistListView(QListView):
     """A model/view playlist viewport that reports scroll and resize changes."""
 
-    viewport_changed = pyqtSignal()
+    viewport_changed = Signal()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

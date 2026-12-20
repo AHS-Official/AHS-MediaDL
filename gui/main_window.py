@@ -1,10 +1,10 @@
 import json
 import os
 
-from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtGui import QIcon
-from PyQt6.QtNetwork import QLocalServer
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QIcon
+from PySide6.QtNetwork import QLocalServer
+from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
     QLabel,
@@ -124,7 +124,7 @@ class VideoDownloader(QWidget):
             f"color: {self.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;"
         )
         self.header_layout.addWidget(self.logo_text)
-        from PyQt6.QtWidgets import QSizePolicy
+        from PySide6.QtWidgets import QSizePolicy
 
         self.header_spacer = QWidget()
         self.header_spacer.setStyleSheet("background: transparent; border: none;")
@@ -278,7 +278,7 @@ class VideoDownloader(QWidget):
                 theme_manager=self.theme_manager,
             )
 
-        from PyQt6.QtCore import QPoint
+        from PySide6.QtCore import QPoint
 
         btn_pos = self.btn_network_speed.mapToGlobal(QPoint(0, self.btn_network_speed.height()))
         dialog_x = btn_pos.x() - self.network_stats_dialog.width() + self.btn_network_speed.width()

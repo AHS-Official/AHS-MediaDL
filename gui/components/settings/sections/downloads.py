@@ -1,7 +1,7 @@
 """Download paths, concurrency, bandwidth and cookie preferences."""
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
@@ -18,10 +18,10 @@ from utils.locales import tr
 
 
 class DownloadsSettingsSection(SettingsSectionBase):
-    settings_changed = pyqtSignal()
-    browse_path_requested = pyqtSignal()
-    speed_unit_toggle_requested = pyqtSignal()
-    browse_cookies_requested = pyqtSignal()
+    settings_changed = Signal()
+    browse_path_requested = Signal()
+    speed_unit_toggle_requested = Signal()
+    browse_cookies_requested = Signal()
 
     def __init__(self, theme_manager, parent=None):
         super().__init__(theme_manager, parent)

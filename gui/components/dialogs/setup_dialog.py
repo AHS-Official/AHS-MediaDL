@@ -7,9 +7,9 @@ Downloads and installs tools with live progress, or allows manual local import.
 
 import os
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QIcon, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFrame,

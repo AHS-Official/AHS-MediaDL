@@ -45,7 +45,7 @@ def main() -> int:
     except Exception:
         log.exception("Fatal error during application startup")
         try:
-            from PyQt6.QtWidgets import QApplication, QMessageBox
+            from PySide6.QtWidgets import QApplication, QMessageBox
 
             if QApplication.instance():
                 QMessageBox.critical(

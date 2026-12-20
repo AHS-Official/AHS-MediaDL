@@ -2,7 +2,7 @@ import logging
 import socket
 import time
 
-from PyQt6.QtCore import QObject, QRunnable, QThreadPool, QTimer, pyqtSignal
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 
 from utils.settings_protocol import MutableSettingsProvider
 
@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class _PingSignals(QObject):
-    result = pyqtSignal(bool)
+    result = Signal(bool)
 
 
 class _PingRunnable(QRunnable):
@@ -38,9 +38,9 @@ class _PingRunnable(QRunnable):
 
 
 class NetworkManager(QObject):
-    connection_restored = pyqtSignal()
-    connection_lost = pyqtSignal()
-    status_changed = pyqtSignal(bool)
+    connection_restored = Signal()
+    connection_lost = Signal()
+    status_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -134,7 +134,7 @@ class NetworkManager(QObject):
 class NetworkTracker(QObject):
     """Track application network usage using an injected settings provider."""
 
-    stats_updated = pyqtSignal(dict)
+    stats_updated = Signal(dict)
 
     def __init__(self, settings: MutableSettingsProvider):
         if settings is None:

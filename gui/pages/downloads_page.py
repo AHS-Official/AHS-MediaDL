@@ -7,8 +7,8 @@ downloads_page.py
   - شاشة فارغة تفاعلية ذكية مع كشف الحافظة وزر التحميل السريع.
 """
 
-from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
@@ -208,7 +208,7 @@ class DownloadsPage(QWidget):
     def _refresh_stats(self):
         if not self.isVisible():
             return
-        from PyQt6 import sip
+        from shiboken6 import Shiboken
 
         cards = self.get_download_cards()
         active_count = 0
@@ -219,7 +219,7 @@ class DownloadsPage(QWidget):
                 worker = getattr(card, "worker", None)
                 if worker and getattr(worker, "is_paused", False):
                     continue
-                if worker and not sip.isdeleted(worker):
+                if worker and Shiboken.isValid(worker):
                     total_speed_bps += float(getattr(worker, "current_speed_bps", 0) or 0)
 
         if active_count > 0:
@@ -287,9 +287,9 @@ class DownloadsPage(QWidget):
             if is_finished:
                 if hasattr(widget, "worker") and widget.worker:
                     worker = widget.worker
-                    from PyQt6 import sip
+                    from shiboken6 import Shiboken
 
-                    if not sip.isdeleted(worker):
+                    if Shiboken.isValid(worker):
                         try:
                             worker.progress_signal.disconnect()
                             if hasattr(worker, "progress_details_signal"):

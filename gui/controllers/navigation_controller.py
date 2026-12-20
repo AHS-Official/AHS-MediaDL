@@ -1,5 +1,5 @@
-from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, Qt
-from PyQt6.QtWidgets import QGraphicsOpacityEffect
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt
+from PySide6.QtWidgets import QGraphicsOpacityEffect
 
 from gui.icons import get_colored_icon
 from utils.locales import tr

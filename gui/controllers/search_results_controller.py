@@ -2,7 +2,7 @@
 
 from collections import deque
 
-from PyQt6.QtCore import QObject, QThreadPool, QTimer, pyqtSlot
+from PySide6.QtCore import QObject, QThreadPool, QTimer, Slot
 
 from gui.components.search_result_card import SearchResultCard
 from gui.workers.yt_dlp_workers import ThumbnailRunnable
@@ -17,11 +17,11 @@ class SearchThumbnailCallback(QObject):
         self.controller = controller
         self.generation = generation
 
-    @pyqtSlot(int, bytes)
+    @Slot(int, bytes)
     def on_loaded(self, index, data):
         self.controller.on_thumbnail_loaded(index, data, self.generation)
 
-    @pyqtSlot(int)
+    @Slot(int)
     def on_finished(self, index):
         self.controller.on_thumbnail_finished(index, self.generation)
 

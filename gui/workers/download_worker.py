@@ -5,7 +5,7 @@ import threading
 import time
 import urllib.request
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PySide6.QtCore import QThread, Signal
 
 from core.downloads.state import DownloadState
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
@@ -19,13 +19,13 @@ from utils.subtitles import get_full_language_name, resolve_best_subtitle
 
 
 class DownloadWorker(QThread):
-    status_signal = pyqtSignal(str)
-    download_state_changed = pyqtSignal(str)
-    progress_details_signal = pyqtSignal(str, str, str, int)
-    progress_signal = pyqtSignal(int)
-    finished_signal = pyqtSignal(str)
-    thumb_loaded_signal = pyqtSignal(bytes)
-    state_changed = pyqtSignal()
+    status_signal = Signal(str)
+    download_state_changed = Signal(str)
+    progress_details_signal = Signal(str, str, str, int)
+    progress_signal = Signal(int)
+    finished_signal = Signal(str)
+    thumb_loaded_signal = Signal(bytes)
+    state_changed = Signal()
 
     NETWORK_ERRORS = [
         "connection broken",

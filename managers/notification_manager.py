@@ -20,8 +20,8 @@ class NotificationManager:
         # Check if system tray notifications are enabled
         if self.settings.get("notifications", True) and tray_icon is not None:
             try:
-                from PyQt6.QtGui import QIcon, QPixmap
-                from PyQt6.QtWidgets import QSystemTrayIcon
+                from PySide6.QtGui import QIcon, QPixmap
+                from PySide6.QtWidgets import QSystemTrayIcon
 
                 from utils.paths import resource_path
 

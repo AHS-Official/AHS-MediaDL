@@ -1,7 +1,7 @@
 import os
 
-from PyQt6.QtCore import QSize, Qt, QTimer
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtWidgets import (
     QFileDialog,
     QFontDialog,
     QFrame,
@@ -473,7 +473,7 @@ class SettingsPage(QWidget):
 
     def choose_folder_dialog_action(self):
         """دالة فتح الفايل دايلاوج وتحديث اسم الزرار (مبدئية للجزء الأول)"""
-        from PyQt6.QtWidgets import QFileDialog
+        from PySide6.QtWidgets import QFileDialog
 
         folder = QFileDialog.getExistingDirectory(
             self, tr("path_custom"), self.main_app.last_save_dir
@@ -638,7 +638,7 @@ class SettingsPage(QWidget):
     def show_toast(self, message):
         """عرض إشعار مؤقت يختفي تلقائيًا بعد أربع ثوانٍ."""
         self.toast_label.setText(message)
-        from PyQt6.QtCore import QTimer
+        from PySide6.QtCore import QTimer
 
         QTimer.singleShot(
             4000, lambda: self.toast_label.setText("") if not self.btn_restart.isHidden() else None

@@ -4,8 +4,8 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
@@ -250,7 +250,7 @@ class DetailsDialog(QDialog):
         thumb_lbl.setStyleSheet(f"border-radius: 6px; background-color: {bg_color}; border: none;")
         thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        from PyQt6.QtGui import QColor, QPainter, QPixmap
+        from PySide6.QtGui import QColor, QPainter, QPixmap
 
         icon_file = "assets/icons/video.svg" if media_type == "video" else "assets/icons/music.svg"
         if thumb_path and os.path.exists(thumb_path):

@@ -7,9 +7,9 @@ quality_tiles.py
 
 import re
 
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -103,7 +103,7 @@ class QualityTileWidget(QFrame):
     يعرض: الدقة بخط عريض، حجم الملف التقريبي، وأيقونة التحديد والنوع.
     """
 
-    clicked = pyqtSignal(int)
+    clicked = Signal(int)
 
     def __init__(self, index, format_info, is_selected=False, parent=None, theme_manager=None):
         super().__init__(parent)
@@ -407,7 +407,7 @@ class QualityGridWidget(QWidget):
     بين جودات الفيديو والصوت والترتيب التلقائي في صفوف متجاوبة.
     """
 
-    quality_selected = pyqtSignal(int, dict)
+    quality_selected = Signal(int, dict)
 
     def __init__(self, parent=None, theme_manager=None):
         super().__init__(parent)

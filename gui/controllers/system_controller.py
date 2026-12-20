@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 
 from services.platform_integration import update_startup_shortcut
 from utils.locales import tr

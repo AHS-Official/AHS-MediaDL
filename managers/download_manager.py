@@ -1,19 +1,19 @@
 import os
 from typing import cast
 
-from PyQt6 import sip
-from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from shiboken6 import Shiboken
+from PySide6.QtCore import QObject, QThread, Signal
 
 from managers.download_queue import take_next_startable_worker
 
 
 class DownloadManager(QObject):
-    queue_updated = pyqtSignal()
-    download_finished = pyqtSignal(object)  # worker
-    download_started = pyqtSignal(object)  # worker
-    worker_added = pyqtSignal(object)  # worker
-    network_paused = pyqtSignal()
-    network_resumed = pyqtSignal()
+    queue_updated = Signal()
+    download_finished = Signal(object)  # worker
+    download_started = Signal(object)  # worker
+    worker_added = Signal(object)  # worker
+    network_paused = Signal()
+    network_resumed = Signal()
 
     def __init__(self, settings_manager, network_manager, *, worker_factory):
         super().__init__()
@@ -57,7 +57,7 @@ class DownloadManager(QObject):
         Safely cancels and detaches the old worker, creates a replacement
         through the injected factory, and puts it at the front of the queue.
         """
-        if old_worker and not sip.isdeleted(old_worker):
+        if old_worker and Shiboken.isValid(old_worker):
             self.remove_worker(old_worker)
 
             def _safe_disconnect(sig):
@@ -130,7 +130,7 @@ class DownloadManager(QObject):
         if getattr(worker, "is_cancelled", False):
             self.waiting_workers.remove(worker)
             try:
-                is_running = not sip.isdeleted(worker) and cast(QThread, worker).isRunning()
+                is_running = Shiboken.isValid(worker) and cast(QThread, worker).isRunning()
             except (AttributeError, RuntimeError, TypeError):
                 is_running = False
 
@@ -155,7 +155,7 @@ class DownloadManager(QObject):
 
         for discarded in discarded_workers:
             try:
-                is_running = not sip.isdeleted(discarded) and discarded.isRunning()
+                is_running = Shiboken.isValid(discarded) and discarded.isRunning()
             except (AttributeError, RuntimeError, TypeError):
                 is_running = False
             if is_running and discarded not in self.active_workers:
@@ -283,7 +283,7 @@ class DownloadManager(QObject):
         # إيقاف مؤقت لكل التحميلات النشطة وإرجاعها لطابور الانتظار
         for worker in list(self.active_workers):
             try:
-                if sip.isdeleted(worker):
+                if not Shiboken.isValid(worker):
                     self.remove_worker(worker)
                     continue
 
@@ -336,7 +336,7 @@ class DownloadManager(QObject):
 
         for worker in workers:
             try:
-                if sip.isdeleted(worker):
+                if not Shiboken.isValid(worker):
                     continue
 
                 is_running = worker.isRunning()
@@ -382,7 +382,7 @@ class DownloadManager(QObject):
         running_workers = []
         for worker in list(self.shutdown_workers):
             try:
-                if sip.isdeleted(worker):
+                if not Shiboken.isValid(worker):
                     self._on_worker_finished_cleanup_for(worker)
                     continue
 

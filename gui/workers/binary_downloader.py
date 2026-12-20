@@ -7,7 +7,7 @@ import time
 import urllib.request
 import zipfile
 
-from PyQt6.QtCore import QThread, pyqtSignal
+from PySide6.QtCore import QThread, Signal
 
 from services.binary_manager import BinaryManager
 from utils.locales import tr
@@ -17,7 +17,7 @@ from utils.logger import logger
 class BinaryUpdateCheckWorker(QThread):
     """Background worker that inspects local vs online tool versions."""
 
-    check_finished = pyqtSignal(str, object)
+    check_finished = Signal(str, object)
 
     def __init__(self, tool_name: str, parent=None):
         super().__init__(parent)
@@ -59,9 +59,9 @@ class BinaryDownloaderWorker(QThread):
     for the current operating system and CPU architecture.
     """
 
-    progress_signal = pyqtSignal(int, str)  # percent (0-100), status text
-    step_finished_signal = pyqtSignal(str)  # tool name finished
-    finished_signal = pyqtSignal(bool, str)  # success, message
+    progress_signal = Signal(int, str)  # percent (0-100), status text
+    step_finished_signal = Signal(str)  # tool name finished
+    finished_signal = Signal(bool, str)  # success, message
 
     def __init__(self, download_yt_dlp=True, download_ffmpeg=True, parent=None):
         super().__init__(parent)

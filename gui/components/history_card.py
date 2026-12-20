@@ -3,16 +3,16 @@
 import html
 import os
 
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QEasingCurve,
     QPoint,
     QPropertyAnimation,
     QSize,
     Qt,
-    pyqtSignal,
+    Signal,
 )
-from PyQt6.QtGui import QAction, QColor, QPainter
-from PyQt6.QtWidgets import (
+from PySide6.QtGui import QAction, QColor, QPainter
+from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QFrame,
@@ -29,10 +29,10 @@ from utils.locales import tr
 
 
 class HistoryCard(QFrame):
-    selection_changed = pyqtSignal()
-    request_selection_mode = pyqtSignal(object)
-    request_delete = pyqtSignal(object)
-    request_details = pyqtSignal(object)
+    selection_changed = Signal()
+    request_selection_mode = Signal(object)
+    request_delete = Signal(object)
+    request_details = Signal(object)
 
     def __init__(
         self,
@@ -150,7 +150,7 @@ class HistoryCard(QFrame):
         )
         self.thumb_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        from PyQt6.QtGui import QPixmap
+        from PySide6.QtGui import QPixmap
 
         icon_file = "assets/icons/video.svg" if media_type == "video" else "assets/icons/music.svg"
         icon_pixmap = get_colored_icon(icon_file, "#ffffff").pixmap(20, 20)

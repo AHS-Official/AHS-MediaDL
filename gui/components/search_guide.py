@@ -1,7 +1,7 @@
 """Welcome dashboard shown on the idle search page."""
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGridLayout,
@@ -20,11 +20,11 @@ from utils.locales import tr
 class SearchGuideWidget(QWidget):
     """Present quick actions, clipboard detection, and supported platforms."""
 
-    quick_paste_requested = pyqtSignal()
-    quick_search_requested = pyqtSignal()
-    quick_settings_requested = pyqtSignal()
-    platform_selected = pyqtSignal(str)
-    clipboard_link_requested = pyqtSignal(str)
+    quick_paste_requested = Signal()
+    quick_search_requested = Signal()
+    quick_settings_requested = Signal()
+    platform_selected = Signal(str)
+    clipboard_link_requested = Signal(str)
 
     PLATFORMS = (
         ("YouTube", "assets/icons/youtube.svg", "#ef4444"),

@@ -1,7 +1,7 @@
 """Search result card widget and presentation logic."""
 
-from PyQt6.QtCore import QSize, Qt
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from gui.components.common import ElidedLabel, ResponsiveImage
 from gui.icons import get_colored_icon
@@ -261,7 +261,7 @@ class SearchResultCard(QFrame):
 
     def update_thumbnail(self, image_data):
         if image_data:
-            from PyQt6.QtGui import QPixmap
+            from PySide6.QtGui import QPixmap
 
             pixmap = QPixmap()
             if pixmap.loadFromData(image_data):

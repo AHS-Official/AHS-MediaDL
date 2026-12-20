@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from PyQt6.QtCore import QRect, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QPainter, QPen, QTextLayout, QTextOption
-from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QPainter, QPen, QTextLayout, QTextOption
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from gui.icons import get_colored_icon
 
@@ -175,8 +175,8 @@ class ResponsiveImage(QLabel):
     def paintEvent(self, event):
         super().paintEvent(event)
         if hasattr(self, "_duration_text") and self._duration_text:
-            from PyQt6.QtCore import QRect
-            from PyQt6.QtGui import QColor, QPainter
+            from PySide6.QtCore import QRect
+            from PySide6.QtGui import QColor, QPainter
 
             painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -317,7 +317,7 @@ class PulsingGlowRing(QWidget):
         self.update()
 
     def paintEvent(self, event):
-        from PyQt6.QtGui import QColor, QPainter, QPen
+        from PySide6.QtGui import QColor, QPainter, QPen
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)

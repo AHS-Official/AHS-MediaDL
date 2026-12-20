@@ -3,8 +3,8 @@
 import json
 import os
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
 
 from utils.locales import tr
 from utils.logger import logger
@@ -20,11 +20,11 @@ class MainWindowShutdownController:
         if manager is None:
             return False
 
-        from PyQt6 import sip
+        from shiboken6 import Shiboken
 
         for worker in list(manager.active_workers) + list(manager.waiting_workers):
             try:
-                if not sip.isdeleted(worker) and not getattr(worker, "is_cancelled", False):
+                if Shiboken.isValid(worker) and not getattr(worker, "is_cancelled", False):
                     return True
             except (RuntimeError, TypeError):
                 continue
@@ -35,7 +35,7 @@ class MainWindowShutdownController:
         if not window._has_pending_downloads():
             return True
 
-        from PyQt6.QtWidgets import QMessageBox
+        from PySide6.QtWidgets import QMessageBox
 
         dialog = QMessageBox(window)
         dialog.setWindowTitle(tr("confirm_exit_downloads_title"))
@@ -145,7 +145,7 @@ class MainWindowShutdownController:
                 except OSError:
                     pass
 
-            from PyQt6.QtWidgets import QMessageBox
+            from PySide6.QtWidgets import QMessageBox
 
             QMessageBox.critical(
                 window,

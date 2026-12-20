@@ -1,14 +1,14 @@
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QPropertyAnimation,
     QRect,
     QRectF,
     QSize,
     Qt,
     QTimer,
-    pyqtProperty,
+    Property,
 )
-from PyQt6.QtGui import QBrush, QColor, QIcon, QPainter, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen
+from PySide6.QtWidgets import (
     QAbstractButton,
     QPushButton,
     QSizePolicy,
@@ -163,7 +163,7 @@ class ToggleSwitch(QAbstractButton):
             self._thumb_position = 25.0 if checked else 3.0
             self.update()
 
-    @pyqtProperty(float)
+    @Property(float)
     def thumb_position(self):
         return self._thumb_position
 

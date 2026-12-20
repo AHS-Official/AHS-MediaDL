@@ -1,7 +1,7 @@
 """General application preferences section."""
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from gui.components.buttons import ToggleSwitch
 from gui.components.settings.engine_tools import EngineToolsWidget
@@ -11,7 +11,7 @@ from utils.locales import UI_LANGUAGE_OPTIONS, tr
 
 
 class GeneralSettingsSection(SettingsSectionBase):
-    reset_requested = pyqtSignal()
+    reset_requested = Signal()
 
     def __init__(self, theme_manager, download_manager, parent=None):
         super().__init__(theme_manager, parent)

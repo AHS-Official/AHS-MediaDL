@@ -5,14 +5,14 @@ import shutil
 import threading
 import time
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from utils.logger import logger
 from utils.paths import get_data_path
 
 
 class SettingsManager(QObject):
-    setting_changed = pyqtSignal(str, object)
+    setting_changed = Signal(str, object)
 
     def __init__(self, parent=None):
         super().__init__(parent)

@@ -1,6 +1,6 @@
 """Shared primitives for the settings page sections."""
 
-from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 
 class SettingsSectionBase(QWidget):

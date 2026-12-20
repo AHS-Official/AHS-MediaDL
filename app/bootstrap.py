@@ -7,9 +7,9 @@ to forward links or window-activation requests to an existing instance.
 import os
 import sys
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication
 
 from services.platform_integration import (
     create_linux_desktop_entry,
@@ -101,7 +101,7 @@ def run_main_app_mode() -> None:
     from services.binary_manager import BinaryManager
 
     if not BinaryManager.are_all_tools_available() and "--startup" not in sys.argv:
-        from PyQt6.QtWidgets import QDialog
+        from PySide6.QtWidgets import QDialog
 
         from gui.components.dialogs.setup_dialog import SetupDialog
 

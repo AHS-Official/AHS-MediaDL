@@ -3,7 +3,7 @@
 import os
 import sys
 
-from PyQt6.QtWidgets import QMenu, QSystemTrayIcon
+from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from utils.locales import tr
 
@@ -15,7 +15,7 @@ class WindowTrayController:
     def setup(window, icon_path):
         window.tray_icon = QSystemTrayIcon(window)
         if icon_path and os.path.exists(icon_path):
-            from PyQt6.QtGui import QIcon
+            from PySide6.QtGui import QIcon
 
             window.tray_icon.setIcon(QIcon(icon_path))
         window.tray_icon.setToolTip("AHS-MediaDL")

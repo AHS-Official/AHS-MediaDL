@@ -4,14 +4,14 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QMutex,
     QMutexLocker,
     QObject,
     QRunnable,
     QThread,
     QThreadPool,
-    pyqtSignal,
+    Signal,
 )
 
 from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_json_stream
@@ -22,8 +22,8 @@ from utils.settings_protocol import SettingsProvider
 
 
 class ThumbnailRunnableSignals(QObject):
-    thumb_loaded = pyqtSignal(int, bytes)
-    thumb_finished = pyqtSignal(int)
+    thumb_loaded = Signal(int, bytes)
+    thumb_finished = Signal(int)
 
 
 class ThumbnailRunnable(QRunnable):
@@ -55,8 +55,8 @@ class ThumbnailRunnable(QRunnable):
 
 
 class SearchWorker(QThread):
-    results_signal = pyqtSignal(list)
-    error_signal = pyqtSignal(str)
+    results_signal = Signal(list)
+    error_signal = Signal(str)
 
     def __init__(self, query, video_offset=1, playlist_offset=1, *, settings: SettingsProvider):
         super().__init__()
@@ -227,10 +227,10 @@ class SingleInspectRunnable(QRunnable):
 
 
 class InspectWorker(QThread):
-    result_signal = pyqtSignal(str, int, bytes, list, dict, dict)
-    playlist_signal = pyqtSignal(str, bytes, list)
-    thumbnail_signal = pyqtSignal(bytes)
-    error_signal = pyqtSignal(str)
+    result_signal = Signal(str, int, bytes, list, dict, dict)
+    playlist_signal = Signal(str, bytes, list)
+    thumbnail_signal = Signal(bytes)
+    error_signal = Signal(str)
 
     def __init__(self, url, *, settings: SettingsProvider):
         super().__init__()

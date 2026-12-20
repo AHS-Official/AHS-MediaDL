@@ -6,9 +6,9 @@ PackagesDialog — صندوق جمع الروابط المطور (Collected Link
 
 import re
 
-from PyQt6.QtCore import QSize, Qt, QUrl
-from PyQt6.QtGui import QAction, QDesktopServices
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QDialog,

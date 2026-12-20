@@ -2,9 +2,9 @@
 
 import os
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFont, QPixmap
+from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -35,8 +35,8 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     خيارات الترجمة، مسار الحفظ، وأزرار الإجراءات في إطار أنيق وموحد.
     """
 
-    download_requested = pyqtSignal()
-    cancel_requested = pyqtSignal()
+    download_requested = Signal()
+    cancel_requested = Signal()
 
     def __init__(self, main_app, parent=None, is_dialog=False):
         super().__init__(parent)
@@ -447,7 +447,7 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
                 self.main_app.save_settings(new_dir)
 
     def _on_rename_clicked(self):
-        from PyQt6.QtWidgets import QInputDialog, QLineEdit
+        from PySide6.QtWidgets import QInputDialog, QLineEdit
 
         current_title = self.title_label.text().strip() or self.clean_title
         new_title, ok = QInputDialog.getText(

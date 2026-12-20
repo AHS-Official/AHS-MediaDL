@@ -2,8 +2,8 @@
 
 import os
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -19,7 +19,7 @@ from utils.locales import tr
 
 
 class DownloadCard(QFrame):
-    completion_reached = pyqtSignal()
+    completion_reached = Signal()
 
     def __init__(self, title, thumbnail_pixmap, save_path="", theme_manager=None):
         super().__init__()
@@ -410,7 +410,7 @@ class DownloadCard(QFrame):
 
     def update_thumbnail_from_bytes(self, image_data):
         if image_data:
-            from PyQt6.QtGui import QPixmap
+            from PySide6.QtGui import QPixmap
 
             pixmap = QPixmap()
             if pixmap.loadFromData(image_data):

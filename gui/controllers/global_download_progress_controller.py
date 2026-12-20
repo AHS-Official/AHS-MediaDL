@@ -1,6 +1,6 @@
 """Global download progress aggregation and UI refresh scheduling."""
 
-from PyQt6.QtCore import QTimer
+from PySide6.QtCore import QTimer
 
 
 class GlobalDownloadProgressController:
@@ -26,12 +26,12 @@ class GlobalDownloadProgressController:
     @staticmethod
     def _get_live_active_workers(window):
         """Return only live, unpaused workers currently downloading."""
-        from PyQt6 import sip
+        from shiboken6 import Shiboken
 
         active = []
         for worker in list(getattr(window.download_manager, "active_workers", ())):
             try:
-                if sip.isdeleted(worker) or not worker.isRunning():
+                if not Shiboken.isValid(worker) or not worker.isRunning():
                     continue
                 if getattr(worker, "is_paused", False) or getattr(worker, "is_cancelled", False):
                     continue

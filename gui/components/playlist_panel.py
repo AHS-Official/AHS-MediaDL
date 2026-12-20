@@ -2,9 +2,9 @@
 
 import os
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QThreadPool, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
@@ -56,8 +56,8 @@ class PlaylistPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
     خيارات الترجمة، كروت الفيديوهات، مسار الحفظ، وأزرار الإجراءات في إطار أنيق وموحد.
     """
 
-    download_requested = pyqtSignal()
-    cancel_requested = pyqtSignal()
+    download_requested = Signal()
+    cancel_requested = Signal()
 
     def __init__(self, main_app, parent=None, is_dialog=False):
         super().__init__(parent)

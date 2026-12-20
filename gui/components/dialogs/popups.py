@@ -8,9 +8,9 @@ popups.py
   4. NetworkStatsDialog — نافذة إحصائيات ورسم بياني للشبكة
 """
 
-from PyQt6.QtCore import QPropertyAnimation, Qt, QTimer
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QPropertyAnimation, Qt, QTimer
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -208,7 +208,7 @@ class DownloadsPopup(QFrame):
         self.update_info()
 
     def update_info(self):
-        from PyQt6 import sip
+        from shiboken6 import Shiboken
 
         cards = self.main_app.page_downloads.get_download_cards()
         total_count = len(cards)
@@ -223,7 +223,7 @@ class DownloadsPopup(QFrame):
                     completed_count += 1
                 elif hasattr(card, "btn_cancel") and not card.btn_cancel.isHidden():
                     active_count += 1
-            if hasattr(card, "worker") and card.worker and not sip.isdeleted(card.worker):
+            if hasattr(card, "worker") and card.worker and Shiboken.isValid(card.worker):
                 if card.worker.isRunning() and not getattr(card.worker, "is_paused", False):
                     total_speed_bytes += float(getattr(card.worker, "current_speed_bps", 0) or 0)
             max_eta_seconds = max(max_eta_seconds, int(getattr(card, "eta_seconds", 0) or 0))
