@@ -306,20 +306,23 @@ class VideoDownloader(QWidget):
             self.network_stats_dialog.activateWindow()
 
     def open_add_download_dialog(self, initial_url=""):
-        """Open the existing SearchPage workflow in a standalone modal dialog."""
+        """Open the dedicated single/multiple URL workflow in a modal dialog."""
         if self._add_download_dialog is None:
             self._add_download_dialog = AddDownloadDialog(self, self.page_search)
 
-        if initial_url:
-            self.page_search.url_input.setText(str(initial_url))
-            self.page_search.on_input_submit()
-        else:
-            self.page_search.url_input.setFocus()
-
         if self._add_download_dialog.isVisible():
+            if initial_url:
+                self._add_download_dialog.prepare_for_show(initial_url)
+                self._add_download_dialog.submit_initial_url()
             self._add_download_dialog.raise_()
             self._add_download_dialog.activateWindow()
             return None
+
+        self._add_download_dialog.prepare_for_show(initial_url)
+        if initial_url:
+            self._add_download_dialog.submit_initial_url()
+        else:
+            self._add_download_dialog.input_page.url_entry.setFocus()
         return self._add_download_dialog.exec()
 
     def show_about_dialog(self):

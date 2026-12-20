@@ -29,7 +29,8 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.addCleanup(dialog.deleteLater)
 
         self.assertIs(dialog.search_page, search_page)
-        self.assertIs(search_page.parent(), dialog)
+        self.assertIs(dialog.content_stack.widget(1), search_page)
+        self.assertIs(search_page.parent(), dialog.content_stack)
         self.assertEqual(dialog.minimumWidth(), 760)
         self.assertEqual(dialog.minimumHeight(), 560)
 
@@ -45,6 +46,8 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.assertEqual(dialog.subtitle_label.objectName(), "AddDownloadSubtitle")
         self.assertEqual(dialog.close_button.objectName(), "AddDownloadClose")
         self.assertTrue(dialog.close_button.isEnabled())
+        self.assertEqual(dialog.content_stack.currentWidget(), dialog.input_page)
+        self.assertTrue(dialog.back_button.isHidden())
 
     def test_dialog_shell_can_retranslate_without_rebuilding_search_page(self):
         search_page = QWidget()
@@ -69,6 +72,7 @@ class TestAddDownloadDialog(unittest.TestCase):
 
         self.assertTrue(dialog.title_label.styleSheet())
         self.assertTrue(dialog.close_button.styleSheet())
+        self.assertTrue(dialog.input_page.action_button.styleSheet())
 
     def test_closing_dialog_cancels_search_or_inspection_workers(self):
         search_page = QWidget()

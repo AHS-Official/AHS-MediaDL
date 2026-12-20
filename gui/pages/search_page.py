@@ -8,7 +8,7 @@ search_page.py
 import os
 import re
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -62,6 +62,7 @@ class SearchPage(QWidget):
             search_results_controller=self.search_results_controller,
         )
         self._current_mode = "idle"  # idle | url | search
+        self._quick_download_request = None
         self.initUI()
 
     # ──────────────────────────────── UI ─────────────────────────────────────
@@ -430,6 +431,15 @@ class SearchPage(QWidget):
         self.is_playlist_mode = False
 
     def cancel_action(self):
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        if (
+            dialog is not None
+            and getattr(dialog, "search_page", None) is self
+            and dialog.isVisible()
+        ):
+            dialog.show_input_page()
+            return
+        self._quick_download_request = None
         if hasattr(self, "url_input"):
             self.url_input.clear()
         self.reset_ui_state()
@@ -584,6 +594,12 @@ class SearchPage(QWidget):
         self.settings_card.show()
         self.inspect_btn.setEnabled(True)
         self.url_input.setEnabled(True)
+        if self._quick_download_request:
+            options = dict(self._quick_download_request)
+            QTimer.singleShot(
+                0, lambda formats=list(format_list), request=options:
+                    self._run_quick_single_download(formats, request)
+            )
 
     def on_inspect_thumbnail_loaded(self, data):
         if data:
@@ -638,6 +654,11 @@ class SearchPage(QWidget):
         self.result_stack.setCurrentIndex(1)
         self.inspect_btn.setEnabled(True)
         self.url_input.setEnabled(True)
+        if self._quick_download_request:
+            options = dict(self._quick_download_request)
+            QTimer.singleShot(
+                0, lambda request=options: self._run_quick_playlist_download(request)
+            )
 
     def update_playlist_thumb(self, index, data):
         self.playlist_widget.update_playlist_thumb(index, data)
@@ -646,6 +667,7 @@ class SearchPage(QWidget):
         self.playlist_widget.toggle_all_playlist_items()
 
     def on_inspect_error(self, error_msg):
+        self._quick_download_request = None
         if hasattr(self, "skeleton_card"):
             self.skeleton_card.hide()
         self.empty_state_widget.hide_loading()
@@ -657,6 +679,83 @@ class SearchPage(QWidget):
         self.title_label.setText(error_msg)
         self.inspect_btn.setEnabled(True)
         self.url_input.setEnabled(True)
+
+    @staticmethod
+    def _select_quick_format_index(format_list, media_mode, quality):
+        candidates = []
+        for index, item in enumerate(format_list):
+            if item.get("type") != media_mode:
+                continue
+            height = None
+            match = re.search(r"height<=\s*(\d+)", str(item.get("format_code", "")))
+            if match:
+                height = int(match.group(1))
+            candidates.append((index, item, height))
+
+        if not candidates:
+            return -1
+        if quality == "worst":
+            return candidates[-1][0]
+        if media_mode == "video" and isinstance(quality, int):
+            eligible = [
+                candidate for candidate in candidates
+                if candidate[2] is not None and candidate[2] <= quality
+            ]
+            return max(eligible, key=lambda candidate: candidate[2])[0] if eligible else -1
+        return candidates[0][0]
+
+    def _run_quick_single_download(self, format_list, options):
+        if not self._quick_download_request:
+            return
+        mode = options.get("mode")
+        quality = options.get(
+            "audio_quality" if mode == "audio" else "video_quality", "best"
+        )
+        index = self._select_quick_format_index(format_list, mode, quality)
+        self._quick_download_request = None
+        if index < 0 or index >= self.preview_widget.format_combo.count():
+            QMessageBox.warning(
+                self, tr("warning"), tr("add_dialog_quick_format_unavailable")
+            )
+            return
+        self.preview_widget._on_tab_changed(mode)
+        self.preview_widget.format_combo.setCurrentIndex(index)
+        QTimer.singleShot(0, self.start_download)
+
+    @staticmethod
+    def _quick_playlist_format(mode, quality):
+        if mode == "audio":
+            audio_format = "worstaudio" if quality == "worst" else "bestaudio"
+            return f"audio:{audio_format}:m4a:128"
+        if quality == "worst":
+            return "worstvideo+worstaudio/worst"
+        if isinstance(quality, int):
+            return (
+                f"bestvideo[height<={quality}]+bestaudio/"
+                f"best[height<={quality}]/best"
+            )
+        return "bestvideo+bestaudio/best"
+
+    def _run_quick_playlist_download(self, options):
+        if not self._quick_download_request:
+            return
+        mode = options.get("mode")
+        quality = options.get(
+            "audio_quality" if mode == "audio" else "video_quality", "best"
+        )
+        format_code = self._quick_playlist_format(mode, quality)
+        label_key = (
+            "add_dialog_quick_audio_action"
+            if mode == "audio"
+            else "add_dialog_quick_video_action"
+        )
+        combo = self.playlist_widget.format_combo
+        combo.blockSignals(True)
+        combo.addItem(tr(label_key), format_code)
+        combo.setCurrentIndex(combo.count() - 1)
+        combo.blockSignals(False)
+        self._quick_download_request = None
+        QTimer.singleShot(0, self.start_download)
 
     def inspect_custom_links(self, urls):
         self.cancel_active_workers()
@@ -830,6 +929,9 @@ class SearchPage(QWidget):
         self.on_text_changed("")
         self.url_input.clear()
         self.main_app.download_manager.process_queue()
+        dialog = getattr(self.main_app, "_add_download_dialog", None)
+        if dialog is not None and getattr(dialog, "search_page", None) is self:
+            dialog.accept_download()
 
     def auto_select_saved_format(self):
         self.preview_widget.auto_select_saved_format()
