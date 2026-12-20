@@ -1027,7 +1027,24 @@ class DownloadWorker(QThread):
             sub_status = "downloaded"
             from utils.subtitles import get_full_language_name
 
-            self.downloaded_sub_lang = get_full_language_name(self.sub_lang)
+            selected_tracks = (
+                self.download_options.get("subtitle_tracks")
+                if self.download_options is not None
+                else None
+            )
+            if selected_tracks and len(selected_tracks) > 1:
+                languages = list(
+                    dict.fromkeys(
+                        str(track.get("language", "")).strip()
+                        for track in selected_tracks
+                        if isinstance(track, dict) and track.get("language")
+                    )
+                )
+                self.downloaded_sub_lang = ", ".join(
+                    get_full_language_name(language) for language in languages
+                )
+            else:
+                self.downloaded_sub_lang = get_full_language_name(self.sub_lang)
 
         if sub_status == "downloaded":
             lang_lbl = getattr(self, "downloaded_sub_lang", "")

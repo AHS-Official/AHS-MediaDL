@@ -168,7 +168,8 @@ class _OptionsDialog(QDialog):
         base_name, extension = os.path.splitext(filename)
         candidate = os.path.join(directory, filename)
         counter = 1
-        reserved_paths = reserved_paths or set()
+        if reserved_paths is None:
+            reserved_paths = set()
         while os.path.exists(candidate) or candidate in reserved_paths:
             candidate = os.path.join(directory, f"{base_name}_{counter}{extension}")
             counter += 1
