@@ -117,8 +117,6 @@ class DownloadController(QObject):
         """Persist one failed or cancelled attempt without touching the UI from a worker thread."""
         if state not in {"failed", "cancelled"}:
             return
-        if getattr(card, "worker", None) is not worker:
-            return
         if getattr(worker, "_history_terminal_recorded", False):
             return
         worker._history_terminal_recorded = True

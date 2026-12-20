@@ -1,7 +1,7 @@
 """Unit tests for the GUI download orchestration controller."""
 
 import unittest
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from gui.controllers.download_controller import DownloadController
@@ -94,6 +94,45 @@ class TestDownloadController(unittest.TestCase):
             thumbnail_url="https://example.test/thumb.jpg",
             settings=app.settings_manager,
         )
+
+    def test_failed_and_cancelled_attempts_are_persisted_once(self):
+        history_manager = MagicMock()
+        history_page = MagicMock()
+        app = SimpleNamespace(
+            history_manager=history_manager,
+            page_history=history_page,
+        )
+        controller = DownloadController(app)
+
+        for status in ("failed", "cancelled"):
+            worker = SimpleNamespace(
+                save_path="",
+                url=f"https://example.test/{status}",
+                error_message="network unavailable" if status == "failed" else "",
+            )
+            card = SimpleNamespace(
+                worker=worker,
+                url=worker.url,
+                title_label=SimpleNamespace(_full_text=f"{status.title()} example"),
+                duration="01:00",
+                media_type="video",
+                has_real_thumbnail=False,
+                save_path="",
+            )
+
+            controller._record_terminal_download_state(card, worker, status)
+            controller._record_terminal_download_state(card, worker, status)
+
+        self.assertEqual(history_manager.add_to_history.call_count, 2)
+        self.assertEqual(
+            [call.kwargs["status"] for call in history_manager.add_to_history.call_args_list],
+            ["failed", "cancelled"],
+        )
+        self.assertEqual(
+            history_manager.add_to_history.call_args_list[0].kwargs["error_message"],
+            "network unavailable",
+        )
+        self.assertEqual(history_page.add_history_item.call_count, 2)
 
     def test_reload_download_resets_card_and_restarts_worker(self):
         app = MagicMock()
