@@ -1197,6 +1197,9 @@ class PlaylistOptionsDialog(_OptionsDialog):
             )
             options["source_platform"] = entry.get("platform_name", "")
             options["requested_multi_height"] = entry.get("multi_quality_height")
+            options["filename_prefix"] = (
+                f"{original_index:02d}. " if self.number_items.isChecked() else ""
+            )
             options["output_kind"] = media_type
             jobs.append(
                 {
@@ -1284,6 +1287,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             "embed_audio_lyrics": self.embed_audio_lyrics.isChecked(),
             "embed_metadata": self.embed_metadata.isChecked(),
             "embed_thumbnail": self.embed_thumbnail.isChecked(),
+            "filename_prefix": "",
         }
 
         jobs = []
@@ -1297,6 +1301,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 except (TypeError, ValueError):
                     number = entry_index + 1
                 filename = f"{number:02d}. {title}.{extension}"
+                options["filename_prefix"] = f"{number:02d}. "
             else:
                 filename = f"{title}.{extension}"
             save_path = self._unique_path(target_directory, filename, reserved_paths)

@@ -211,7 +211,12 @@ class HistoryCard(QFrame):
             bullet_lbl.setStyleSheet("color: gray; font-size: 11px;")
             sub_layout.addWidget(bullet_lbl)
 
-        self.status_label = QLabel(tr(f"history_status_{self.status}"))
+        status_keys = {
+            "completed": "history_status_completed",
+            "failed": "history_status_failed",
+            "cancelled": "history_status_cancelled",
+        }
+        self.status_label = QLabel(tr(status_keys[self.status]))
         status_color = {
             "completed": "#16a34a",
             "failed": "#dc2626",
@@ -273,12 +278,6 @@ class HistoryCard(QFrame):
             self.content_frame.setGeometry(self._current_x, 0, self.width(), self.height())
 
     def set_selection_mode(self, enabled):
-    def retranslate_ui(self):
-        """Refresh the visible history outcome label after a language change."""
-        if hasattr(self, "status_label"):
-            self.status_label.setText(tr(f"history_status_{self.status}"))
-            self.status_label.setToolTip(self.error_message)
-
         self.selection_mode = enabled
         if enabled:
             self.close_swipe(animated=False)
@@ -287,6 +286,17 @@ class HistoryCard(QFrame):
             self.checkbox.setChecked(False)
             self.checkbox.hide()
         self.update_card_style()
+
+    def retranslate_ui(self):
+        """Refresh the visible history outcome label after a language change."""
+        status_keys = {
+            "completed": "history_status_completed",
+            "failed": "history_status_failed",
+            "cancelled": "history_status_cancelled",
+        }
+        if hasattr(self, "status_label"):
+            self.status_label.setText(tr(status_keys[self.status]))
+            self.status_label.setToolTip(self.error_message)
 
     def is_selected(self):
         return self.checkbox.isChecked()

@@ -17,7 +17,7 @@ class DownloadController(QObject):
     terminal_state_requested = Signal(object, object, str)
 
     def __init__(self, main_app):
-        super().__init__(main_app)
+        super().__init__()
         self.main_app = main_app
         self.terminal_state_requested.connect(self._record_terminal_download_state)
 
@@ -102,7 +102,10 @@ class DownloadController(QObject):
 
     def _connect_terminal_state_handling(self, card, worker):
         """Queue failed/cancelled history writes onto the controller's GUI thread."""
-        worker.download_state_changed.connect(
+        state_signal = getattr(worker, "download_state_changed", None)
+        if state_signal is None:
+            return
+        state_signal.connect(
             lambda state, current_card=card, current_worker=worker:
                 self.terminal_state_requested.emit(
                     current_card, current_worker, str(state)

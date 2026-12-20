@@ -524,6 +524,14 @@ class DownloadWorker(QThread):
                 or any(part == ".." for part in normalized_template.split("/"))
             ):
                 raise ValueError(tr("filename_template_invalid"))
+            filename_prefix = str(
+                (self.download_options or {}).get("filename_prefix") or ""
+            )
+            if filename_prefix:
+                template_directory, template_name = os.path.split(normalized_template)
+                filename_template = os.path.join(
+                    template_directory, filename_prefix + template_name
+                )
             output_template = os.path.join(os.path.dirname(base_path), filename_template)
 
         try:

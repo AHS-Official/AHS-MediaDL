@@ -33,6 +33,13 @@ class TestSettingsManager(unittest.TestCase):
         self.assertEqual(mgr.get("theme"), "auto")
         self.assertEqual(mgr.get("language"), "system")
         self.assertEqual(mgr.get("concurrent_type"), "3")
+        self.assertFalse(mgr.get("separate_audio_dir"))
+        self.assertTrue(mgr.get("audio_dir"))
+        self.assertEqual(mgr.get("filename_template"), "%(title)s.%(ext)s")
+        self.assertEqual(mgr.get("concurrent_fragments"), 4)
+        self.assertEqual(mgr.get("default_preset"), "best_video")
+        self.assertTrue(mgr.get("create_playlist_folder"))
+        self.assertTrue(mgr.get("number_playlist_items"))
 
     @patch("managers.settings_manager.get_data_path")
     def test_settings_save_and_load(self, mock_get_path):
