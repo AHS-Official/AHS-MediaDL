@@ -1,6 +1,12 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
     "add_new_download": "إضافة تحميل جديد",
+    "filter_all": "الكل",
+    "filter_in_progress": "قيد التنفيذ",
+    "filter_completed": "مكتملة",
+    "filter_failed": "فاشلة",
+    "empty_filter_title": "لا توجد تنزيلات في هذا التصنيف",
+    "empty_filter_sub": "اختر تصنيفًا آخر أو أضف تنزيلًا جديدًا.",
     "nav_downloads": "التنزيلات",
     "nav_history": "السجل",
     "nav_settings": "الإعدادات",
@@ -135,10 +141,10 @@ STRINGS = {
     "btn_browse_cookies": "استعراض...",
     "select_cookies_file": "اختر ملف الكوكيز",
     # Empty State & Sidebar Logo (New)
-    "empty_downloads_title": "لا توجد تنزيلات نشطة",
-    "empty_downloads_sub": "ستظهر التنزيلات الجارية هنا بمجرد بدئها.",
+    "empty_downloads_title": "لا توجد تنزيلات في هذه الجلسة",
+    "empty_downloads_sub": "اضغط على زر «إضافة تحميل جديد» في الشريط الجانبي لبدء تنزيل جديد",
     "empty_history_title": "سجل التنزيلات فارغ",
-    "empty_history_sub": "التنزيلات المكتملة سيتم تسجيلها وحفظها هنا.",
+    "empty_history_sub": "ستظهر هنا التنزيلات بعد اكتمالها بنجاح. استخدم «إضافة تحميل جديد» للبدء.",
     "empty_home_title": "جاهز للتنزيل",
     "empty_home_sub": "أدخل رابط فيديو أو قائمة تشغيل أعلاه للفحص والتحميل.",
     # Subtitle Settings & Notifications
@@ -347,13 +353,9 @@ STRINGS = {
     "custom_folder_create_failed": "تعذّر إنشاء المجلد المخصص:\n{error}\n\nسيتم الرجوع إلى اختيار المجلد يدويًا.",
     "playlist_folder_create_failed": "تعذّر إنشاء مجلد قائمة التشغيل:\n{folder}\nالخطأ: {error}",
     "badge_audio": "صوت",
-    "empty_downloads_hint": "الصق رابطًا أو ابحث في يوتيوب للبدء",
-    "empty_history_hint": "اضغط على «إضافة تحميل جديد» لبدء التنزيل",
     "manual_tag": "يدوي",
     "auto_tag": "تلقائي",
     "original_tag": "أصلي",
     "select_folder": "اختر مجلد التنزيل",
     "size_unknown": "غير معروف",
-    "btn_start_new_download": "بدء تنزيل جديد",
-    "btn_start_downloading": "بدء التنزيل",
 }

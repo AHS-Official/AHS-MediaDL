@@ -11,6 +11,7 @@ from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
+    QButtonGroup,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -21,7 +22,7 @@ from PySide6.QtWidgets import (
 
 from gui.components.cards import DownloadCard
 from gui.components.common import EmptyStateWidget
-from gui.download_state import is_download_card_finished
+from gui.download_state import get_download_filter_category, is_download_card_finished
 from gui.icons import get_colored_icon
 from utils.locales import tr
 from utils.theme import hex_to_rgb
@@ -33,12 +34,45 @@ class DownloadsPage(QWidget):
         self.main_app = main_app
         self._cached_clipboard_url = ""
         self._is_pausing_all = True
+        self.current_filter = "all"
+        self.filter_buttons = {}
         self.initUI()
 
     def initUI(self):
         queue_layout = QVBoxLayout(self)
         queue_layout.setContentsMargins(16, 8, 16, 12)
         queue_layout.setSpacing(10)
+
+        # Persistent filter row, matching the compact GTK navigation pattern.
+        self.filter_bar = QFrame(self)
+        self.filter_bar.setObjectName("DownloadsFilterBar")
+        self.filter_bar.setFixedHeight(44)
+        filter_layout = QHBoxLayout(self.filter_bar)
+        filter_layout.setContentsMargins(4, 3, 4, 3)
+        filter_layout.setSpacing(2)
+        self.filter_group = QButtonGroup(self)
+        self.filter_group.setExclusive(True)
+        self.filter_label_keys = {
+            "all": "filter_all",
+            "in_progress": "filter_in_progress",
+            "completed": "filter_completed",
+            "failed": "filter_failed",
+        }
+        for key, label_key in self.filter_label_keys.items():
+            button = QPushButton(tr(label_key), self.filter_bar)
+            button.setObjectName("FilterButton")
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setMinimumHeight(36)
+            button.clicked.connect(
+                lambda checked=False, filter_key=key: self.set_filter(filter_key)
+            )
+            self.filter_group.addButton(button)
+            self.filter_buttons[key] = button
+            filter_layout.addWidget(button)
+        self.filter_buttons["all"].setChecked(True)
+        filter_layout.addStretch(1)
+        queue_layout.addWidget(self.filter_bar)
 
         # ── 1. Top Summary Header & Control Toolbar ───────────────────────────
         self.top_toolbar = QFrame(self)
@@ -110,11 +144,7 @@ class DownloadsPage(QWidget):
             tr("empty_downloads_title"),
             tr("empty_downloads_sub"),
             self.empty_container,
-            image_path="assets/images/download_empty.png",
             theme_manager=self.main_app.theme_manager,
-        )
-        self.empty_state_widget.set_action(
-            tr("btn_start_new_download"), self._go_to_search, tr("empty_downloads_hint")
         )
         empty_container_layout.addWidget(self.empty_state_widget)
 
@@ -148,6 +178,106 @@ class DownloadsPage(QWidget):
         """يفتح نافذة إضافة تحميل جديد."""
         if hasattr(self.main_app, "navigation_controller"):
             self.main_app.navigation_controller.change_page(0)
+
+    def set_filter(self, filter_key):
+        """Select a filter and update card visibility without rebuilding cards."""
+        if filter_key not in self.filter_buttons:
+            return
+        self.current_filter = filter_key
+        self._update_filter_view()
+
+    def _get_filter_counts(self, cards=None):
+        cards = self.get_download_cards() if cards is None else cards
+        counts = {
+            "all": len(cards),
+            "in_progress": 0,
+            "completed": 0,
+            "failed": 0,
+        }
+        for card in cards:
+            category = get_download_filter_category(
+                getattr(card, "download_state", None),
+                reload_button_visible=(
+                    hasattr(card, "btn_reload") and not card.btn_reload.isHidden()
+                ),
+                open_button_visible=(
+                    hasattr(card, "btn_open") and not card.btn_open.isHidden()
+                ),
+                play_button_visible=(
+                    hasattr(card, "btn_play") and not card.btn_play.isHidden()
+                ),
+            )
+            counts[category] += 1
+        return counts
+
+    def _update_filter_view(self, cards=None):
+        """Update counts, filtered cards and the appropriate empty-state message."""
+        cards = self.get_download_cards() if cards is None else cards
+        counts = self._get_filter_counts(cards)
+
+        for key, button in self.filter_buttons.items():
+            button.setText(f"{tr(self.filter_label_keys[key])} ({counts[key]})")
+
+        visible_count = 0
+        for card in cards:
+            category = get_download_filter_category(
+                getattr(card, "download_state", None),
+                reload_button_visible=(
+                    hasattr(card, "btn_reload") and not card.btn_reload.isHidden()
+                ),
+                open_button_visible=(
+                    hasattr(card, "btn_open") and not card.btn_open.isHidden()
+                ),
+                play_button_visible=(
+                    hasattr(card, "btn_play") and not card.btn_play.isHidden()
+                ),
+            )
+            visible = self.current_filter == "all" or category == self.current_filter
+            card.setVisible(visible)
+            visible_count += int(visible)
+
+        has_cards = bool(cards)
+        has_visible_cards = visible_count > 0
+        self.top_toolbar.setVisible(has_cards)
+        self.scroll_area.setVisible(has_visible_cards)
+        self.empty_container.setVisible(not has_visible_cards)
+
+        if has_cards and not has_visible_cards:
+            self.empty_state_widget.title_label.setText(tr("empty_filter_title"))
+            self.empty_state_widget.subtitle_label.setText(tr("empty_filter_sub"))
+        else:
+            self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
+            self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
+
+    def _style_empty_state(self):
+        """Use a restrained centered empty state instead of the older animated card."""
+        if not hasattr(self, "empty_state_widget"):
+            return
+        is_dark = self.main_app.theme_manager.is_dark()
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        sub_text_color = "#a1a1aa" if is_dark else "#64748b"
+
+        widget = self.empty_state_widget
+        widget.glow_ring.hide()
+        widget.icon_stack.setFixedSize(116, 116)
+        widget.icon_label.setFixedSize(116, 116)
+        widget.icon_label.setPixmap(
+            get_colored_icon(widget.icon_path, self.main_app.theme_manager.get_theme_color()).pixmap(
+                QSize(76, 76)
+            )
+        )
+        widget.title_label.setStyleSheet(
+            f"color: {text_color}; background: transparent; font-size: 20px; "
+            "font-weight: 700; letter-spacing: 0;"
+        )
+        if hasattr(widget, "subtitle_label"):
+            widget.subtitle_label.setStyleSheet(
+                f"color: {sub_text_color}; background: transparent; font-size: 13px;"
+            )
+        if widget._action_btn:
+            widget._action_btn.hide()
+        if widget._hint_lbl:
+            widget._hint_lbl.hide()
 
     def check_clipboard_link(self):
         try:
@@ -185,9 +315,7 @@ class DownloadsPage(QWidget):
     def check_empty_state(self):
         cards = self.get_download_cards()
         has_cards = len(cards) > 0
-        self.empty_container.setVisible(not has_cards)
-        self.scroll_area.setVisible(has_cards)
-        self.top_toolbar.setVisible(has_cards)
+        self._update_filter_view(cards)
 
         has_active = any(not card.btn_cancel.isHidden() for card in cards)
         any_finished = any(
@@ -221,6 +349,8 @@ class DownloadsPage(QWidget):
                     continue
                 if worker and Shiboken.isValid(worker):
                     total_speed_bps += float(getattr(worker, "current_speed_bps", 0) or 0)
+
+        self._update_filter_view(cards)
 
         if active_count > 0:
             if total_speed_bps > 0:
@@ -323,6 +453,34 @@ class DownloadsPage(QWidget):
         border_bar = "rgba(51, 65, 85, 0.7)" if is_dark else "#e2e8f0"
         text_color = "#f8fafc" if is_dark else "#0f172a"
 
+        if hasattr(self, "filter_bar"):
+            selected_bg = "rgba(255, 255, 255, 0.12)" if is_dark else "#ffffff"
+            selected_border = "rgba(255, 255, 255, 0.12)" if is_dark else "#e2e8f0"
+            self.filter_bar.setStyleSheet(f"""
+                QFrame#DownloadsFilterBar {{
+                    background-color: {bg_bar};
+                    border: 1px solid {border_bar};
+                    border-radius: 9px;
+                }}
+                QPushButton#FilterButton {{
+                    background: transparent;
+                    color: {text_color};
+                    border: 1px solid transparent;
+                    border-radius: 6px;
+                    padding: 5px 14px;
+                    font-size: 12px;
+                    font-weight: 600;
+                }}
+                QPushButton#FilterButton:hover {{
+                    background-color: rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.10);
+                }}
+                QPushButton#FilterButton:checked {{
+                    background-color: {selected_bg};
+                    border: 1px solid {selected_border};
+                    color: {accent};
+                }}
+            """)
+
         if hasattr(self, "top_toolbar"):
             self.top_toolbar.setStyleSheet(f"""
                 QFrame#DownloadsTopToolbar {{
@@ -331,6 +489,8 @@ class DownloadsPage(QWidget):
                     border-radius: 12px;
                 }}
             """)
+
+        self._style_empty_state()
 
         if hasattr(self, "lbl_queue_title"):
             self.lbl_queue_title.setStyleSheet(
@@ -393,6 +553,9 @@ class DownloadsPage(QWidget):
 
     def update_icon_colors(self, icon_color):
         self.empty_state_widget.update_icon_color("assets/icons/download.svg", icon_color)
+        self.empty_state_widget.icon_label.setPixmap(
+            get_colored_icon("assets/icons/download.svg", icon_color).pixmap(QSize(76, 76))
+        )
         if hasattr(self, "btn_pause_all"):
             is_pausing = self.btn_pause_all.text() == tr("btn_pause_all")
             icon_name = "assets/icons/pause.svg" if is_pausing else "assets/icons/play.svg"
@@ -411,11 +574,11 @@ class DownloadsPage(QWidget):
         self.update_theme()
 
     def update_accent_colors(self):
-        if hasattr(self, "empty_state_widget") and self.empty_state_widget:
-            self.empty_state_widget.update_accent_color()
         self.update_theme()
 
     def retranslate_ui(self):
+        for key, button in self.filter_buttons.items():
+            button.setText(tr(self.filter_label_keys[key]))
         if hasattr(self, "btn_pause_all"):
             self.btn_pause_all.setText(
                 tr("btn_pause_all")
@@ -438,3 +601,4 @@ class DownloadsPage(QWidget):
                 self.empty_state_widget._action_btn.setText(tr("btn_start_new_download"))
 
         self.check_empty_state()
+

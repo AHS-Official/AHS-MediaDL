@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -26,7 +26,7 @@ class HistoryPage(QWidget):
 
     def initUI(self):
         main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setContentsMargins(16, 8, 16, 12)
         main_layout.setSpacing(10)
 
         # Selection Action Bar (Shown only in Selection Mode)
@@ -69,11 +69,7 @@ class HistoryPage(QWidget):
             tr("empty_history_title"),
             tr("empty_history_sub"),
             self,
-            image_path="assets/images/history_empty.png",
             theme_manager=self.main_app.theme_manager,
-        )
-        self.empty_state_widget.set_action(
-            tr("btn_start_downloading"), self._go_to_search, tr("empty_history_hint")
         )
         main_layout.addWidget(self.empty_state_widget)
 
@@ -82,15 +78,44 @@ class HistoryPage(QWidget):
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.scroll_area.setStyleSheet("QScrollArea { border: none; background: transparent; }")
+        self.scroll_area.viewport().setStyleSheet("background: transparent;")
 
         self.container = QWidget()
         self.cards_layout = QVBoxLayout(self.container)
         self.cards_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.cards_layout.setSpacing(8)
+        self.cards_layout.setContentsMargins(0, 0, 0, 0)
+        self.cards_layout.setSpacing(10)
         self.scroll_area.setWidget(self.container)
         main_layout.addWidget(self.scroll_area)
 
         self.load_history_ui()
+        self._style_empty_state()
+
+    def _style_empty_state(self):
+        """Keep the history empty state visually consistent with the downloads page."""
+        if not hasattr(self, "empty_state_widget"):
+            return
+        is_dark = self.main_app.theme_manager.is_dark()
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        sub_text_color = "#a1a1aa" if is_dark else "#64748b"
+
+        widget = self.empty_state_widget
+        widget.glow_ring.hide()
+        widget.icon_stack.setFixedSize(116, 116)
+        widget.icon_label.setFixedSize(116, 116)
+        widget.icon_label.setPixmap(
+            get_colored_icon(widget.icon_path, self.main_app.theme_manager.get_theme_color()).pixmap(
+                QSize(76, 76)
+            )
+        )
+        widget.title_label.setStyleSheet(
+            f"color: {text_color}; background: transparent; font-size: 20px; "
+            "font-weight: 700; letter-spacing: 0;"
+        )
+        if hasattr(widget, "subtitle_label"):
+            widget.subtitle_label.setStyleSheet(
+                f"color: {sub_text_color}; background: transparent; font-size: 13px;"
+            )
 
     def _go_to_search(self):
         """يفتح نافذة إضافة تحميل جديد."""
@@ -239,12 +264,14 @@ class HistoryPage(QWidget):
 
     def update_icon_colors(self, icon_color):
         self.empty_state_widget.update_icon_color("assets/icons/inbox.svg", icon_color)
+        self.empty_state_widget.icon_label.setPixmap(
+            get_colored_icon("assets/icons/inbox.svg", icon_color).pixmap(QSize(76, 76))
+        )
         for card in self.cards:
             card.update_icon_colors(icon_color)
 
     def update_accent_colors(self):
-        if hasattr(self, "empty_state_widget") and self.empty_state_widget:
-            self.empty_state_widget.update_accent_color()
+        self._style_empty_state()
         self.update_selection_bar_style()
 
     def update_selection_bar_style(self):
@@ -348,3 +375,4 @@ class HistoryPage(QWidget):
 
         if hasattr(self, "update_selection_bar_ui"):
             self.update_selection_bar_ui()
+        self._style_empty_state()

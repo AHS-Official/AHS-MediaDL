@@ -1,6 +1,12 @@
 STRINGS = {
     # القائمة الجانبية والتنقل (Sidebar & Navigation)
     "add_new_download": "Add New Download",
+    "filter_all": "All",
+    "filter_in_progress": "In progress",
+    "filter_completed": "Completed",
+    "filter_failed": "Failed",
+    "empty_filter_title": "No downloads in this filter",
+    "empty_filter_sub": "Choose another filter or add a new download.",
     "nav_downloads": "Downloads",
     "nav_history": "History",
     "nav_settings": "Settings",
@@ -135,10 +141,10 @@ STRINGS = {
     "btn_browse_cookies": "Browse...",
     "select_cookies_file": "Select Cookies File",
     # Empty State & Sidebar Logo (New)
-    "empty_downloads_title": "No Active Downloads",
-    "empty_downloads_sub": "Your active downloads will appear here.",
+    "empty_downloads_title": "There are no downloads in this session",
+    "empty_downloads_sub": "Use the Add New Download button in the sidebar to start a new download",
     "empty_history_title": "No Download History",
-    "empty_history_sub": "Completed downloads will be recorded here.",
+    "empty_history_sub": "Completed downloads will appear here. Use Add New Download to get started.",
     "empty_home_title": "Ready to Download",
     "empty_home_sub": "Enter a video or playlist URL above to inspect and download.",
     # Subtitle Settings & Notifications
@@ -347,13 +353,9 @@ STRINGS = {
     "custom_folder_create_failed": "Could not create custom folder:\n{error}\n\nFalling back to manual selection.",
     "playlist_folder_create_failed": "Failed to create playlist folder:\n{folder}\nError: {error}",
     "badge_audio": "Audio",
-    "empty_downloads_hint": "Paste a URL or search YouTube to begin",
-    "empty_history_hint": "Use Add New Download to start a download",
     "manual_tag": "Manual",
     "auto_tag": "Automatic",
     "original_tag": "Original",
     "select_folder": "Select Download Folder",
     "size_unknown": "Unknown",
-    "btn_start_new_download": "Start a New Download",
-    "btn_start_downloading": "Start Downloading",
 }
