@@ -47,7 +47,7 @@ class TestAudioLyrics(unittest.TestCase):
                 "[Events]\n"
                 "Dialogue: 0,0:00:02.50,0:00:04.00,Default,,0,0,0,,{\\an8}Hello\\Nworld"
             ),
-            "[00:02.50] Helloworld",
+            "[00:02.50] Hello world",
         )
 
     def test_find_companion_subtitles_uses_language_priority(self) -> None:
