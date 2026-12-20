@@ -459,6 +459,8 @@ class FormatOptionsDialog(_OptionsDialog):
 
         self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
         self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
+        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
+        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
         self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), page)
         self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
         self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), page)
@@ -981,6 +983,8 @@ class PlaylistOptionsDialog(_OptionsDialog):
             max(0, self.audio_subtitle_format.findData(manager.get("audio_sub_format", "lrc")))
         )
 
+        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
+        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
         self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), page)
         self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
         self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), page)
@@ -1000,6 +1004,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         form.addRow(self.embed_subtitles)
         form.addRow(tr("adv_external_subtitle_format"), self.external_subtitle_format)
         form.addRow(tr("adv_audio_lyrics_format"), self.audio_subtitle_format)
+        form.addRow(self.embed_audio_lyrics)
         form.addRow(self.autoplay_subtitles)
         form.addRow(self.embed_metadata)
         form.addRow(self.embed_thumbnail)
@@ -1045,6 +1050,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             "autoplay_subtitles": self.autoplay_subtitles.isChecked(),
             "external_subtitle_format": self.external_subtitle_format.currentData(),
             "audio_subtitle_format": self.audio_subtitle_format.currentData(),
+            "embed_audio_lyrics": self.embed_audio_lyrics.isChecked(),
             "embed_metadata": self.embed_metadata.isChecked(),
             "embed_thumbnail": self.embed_thumbnail.isChecked(),
             "multi_url": True,
@@ -1182,6 +1188,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             "autoplay_subtitles": self.autoplay_subtitles.isChecked(),
             "external_subtitle_format": self.external_subtitle_format.currentData(),
             "audio_subtitle_format": self.audio_subtitle_format.currentData(),
+            "embed_audio_lyrics": self.embed_audio_lyrics.isChecked(),
             "embed_metadata": self.embed_metadata.isChecked(),
             "embed_thumbnail": self.embed_thumbnail.isChecked(),
         }
