@@ -115,6 +115,7 @@ STRINGS = {
     # حالات خيوط المعالجة (Workers Status)
     "status_waiting_queue": "Waiting in queue...",
     "status_processing": "Processing...",
+    "status_embed_audio_lyrics": "Embedding lyrics into the audio file...",
     "status_downloading_subs": "Downloading subtitles...",
     "status_starting": "Starting download...",
     "status_done": "Completed",
@@ -233,6 +234,9 @@ STRINGS = {
     "autoplay_subtitles_label": "Auto-play",
     "external_sub_format_label": "External Format:",
     "audio_sub_format_label": "Lyrics Format:",
+    "embed_audio_lyrics_label": "Embed lyrics into audio files",
+    "embed_audio_lyrics_tooltip": "Store downloaded lyrics in the audio file metadata; MP3 can also retain synchronized timestamps.",
+    "adv_embed_audio_lyrics": "Embed downloaded lyrics in the audio file",
     "audio_container_label": "Audio Format:",
     # New localized strings (Tooltips, Dialogs and Status updates)
     "toast_restart_required": "⚠️ Restart required to apply changes!",
