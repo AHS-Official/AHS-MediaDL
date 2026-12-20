@@ -66,7 +66,7 @@ class GlobalDownloadProgressController:
 
         try:
             state_signal.connect(window._on_global_worker_state_changed)
-            setattr(worker, "_ahs_global_progress_state_connected", True)
+            worker._ahs_global_progress_state_connected = True
         except (AttributeError, RuntimeError, TypeError):
             pass
 
