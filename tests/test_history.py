@@ -58,17 +58,35 @@ class TestHistoryManager(unittest.TestCase):
         records = hm.load_history()
         self.assertEqual({record["type"] for record in records}, {"video", "audio"})
 
-    def test_readding_same_url_and_type_replaces_record(self):
+    def test_repeated_url_and_type_attempts_are_preserved_independently(self):
         hm = self._create_manager()
 
-        hm.add_to_history("Old title", "10:00", "50 MB", "same-url", "video")
-        hm.add_to_history("New title", "11:00", "60 MB", "same-url", "video")
+        hm.add_to_history("First attempt", "10:00", "0 KB", "same-url", "video", status="failed")
+        hm.add_to_history("Second attempt", "11:00", "60 MB", "same-url", "video")
 
         records = hm.load_history()
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records[0]["title"], "New title")
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["title"], "Second attempt")
+        self.assertEqual(records[0]["status"], "completed")
+        self.assertEqual(records[1]["title"], "First attempt")
+        self.assertEqual(records[1]["status"], "failed")
 
     def test_load_history_respects_limit_and_newest_first(self):
+    def test_failed_filter_includes_failed_and_cancelled_attempts(self):
+        hm = self._create_manager()
+        hm.add_to_history("Completed", "01:00", "1 MB", "url-1", "video")
+        hm.add_to_history(
+            "Failed", "01:00", "0 KB", "url-2", "video",
+            status="failed", error_message="network error",
+        )
+        hm.add_to_history("Canceled", "01:00", "0 KB", "url-3", "video", status="cancelled")
+
+        failed = hm.load_history(status_filter="failed")
+        completed = hm.load_history(status_filter="completed")
+        self.assertEqual([entry["status"] for entry in failed], ["cancelled", "failed"])
+        self.assertEqual([entry["title"] for entry in completed], ["Completed"])
+        self.assertEqual(failed[1]["error_message"], "network error")
+
         hm = self._create_manager()
         for title in ("First", "Second", "Third"):
             hm.add_to_history(title, "01:00", "1 MB", title, "video")
@@ -104,6 +122,7 @@ class TestHistoryManager(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["title"], "Legacy video")
         self.assertEqual(records[0]["thumb_path"], "legacy-thumb.png")
+        self.assertEqual(records[0]["status"], "completed")
         self.assertFalse(old_json.exists())
         self.assertTrue(backup.exists())
         self.assertNotEqual(backup.read_text(encoding="utf-8"), "old backup")
@@ -158,6 +177,32 @@ class TestHistoryManager(unittest.TestCase):
         self.assertEqual(len(hm.load_history()), 2)
 
     def test_clear_history_removes_records_and_thumbnails(self):
+    def test_migrates_current_unique_url_type_schema_and_keeps_old_rows(self):
+        db_file = Path(self.tmp_path) / "history.db"
+        with closing(sqlite3.connect(db_file)) as connection, connection:
+            connection.execute(
+                """CREATE TABLE downloads (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    url TEXT, title TEXT, duration TEXT, size TEXT, type TEXT,
+                    date TEXT, thumb_path TEXT, save_path TEXT,
+                    UNIQUE(url, type)
+                )"""
+            )
+            connection.execute(
+                """INSERT INTO downloads
+                   (url, title, duration, size, type, date, thumb_path, save_path)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                ("same-url", "Old completed entry", "1:00", "1 MB", "video", "date", "", ""),
+            )
+
+        hm = self._create_manager()
+        hm.add_to_history("New failed attempt", "1:00", "0 KB", "same-url", "video", status="failed")
+
+        records = hm.load_history()
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["status"], "failed")
+        self.assertEqual(records[1]["status"], "completed")
+
         hm = self._create_manager()
         thumbnail = Path(self.tmp_path) / "thumbnail.png"
         thumbnail.write_bytes(b"thumbnail")

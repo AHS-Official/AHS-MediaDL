@@ -226,7 +226,11 @@ STRINGS = {
     "empty_downloads_title": "لا توجد تنزيلات في هذه الجلسة",
     "empty_downloads_sub": "اضغط على زر «إضافة تحميل جديد» في الشريط الجانبي لبدء تنزيل جديد",
     "empty_history_title": "سجل التنزيلات فارغ",
-    "empty_history_sub": "ستظهر هنا التنزيلات بعد اكتمالها بنجاح. استخدم «إضافة تحميل جديد» للبدء.",
+    "empty_history_sub": "ستظهر هنا محاولات التنزيل المكتملة والفاشلة والملغاة.",
+    "history_status_completed": "مكتمل",
+    "history_status_failed": "فشل",
+    "history_status_cancelled": "ملغي",
+    "history_unavailable_file": "لا يوجد ملف مكتمل قابل للتشغيل لهذه المحاولة",
     "empty_home_title": "جاهز للتنزيل",
     "empty_home_sub": "أدخل رابط فيديو أو قائمة تشغيل أعلاه للفحص والتحميل.",
     # Subtitle Settings & Notifications

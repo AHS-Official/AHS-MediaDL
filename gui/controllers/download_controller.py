@@ -4,16 +4,22 @@ import hashlib
 import os
 from datetime import datetime
 
+from PySide6.QtCore import QObject, Signal, Slot
+
 from utils.locales import tr
 from utils.logger import logger
 from utils.paths import get_data_path
 
 
-class DownloadController:
-    """Coordinate the UI card, worker and download queue for a new download."""
+class DownloadController(QObject):
+    """Coordinate download cards, history persistence and queue workflows."""
+
+    terminal_state_requested = Signal(object, object, str)
 
     def __init__(self, main_app):
+        super().__init__(main_app)
         self.main_app = main_app
+        self.terminal_state_requested.connect(self._record_terminal_download_state)
 
     def create_download_card(
         self,
@@ -62,6 +68,7 @@ class DownloadController:
         worker = DownloadWorker(url, format_code, save_path, **worker_kwargs)
         card.attach_worker(worker)
         self._connect_completion_handling(card)
+        self._connect_terminal_state_handling(card, worker)
 
         card.btn_reload.clicked.connect(
             lambda checked=False, c=card, u=url, f=format_code, s=save_path,
@@ -85,6 +92,82 @@ class DownloadController:
         )
 
     def _handle_card_completed(self, card):
+    def _connect_terminal_state_handling(self, card, worker):
+        """Queue failed/cancelled history writes onto the controller's GUI thread."""
+        worker.download_state_changed.connect(
+            lambda state, current_card=card, current_worker=worker:
+                self.terminal_state_requested.emit(
+                    current_card, current_worker, str(state)
+                )
+        )
+
+    @Slot(object, object, str)
+    def _record_terminal_download_state(self, card, worker, state):
+        """Persist one failed or cancelled attempt without touching the UI from a worker thread."""
+        if state not in {"failed", "cancelled"}:
+            return
+        if getattr(card, "worker", None) is not worker:
+            return
+        if getattr(worker, "_history_terminal_recorded", False):
+            return
+        worker._history_terminal_recorded = True
+
+        main_app = self.main_app
+        history_manager = getattr(main_app, "history_manager", None)
+        if history_manager is None:
+            return
+
+        save_path = getattr(worker, "save_path", "") or getattr(card, "save_path", "")
+        url = getattr(card, "url", None) or getattr(worker, "url", "N/A")
+        title_label = getattr(card, "title_label", None)
+        title = getattr(title_label, "_full_text", None)
+        if title is None and title_label is not None:
+            title = title_label.text()
+        title = title or tr("unknown_title")
+        duration = getattr(card, "duration", "00:00")
+        media_type = getattr(card, "media_type", "video")
+        error_message = getattr(worker, "error_message", "") or ""
+
+        try:
+            size_bytes = (
+                os.path.getsize(save_path)
+                if save_path and os.path.isfile(save_path)
+                else 0
+            )
+            size_mb = size_bytes / (1024 * 1024)
+            size_text = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
+            thumbnail_path = self._save_completion_thumbnail(card, url)
+            row_id = history_manager.add_to_history(
+                title,
+                duration,
+                size_text,
+                url,
+                media_type,
+                thumb_path=thumbnail_path,
+                save_path=save_path,
+                status=state,
+                error_message=error_message,
+            )
+            history_page = getattr(main_app, "page_history", None)
+            if history_page is not None:
+                history_page.add_history_item(
+                    {
+                        "id": row_id,
+                        "title": title,
+                        "url": url,
+                        "type": media_type,
+                        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                        "thumb_path": thumbnail_path,
+                        "save_path": save_path,
+                        "duration": duration,
+                        "size": size_text,
+                        "status": state,
+                        "error_message": error_message,
+                    }
+                )
+        except Exception as error:
+            logger.warning("Error recording terminal download attempt: %s", error)
+
         """Run application side effects once for the card's current worker."""
         worker = getattr(card, "worker", None)
         if worker is None or getattr(worker, "_completion_recorded", False):
@@ -96,7 +179,7 @@ class DownloadController:
     def _record_completed_download(self, card, worker):
         """Persist completion details and notify the user outside the card widget."""
         main_app = self.main_app
-        save_path = getattr(card, "save_path", None) or getattr(worker, "save_path", "")
+        save_path = getattr(worker, "save_path", "") or getattr(card, "save_path", "")
         url = getattr(card, "url", None) or getattr(worker, "url", "N/A")
         title_label = getattr(card, "title_label", None)
         title = getattr(title_label, "_full_text", None)
@@ -144,6 +227,8 @@ class DownloadController:
                         "save_path": save_path,
                         "duration": duration,
                         "size": size_text,
+                        "status": "completed",
+                        "error_message": "",
                     }
                 )
 
@@ -212,4 +297,5 @@ class DownloadController:
             dict(download_options) if download_options is not None else None
         )
         card.attach_worker(worker)
+        self._connect_terminal_state_handling(card, worker)
         return worker

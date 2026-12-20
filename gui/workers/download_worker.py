@@ -85,6 +85,7 @@ class DownloadWorker(QThread):
         self._state_before_pause = None
         self._preserve_partial_files_on_cancel = False
         self.is_connection_error = False
+        self.error_message = ""
         self.last_update_time = 0
         self.last_percent = -1
         self.download_phase = 1
@@ -1093,6 +1094,7 @@ class DownloadWorker(QThread):
         self.status_signal.emit(status_str)
 
     def _handle_download_error(self, raw_err, err_msg):
+        self.error_message = err_msg or raw_err or ""
         err_lower = err_msg.lower()
         if os.path.exists(self.save_path):
             self.set_download_state(DownloadState.COMPLETED)

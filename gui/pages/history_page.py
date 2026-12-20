@@ -1,5 +1,6 @@
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -31,12 +32,20 @@ class HistoryPage(QWidget):
         main_layout.setContentsMargins(16, 8, 16, 12)
         main_layout.setSpacing(10)
 
+        search_row = QHBoxLayout()
+        self.history_filter_combo = QComboBox(self)
+        self.history_filter_combo.addItem(tr("filter_all"), "all")
+        self.history_filter_combo.addItem(tr("filter_completed"), "completed")
+        self.history_filter_combo.addItem(tr("filter_failed"), "failed")
+        self.history_filter_combo.currentIndexChanged.connect(self.load_history_ui)
         self.history_search = QLineEdit(self)
         self.history_search.setObjectName("HistorySearch")
         self.history_search.setClearButtonEnabled(True)
         self.history_search.setPlaceholderText(tr("search_history_placeholder"))
         self.history_search.textChanged.connect(self._apply_history_search)
-        main_layout.addWidget(self.history_search)
+        search_row.addWidget(self.history_filter_combo)
+        search_row.addWidget(self.history_search, 1)
+        main_layout.addLayout(search_row)
 
         # Selection Action Bar (Shown only in Selection Mode)
         self.selection_bar = QFrame()
@@ -142,6 +151,8 @@ class HistoryPage(QWidget):
             duration=item.get("duration", ""),
             size=item.get("size", ""),
             main_app=self.main_app,
+            status=item.get("status", "completed"),
+            error_message=item.get("error_message", ""),
         )
         if "id" in item:
             card.item_data["id"] = item["id"]
@@ -160,7 +171,9 @@ class HistoryPage(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-        history_data = self.main_app.history_manager.load_history()
+        history_data = self.main_app.history_manager.load_history(
+            status_filter=self.history_filter_combo.currentData() or "all"
+        )
         has_items = bool(history_data)
 
         if has_items:
@@ -206,17 +219,13 @@ class HistoryPage(QWidget):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_history_sub"))
 
     def add_history_item(self, item):
-        """Insert an already-persisted history item into the visible page."""
-        url = item.get("url", "")
-        media_type = item.get("type", "video")
-
-        # Replace an existing card with the same (url, media_type).
-        for existing_card in list(self.cards):
-            if existing_card.url == url and existing_card.media_type == media_type:
-                self.cards.remove(existing_card)
-                self.cards_layout.removeWidget(existing_card)
-                existing_card.deleteLater()
-                break
+        """Insert a newly persisted attempt without replacing earlier attempts."""
+        current_filter = self.history_filter_combo.currentData() or "all"
+        status = item.get("status", "completed")
+        if current_filter == "completed" and status != "completed":
+            return
+        if current_filter == "failed" and status not in {"failed", "cancelled"}:
+            return
 
         new_card = self._create_history_card(item)
         if self.selection_mode:
@@ -401,6 +410,12 @@ class HistoryPage(QWidget):
     def retranslate_ui(self):
         if hasattr(self, "history_search"):
             self.history_search.setPlaceholderText(tr("search_history_placeholder"))
+        if hasattr(self, "history_filter_combo"):
+            self.history_filter_combo.setItemText(0, tr("filter_all"))
+            self.history_filter_combo.setItemText(1, tr("filter_completed"))
+            self.history_filter_combo.setItemText(2, tr("filter_failed"))
+        for card in getattr(self, "cards", []):
+            card.retranslate_ui()
         if hasattr(self, "btn_select_all"):
             self.btn_select_all.setText(tr("btn_select_all"))
         if hasattr(self, "btn_cancel_selection"):

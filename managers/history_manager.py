@@ -40,17 +40,30 @@ class HistoryManager:
                         date TEXT,
                         thumb_path TEXT,
                         save_path TEXT,
-                        UNIQUE(url, type)
+                        status TEXT NOT NULL DEFAULT 'completed',
+                        error_message TEXT NOT NULL DEFAULT ''
                     )
                 """)
-                # Migrate legacy table if it had UNIQUE(url) only
                 cursor.execute(
                     "SELECT sql FROM sqlite_master WHERE type='table' AND name='downloads'"
                 )
-                row = cursor.fetchone()
-                if row and "url TEXT UNIQUE" in (row["sql"] or ""):
+                schema_row = cursor.fetchone()
+                table_sql = (schema_row["sql"] or "") if schema_row else ""
+                columns = {
+                    row["name"]
+                    for row in cursor.execute("PRAGMA table_info(downloads)").fetchall()
+                }
+                # Current releases used UNIQUE(url, type); older releases used UNIQUE(url).
+                # Rebuild once to add status columns and preserve every attempt independently.
+                needs_migration = (
+                    "status" not in columns
+                    or "error_message" not in columns
+                    or "UNIQUE" in table_sql.upper()
+                )
+                if needs_migration:
+                    cursor.execute("DROP TABLE IF EXISTS downloads_new")
                     cursor.execute("""
-                        CREATE TABLE IF NOT EXISTS downloads_new (
+                        CREATE TABLE downloads_new (
                             id INTEGER PRIMARY KEY AUTOINCREMENT,
                             url TEXT,
                             title TEXT,
@@ -60,13 +73,39 @@ class HistoryManager:
                             date TEXT,
                             thumb_path TEXT,
                             save_path TEXT,
-                            UNIQUE(url, type)
+                            status TEXT NOT NULL DEFAULT 'completed',
+                            error_message TEXT NOT NULL DEFAULT ''
                         )
                     """)
-                    cursor.execute("""
-                        INSERT OR REPLACE INTO downloads_new (id, url, title, duration, size, type, date, thumb_path, save_path)
-                        SELECT id, url, title, duration, size, type, date, thumb_path, save_path FROM downloads
-                    """)
+                    fields = (
+                        "id", "url", "title", "duration", "size", "type",
+                        "date", "thumb_path", "save_path", "status", "error_message",
+                    )
+                    fallbacks = {
+                        "id": "NULL",
+                        "url": "''",
+                        "title": "''",
+                        "duration": "''",
+                        "size": "''",
+                        "type": "''",
+                        "date": "''",
+                        "thumb_path": "''",
+                        "save_path": "''",
+                        "status": "'completed'",
+                        "error_message": "''",
+                    }
+                    expressions = []
+                    for field in fields:
+                        if field in columns:
+                            expressions.append(
+                                f"COALESCE({field}, {fallbacks[field]})"
+                            )
+                        else:
+                            expressions.append(fallbacks[field])
+                    cursor.execute(
+                        f"INSERT INTO downloads_new ({', '.join(fields)}) "
+                        f"SELECT {', '.join(expressions)} FROM downloads"
+                    )
                     cursor.execute("DROP TABLE downloads")
                     cursor.execute("ALTER TABLE downloads_new RENAME TO downloads")
 
@@ -87,9 +126,10 @@ class HistoryManager:
                         for entry in data:
                             cursor.execute(
                                 """
-                                INSERT OR REPLACE INTO downloads
-                                (url, title, duration, size, type, date, thumb_path, save_path)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                INSERT INTO downloads
+                                (url, title, duration, size, type, date, thumb_path, save_path,
+                                 status, error_message)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'completed', '')
                             """,
                                 (
                                     entry.get("url", ""),
@@ -113,13 +153,29 @@ class HistoryManager:
         except Exception as e:
             logger.error(f"Error migrating history JSON to SQLite: {e}")
 
-    def load_history(self, limit: int = 150) -> list[dict[str, Any]]:
-        """Loads recent download records from SQLite database."""
+    def load_history(
+        self,
+        limit: int = 150,
+        status_filter: str = "all",
+    ) -> list[dict[str, Any]]:
+        """Load the newest history records, optionally filtering by outcome."""
         try:
+            where_sql = ""
+            params: list[Any] = []
+            if status_filter == "completed":
+                where_sql = "WHERE status = ?"
+                params.append("completed")
+            elif status_filter == "failed":
+                where_sql = "WHERE status IN (?, ?)"
+                params.extend(("failed", "cancelled"))
+            params.append(int(limit))
             with closing(self._get_connection()) as conn:
                 with conn:
                     cursor = conn.cursor()
-                    cursor.execute("SELECT * FROM downloads ORDER BY id DESC LIMIT ?", (limit,))
+                    cursor.execute(
+                        f"SELECT * FROM downloads {where_sql} ORDER BY id DESC LIMIT ?",
+                        params,
+                    )
                     rows = cursor.fetchall()
                     return [dict(row) for row in rows]
         except Exception as e:
@@ -135,20 +191,27 @@ class HistoryManager:
         media_type: str,
         thumb_path: str = "",
         save_path: str = "",
+        status: str = "completed",
+        error_message: str = "",
     ) -> int | None:
-        """Inserts or updates a download history record."""
+        """Insert one download attempt into the persistent history."""
         date_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+        normalized_status = status if status in {"completed", "failed", "cancelled"} else "completed"
         try:
             with closing(self._get_connection()) as conn:
                 with conn:
                     cursor = conn.cursor()
                     cursor.execute(
                         """
-                        INSERT OR REPLACE INTO downloads
-                        (url, title, duration, size, type, date, thumb_path, save_path)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        INSERT INTO downloads
+                        (url, title, duration, size, type, date, thumb_path, save_path,
+                         status, error_message)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                        (url, title, duration, size, media_type, date_str, thumb_path, save_path),
+                        (
+                            url, title, duration, size, media_type, date_str,
+                            thumb_path, save_path, normalized_status, error_message or "",
+                        ),
                     )
                     return cursor.lastrowid
         except Exception as e:

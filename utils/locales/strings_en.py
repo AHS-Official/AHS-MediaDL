@@ -226,7 +226,11 @@ STRINGS = {
     "empty_downloads_title": "There are no downloads in this session",
     "empty_downloads_sub": "Use the Add New Download button in the sidebar to start a new download",
     "empty_history_title": "No Download History",
-    "empty_history_sub": "Completed downloads will appear here. Use Add New Download to get started.",
+    "empty_history_sub": "Completed, failed, and canceled download attempts appear here.",
+    "history_status_completed": "Completed",
+    "history_status_failed": "Failed",
+    "history_status_cancelled": "Canceled",
+    "history_unavailable_file": "This attempt has no completed file to play",
     "empty_home_title": "Ready to Download",
     "empty_home_sub": "Enter a video or playlist URL above to inspect and download.",
     # Subtitle Settings & Notifications

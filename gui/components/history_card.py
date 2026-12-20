@@ -45,6 +45,8 @@ class HistoryCard(QFrame):
         duration="",
         size="",
         main_app=None,
+        status="completed",
+        error_message="",
     ):
         super().__init__()
         self.url = url
@@ -53,6 +55,8 @@ class HistoryCard(QFrame):
         self.save_path = save_path
         self.duration = duration
         self.size = size
+        self.status = status if status in {"completed", "failed", "cancelled"} else "completed"
+        self.error_message = error_message or ""
         self.main_app = main_app
         self.theme_manager = getattr(main_app, "theme_manager", None)
         if self.theme_manager is None:
@@ -74,6 +78,8 @@ class HistoryCard(QFrame):
             "save_path": save_path,
             "duration": duration,
             "size": size,
+            "status": self.status,
+            "error_message": self.error_message,
         }
 
         self.setFrameShape(QFrame.Shape.StyledPanel)
@@ -205,6 +211,22 @@ class HistoryCard(QFrame):
             bullet_lbl.setStyleSheet("color: gray; font-size: 11px;")
             sub_layout.addWidget(bullet_lbl)
 
+        self.status_label = QLabel(tr(f"history_status_{self.status}"))
+        status_color = {
+            "completed": "#16a34a",
+            "failed": "#dc2626",
+            "cancelled": "#d97706",
+        }[self.status]
+        self.status_label.setStyleSheet(
+            f"color: {status_color}; font-size: 11px; font-weight: 600;"
+        )
+        self.status_label.setToolTip(self.error_message)
+        sub_layout.addWidget(self.status_label)
+
+        status_bullet = QLabel("•")
+        status_bullet.setStyleSheet("color: gray; font-size: 11px;")
+        sub_layout.addWidget(status_bullet)
+
         url_lbl = QLabel()
         safe_url = html.escape(url, quote=True)
         url_lbl.setText(
@@ -230,9 +252,13 @@ class HistoryCard(QFrame):
         self.btn_play.setIconSize(QSize(20, 20))
         self.btn_play.clicked.connect(self.action_open_file)
 
-        if not self.save_path or not os.path.exists(self.save_path):
+        if self.status != "completed" or not self.save_path or not os.path.exists(self.save_path):
             self.btn_play.setEnabled(False)
-            self.btn_play.setToolTip(tr("file_deleted_or_moved"))
+            self.btn_play.setToolTip(
+                tr("file_deleted_or_moved")
+                if self.status == "completed"
+                else tr("history_unavailable_file")
+            )
 
         layout.addWidget(self.btn_play)
         self.update_card_style()
@@ -247,6 +273,12 @@ class HistoryCard(QFrame):
             self.content_frame.setGeometry(self._current_x, 0, self.width(), self.height())
 
     def set_selection_mode(self, enabled):
+    def retranslate_ui(self):
+        """Refresh the visible history outcome label after a language change."""
+        if hasattr(self, "status_label"):
+            self.status_label.setText(tr(f"history_status_{self.status}"))
+            self.status_label.setToolTip(self.error_message)
+
         self.selection_mode = enabled
         if enabled:
             self.close_swipe(animated=False)
