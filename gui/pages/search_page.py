@@ -694,7 +694,7 @@ class SearchPage(QWidget):
             self._queue_advanced_jobs(
                 dialog.download_payload.get("jobs", []),
                 thumbnail_pixmap=pixmap if not pixmap.isNull() else None,
-                is_playlist=True,
+                is_playlist=not dialog.is_multi_url,
             )
         else:
             self._return_to_add_download_input()
@@ -711,7 +711,7 @@ class SearchPage(QWidget):
                 format_code=job["format_code"],
                 save_path=job["save_path"],
                 sub_lang=None,
-                is_playlist_sub=is_playlist,
+                is_playlist_sub=job.get("is_playlist_sub", is_playlist),
                 media_type=job["media_type"],
                 duration=job["duration"],
                 thumbnail_pixmap=thumbnail_pixmap,

@@ -26,7 +26,11 @@ from PySide6.QtWidgets import (
 
 from utils.formatting import clean_and_shorten_title, format_bytes
 from utils.locales import tr
-from utils.subtitles import get_full_language_name, resolve_best_subtitle
+from utils.subtitles import (
+    get_full_language_name,
+    resolve_best_subtitle,
+    resolve_preferred_subtitle_tracks,
+)
 
 
 class _OptionsDialog(QDialog):
@@ -576,6 +580,10 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.url = url
         self.entries = list(entries or [])
         self.extra_info = extra_info or {}
+        self.is_multi_url = any(entry.get("multi_url_item") for entry in self.entries)
+        self._multi_item_widgets = {}
+        self._multi_quality_heights = (None, 4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
+        self._multi_quality_sync = False
         self.downloaded_count = 0
         self._thumbnail_runnables = {}
         self._thumbnail_queue = []
@@ -608,6 +616,33 @@ class PlaylistOptionsDialog(_OptionsDialog):
             self.preset_combo.addItem(label, {"format_code": code, "mode": mode})
         layout.addWidget(self.preset_combo)
 
+        if self.is_multi_url:
+            self.preset_combo.hide()
+            multi_controls = QHBoxLayout()
+            self.platform_filter = QComboBox(page)
+            self.platform_filter.addItem(tr("multi_platform_all"), "")
+            platform_names = sorted({
+                str(entry.get("platform_name") or tr("multi_platform_unknown"))
+                for entry in self.entries
+            })
+            for platform_name in platform_names:
+                self.platform_filter.addItem(platform_name, platform_name)
+            self.platform_filter.currentIndexChanged.connect(
+                self._apply_multi_platform_filter
+            )
+            self.global_quality_combo = QComboBox(page)
+            for height in self._multi_quality_heights:
+                label = tr("adv_auto_best") if height is None else f"{height}p"
+                self.global_quality_combo.addItem(label, height)
+            self.global_quality_combo.currentIndexChanged.connect(
+                self._on_multi_global_quality_changed
+            )
+            multi_controls.addWidget(QLabel(tr("multi_platform_filter"), page))
+            multi_controls.addWidget(self.platform_filter, 1)
+            multi_controls.addWidget(QLabel(tr("multi_quality"), page))
+            multi_controls.addWidget(self.global_quality_combo, 1)
+            layout.addLayout(multi_controls)
+
         self.items_list = QListWidget(page)
         self.items_list.setUniformItemSizes(True)
         self.items_list.setIconSize(QSize(80, 45))
@@ -621,19 +656,98 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 original_index = int(original_index)
             except (TypeError, ValueError):
                 original_index = index
-            text = f"{original_index:02d}. {label}"
-            if details:
-                text += f"\n{details}"
-            item = QListWidgetItem(text, self.items_list)
-            item.setSizeHint(QSize(0, 68))
+
+            if not self.is_multi_url:
+                text = f"{original_index:02d}. {label}"
+                if details:
+                    text += f"\n{details}"
+                item = QListWidgetItem(text, self.items_list)
+                item.setSizeHint(QSize(0, 68))
+                item.setData(Qt.ItemDataRole.UserRole, index - 1)
+                item.setFlags(
+                    item.flags()
+                    | Qt.ItemFlag.ItemIsUserCheckable
+                    | Qt.ItemFlag.ItemIsEnabled
+                    | Qt.ItemFlag.ItemIsSelectable
+                )
+                item.setCheckState(Qt.CheckState.Checked)
+                continue
+
+            item = QListWidgetItem(self.items_list)
             item.setData(Qt.ItemDataRole.UserRole, index - 1)
+            item.setSizeHint(QSize(0, 82))
             item.setFlags(
                 item.flags()
                 | Qt.ItemFlag.ItemIsUserCheckable
                 | Qt.ItemFlag.ItemIsEnabled
                 | Qt.ItemFlag.ItemIsSelectable
             )
-            item.setCheckState(Qt.CheckState.Checked)
+            format_options = entry.get("format_options") or []
+            has_video = any(option.get("has_video") for option in format_options)
+            has_audio = any(option.get("has_audio") for option in format_options)
+            available = bool(entry.get("scan_success", True) and (has_video or has_audio))
+            if not available:
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
+                item.setCheckState(Qt.CheckState.Unchecked)
+            else:
+                item.setCheckState(Qt.CheckState.Checked)
+
+            row = QWidget(self.items_list)
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(4, 3, 4, 3)
+            row_layout.setSpacing(9)
+            thumb = QLabel(row)
+            thumb.setFixedSize(80, 45)
+            thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            thumb.setText("—")
+            thumb.setObjectName("MultiURLThumbnail")
+            row_layout.addWidget(thumb)
+
+            text_column = QVBoxLayout()
+            text_column.setContentsMargins(0, 0, 0, 0)
+            text_column.setSpacing(3)
+            title_label = QLabel(f"{original_index:02d}. {label}", row)
+            title_label.setWordWrap(True)
+            title_label.setToolTip(str(entry.get("url") or ""))
+            text_column.addWidget(title_label)
+            meta_parts = [
+                str(entry.get("platform_name") or tr("multi_platform_unknown")),
+                str(uploader),
+                duration,
+            ]
+            meta_parts = [part for part in meta_parts if part]
+            meta_label = QLabel(" · ".join(meta_parts), row)
+            meta_label.setObjectName("MultiURLMetadata")
+            meta_label.setWordWrap(True)
+            text_column.addWidget(meta_label)
+            if not available:
+                error = str(entry.get("scan_error") or tr("multi_scan_error"))
+                error_label = QLabel(error[:180], row)
+                error_label.setObjectName("MultiURLError")
+                error_label.setWordWrap(True)
+                text_column.addWidget(error_label)
+            row_layout.addLayout(text_column, 1)
+
+            quality_combo = QComboBox(row)
+            quality_combo.setMinimumWidth(92)
+            if has_video:
+                for height in self._multi_quality_heights:
+                    option_label = tr("adv_auto_best") if height is None else f"{height}p"
+                    quality_combo.addItem(option_label, height)
+                quality_combo.currentIndexChanged.connect(
+                    lambda _index, row_index=index - 1:
+                        self._on_multi_item_quality_changed(row_index)
+                )
+            else:
+                quality_combo.addItem(tr("multi_audio_only"), None)
+                quality_combo.setEnabled(False)
+            row_layout.addWidget(quality_combo)
+            self._multi_item_widgets[index - 1] = {
+                "quality": quality_combo,
+                "thumbnail": thumb,
+            }
+            self.items_list.setItemWidget(item, row)
+
         layout.addWidget(self.items_list, 1)
         self.select_all_button.clicked.connect(
             lambda: self._set_all_items(Qt.CheckState.Checked)
@@ -675,7 +789,13 @@ class PlaylistOptionsDialog(_OptionsDialog):
             Qt.AspectRatioMode.KeepAspectRatioByExpanding,
             Qt.TransformationMode.SmoothTransformation,
         )
-        self.items_list.item(index).setIcon(QIcon(icon_pixmap))
+        if self.is_multi_url:
+            widgets = self._multi_item_widgets.get(index)
+            if widgets and widgets.get("thumbnail"):
+                widgets["thumbnail"].setPixmap(icon_pixmap)
+                widgets["thumbnail"].setText("")
+        else:
+            self.items_list.item(index).setIcon(QIcon(icon_pixmap))
 
     def _on_playlist_item_thumbnail_finished(self, index):
         self._thumbnail_runnables.pop(index, None)
@@ -684,9 +804,51 @@ class PlaylistOptionsDialog(_OptionsDialog):
     def _set_all_items(self, state):
         self.items_list.blockSignals(True)
         for index in range(self.items_list.count()):
-            self.items_list.item(index).setCheckState(state)
+            item = self.items_list.item(index)
+            if not (item.flags() & Qt.ItemFlag.ItemIsEnabled):
+                continue
+            item.setCheckState(state)
         self.items_list.blockSignals(False)
         self._update_selected_count()
+
+    def _on_multi_global_quality_changed(self, *_args):
+        if not self.is_multi_url or self._multi_quality_sync:
+            return
+        height = self.global_quality_combo.currentData()
+        self._multi_quality_sync = True
+        try:
+            for index, entry in enumerate(self.entries):
+                if entry.get("multi_quality_override"):
+                    continue
+                entry["multi_quality_height"] = height
+                widgets = self._multi_item_widgets.get(index)
+                combo = widgets.get("quality") if widgets else None
+                if combo is not None and combo.isEnabled():
+                    combo.blockSignals(True)
+                    combo.setCurrentIndex(combo.findData(height))
+                    combo.blockSignals(False)
+        finally:
+            self._multi_quality_sync = False
+
+    def _on_multi_item_quality_changed(self, item_index):
+        if self._multi_quality_sync or not 0 <= item_index < len(self.entries):
+            return
+        entry = self.entries[item_index]
+        widgets = self._multi_item_widgets.get(item_index)
+        combo = widgets.get("quality") if widgets else None
+        if combo is None:
+            return
+        entry["multi_quality_override"] = True
+        entry["multi_quality_height"] = combo.currentData()
+
+    def _apply_multi_platform_filter(self, *_args):
+        if not self.is_multi_url or not hasattr(self, "platform_filter"):
+            return
+        selected = self.platform_filter.currentData() or ""
+        for index, entry in enumerate(self.entries):
+            item = self.items_list.item(index)
+            platform_name = str(entry.get("platform_name") or tr("multi_platform_unknown"))
+            item.setHidden(bool(selected and selected != platform_name))
 
     def _update_selected_count(self, *_args):
         selected = sum(
@@ -797,7 +959,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.embed_thumbnail.setChecked(True)
 
         self.create_playlist_folder = QCheckBox(tr("adv_create_playlist_folder"), page)
-        self.create_playlist_folder.setChecked(True)
+        self.create_playlist_folder.setChecked(not self.is_multi_url)
         self.folder_name = QLineEdit(clean_and_shorten_title(self.media_title), page)
         self.number_items = QCheckBox(tr("adv_number_items"), page)
         self.number_items.setChecked(True)
@@ -821,6 +983,109 @@ class PlaylistOptionsDialog(_OptionsDialog):
 
         self.create_playlist_folder.toggled.connect(self.folder_name.setEnabled)
         self.tabs.addTab(page, tr("adv_tab_advanced"))
+
+    def _multi_url_subtitle_tracks(self, info, *, is_audio):
+        if is_audio or not self.playlist_subtitles_enabled.isChecked():
+            return []
+        subtitles_dict = {}
+        for language in (info.get("subtitles") or {}):
+            if "live_chat" not in language.lower() and "chat" not in language.lower():
+                subtitles_dict[language] = {"type": "Manual", "code": language}
+        for language in (info.get("automatic_captions") or {}):
+            if (
+                language not in subtitles_dict
+                and "live_chat" not in language.lower()
+                and "chat" not in language.lower()
+            ):
+                subtitles_dict[language] = {"type": "Auto", "code": language}
+        return resolve_preferred_subtitle_tracks(
+            subtitles_dict,
+            primary_lang=self.primary_language.text().strip() or "ar",
+            secondary_lang=self.secondary_language.text().strip() or "en",
+            download_both=self.download_both.isChecked(),
+            fallback_enabled=self.allow_any_language.isChecked(),
+        )
+
+    def _build_multi_url_jobs(self, selected_indexes, target_directory):
+        options_base = {
+            "subtitle_format": "srt",
+            "video_container": self.video_container.currentData(),
+            "audio_format": self.audio_container.currentData(),
+            "embed_subtitles": self.embed_subtitles.isChecked(),
+            "autoplay_subtitles": self.autoplay_subtitles.isChecked(),
+            "external_subtitle_format": self.external_subtitle_format.currentData(),
+            "audio_subtitle_format": self.audio_subtitle_format.currentData(),
+            "embed_metadata": self.embed_metadata.isChecked(),
+            "embed_thumbnail": self.embed_thumbnail.isChecked(),
+            "multi_url": True,
+        }
+        jobs = []
+        reserved_paths = set()
+        for entry_index in selected_indexes:
+            entry = self.entries[entry_index]
+            info = entry.get("info") if isinstance(entry.get("info"), dict) else {}
+            format_options = entry.get("format_options") or []
+            has_video = any(option.get("has_video") for option in format_options)
+            has_audio = any(option.get("has_audio") for option in format_options)
+            if not has_video and not has_audio:
+                continue
+
+            is_audio = not has_video
+            if is_audio:
+                format_code = "audio:bestaudio:m4a:128"
+                format_label = tr("adv_best_audio")
+                extension = self.audio_container.currentData()
+                media_type = "audio"
+            else:
+                requested_height = entry.get("multi_quality_height")
+                if requested_height is None:
+                    format_code = "bestvideo+bestaudio/best"
+                    format_label = tr("adv_auto_best")
+                else:
+                    format_code = (
+                        f"bestvideo[height<={int(requested_height)}]+bestaudio/"
+                        f"best[height<={int(requested_height)}]/best"
+                    )
+                    format_label = f"{int(requested_height)}p"
+                extension = self.video_container.currentData()
+                media_type = "video"
+
+            original_index = entry.get("original_index") or entry_index + 1
+            try:
+                original_index = int(original_index)
+            except (TypeError, ValueError):
+                original_index = entry_index + 1
+            title = clean_and_shorten_title(entry.get("title") or tr("unknown_title"))
+            if self.number_items.isChecked():
+                filename = f"{original_index:02d}. {title}.{extension}"
+            else:
+                filename = f"{title}.{extension}"
+            save_path = self._unique_path(target_directory, filename, reserved_paths)
+            reserved_paths.add(save_path)
+
+            options = dict(options_base)
+            options["subtitle_tracks"] = self._multi_url_subtitle_tracks(
+                info, is_audio=is_audio
+            )
+            options["source_platform"] = entry.get("platform_name", "")
+            options["requested_multi_height"] = entry.get("multi_quality_height")
+            options["output_kind"] = media_type
+            jobs.append(
+                {
+                    "url": entry.get("url") or info.get("webpage_url") or "",
+                    "title": filename.rsplit(".", 1)[0],
+                    "format_code": format_code,
+                    "format_label": format_label,
+                    "save_path": save_path,
+                    "download_options": options,
+                    "media_type": media_type,
+                    "duration": self._format_duration(entry.get("duration"))
+                    or tr("playlist_item_duration"),
+                    "thumbnail_url": entry.get("thumbnail") or info.get("thumbnail"),
+                    "is_playlist_sub": False,
+                }
+            )
+        return jobs
 
     def _submit(self):
         selected_indexes = [
@@ -847,6 +1112,21 @@ class PlaylistOptionsDialog(_OptionsDialog):
             os.makedirs(target_directory, exist_ok=True)
         except OSError as error:
             self._warn(str(error))
+            return
+
+        if self.is_multi_url:
+            jobs = self._build_multi_url_jobs(selected_indexes, target_directory)
+            if not jobs:
+                self._warn(tr("multi_url_no_selected_downloads"))
+                self.tabs.setCurrentIndex(0)
+                return
+            self.download_payload = {
+                "jobs": jobs,
+                "playlist_title": self.media_title,
+                "subtitle_enabled": self.playlist_subtitles_enabled.isChecked(),
+                "multi_url": True,
+            }
+            self.accept()
             return
 
         preset = self.preset_combo.currentData()

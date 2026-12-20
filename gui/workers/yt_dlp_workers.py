@@ -4,15 +4,7 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
-from PySide6.QtCore import (
-    QMutex,
-    QMutexLocker,
-    QObject,
-    QRunnable,
-    QThread,
-    QThreadPool,
-    Signal,
-)
+from PySide6.QtCore import QObject, QRunnable, QThread, Signal
 
 from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_json_stream
 from utils.formatting import format_bytes, get_video_resolution_label
@@ -301,49 +293,69 @@ class InspectWorker(QThread):
         show_thumbnails = self.settings.get("show_thumbnails", True)
 
         if isinstance(self.url, list):
+            from services.multi_url_service import MultiURLScanService, parse_multi_urls
+
             title = tr("packages_title")
-            total = len(self.url)
-            if total == 0:
+            urls = parse_multi_urls(self.url)
+            if not urls:
                 self.playlist_signal.emit(title, b"", [])
                 return
-            results = [None] * total
-            completed = 0
-            mutex = QMutex()
 
-            def on_inspect_complete(index, video_id, video_title, clean_url, duration=None):
-                nonlocal completed
+            try:
+                results = MultiURLScanService(self.settings).scan_many(
+                    urls,
+                    cancel_check=lambda: self._is_cancelled,
+                )
+            except Exception as error:
+                if not self._is_cancelled:
+                    self.error_signal.emit(str(error))
+                return
+
+            if self._is_cancelled:
+                return
+
+            entries = []
+            for result in results:
                 if self._is_cancelled:
                     return
-                with QMutexLocker(mutex):
-                    if self._is_cancelled:
-                        return
-                    results[index] = {
-                        "id": video_id,
-                        "title": video_title,
-                        "url": clean_url,
-                        "duration": duration,
+                info = dict(result.info or {})
+                format_options = self.normalize_format_options(info.get("formats") or [])
+                has_video = any(item.get("has_video") for item in format_options)
+                has_audio = any(item.get("has_audio") for item in format_options)
+                thumbnail = info.get("thumbnail")
+                if not thumbnail and info.get("thumbnails"):
+                    last_thumbnail = info["thumbnails"][-1]
+                    if isinstance(last_thumbnail, dict):
+                        thumbnail = last_thumbnail.get("url")
+
+                scan_success = bool(result.success and (has_video or has_audio))
+                scan_error = result.error
+                if result.success and not scan_success:
+                    scan_error = tr("multi_url_no_formats")
+
+                entries.append(
+                    {
+                        "id": info.get("id"),
+                        "title": str(info.get("title") or result.url),
+                        "url": str(info.get("webpage_url") or result.url),
+                        "original_index": result.index + 1,
+                        "thumbnail": thumbnail,
+                        "duration": info.get("duration"),
+                        "view_count": info.get("view_count"),
+                        "upload_date": info.get("upload_date") or info.get("release_date"),
+                        "uploader": info.get("uploader") or info.get("channel") or "",
+                        "platform_key": result.platform_key,
+                        "platform_name": result.platform_name,
+                        "format_options": format_options,
+                        "info": info,
+                        "multi_url_item": True,
+                        "scan_success": scan_success,
+                        "scan_error": scan_error,
                     }
-                    completed += 1
-                    should_emit = completed == total
-                if should_emit and not self._is_cancelled:
-                    self.playlist_signal.emit(title, b"", [r for r in results if r is not None])
-
-            pool = QThreadPool()
-            pool.setMaxThreadCount(8)
-
-            def cancel_check() -> bool:
-                return self._is_cancelled
-
-            for i, item_url in enumerate(self.url):
-                runnable = SingleInspectRunnable(
-                    i,
-                    item_url,
-                    on_inspect_complete,
-                    cancel_check=cancel_check,
-                    settings=self.settings,
                 )
-                pool.start(runnable)
-            pool.waitForDone()
+
+            if not self._is_cancelled:
+                self.playlist_signal.emit(title, b"", entries)
             return
 
         limit = self.settings.get("mix_playlist_limit", 50)
