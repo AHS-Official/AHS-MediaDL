@@ -386,7 +386,7 @@ class DownloadWorker(QThread):
             if not playlist_policy.get("enabled", True):
                 self.download_options["subtitle_tracks"] = []
                 self.sub_lang = None
-                self.subtitle_status = "unavailable"
+                self.subtitle_status = None
                 return
 
             self.subtitle_status = "unavailable"

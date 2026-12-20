@@ -70,6 +70,8 @@ class SearchPage(QWidget):
         )
         self._current_mode = "idle"  # idle | url | search
         self._quick_download_request = None
+        self._last_inspect_thumbnail_data = b""
+        self._active_advanced_options_dialog = None
         self.initUI()
 
     # ──────────────────────────────── UI ─────────────────────────────────────
@@ -557,6 +559,7 @@ class SearchPage(QWidget):
                 url = url.split("&")[0]
 
         self.cancel_active_workers()
+        self._last_inspect_thumbnail_data = b""
         self.url_input.blockSignals(True)
         self.url_input.setText(url)
         self.url_input.blockSignals(False)
@@ -641,21 +644,27 @@ class SearchPage(QWidget):
     def _open_advanced_single_dialog(
         self, title, duration, image_data, format_list, subtitles, extra_info
     ):
+        thumbnail_data = image_data or self._last_inspect_thumbnail_data
         dialog = FormatOptionsDialog(
             self.main_app,
             self.url_input.text().strip(),
             title,
             duration,
-            image_data,
+            thumbnail_data,
             extra_info.get("format_options", []),
             subtitles,
             extra_info,
             parent=self.window(),
         )
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.download_payload:
+        self._active_advanced_options_dialog = dialog
+        try:
+            dialog_result = dialog.exec()
+        finally:
+            self._active_advanced_options_dialog = None
+        if dialog_result == QDialog.DialogCode.Accepted and dialog.download_payload:
             pixmap = QPixmap()
-            if image_data:
-                pixmap.loadFromData(image_data)
+            if thumbnail_data:
+                pixmap.loadFromData(thumbnail_data)
             self._queue_advanced_jobs(
                 [dialog.download_payload],
                 thumbnail_pixmap=pixmap if not pixmap.isNull() else None,
@@ -664,18 +673,24 @@ class SearchPage(QWidget):
             self._return_to_add_download_input()
 
     def _open_advanced_playlist_dialog(self, title, image_data, entries):
+        thumbnail_data = image_data or self._last_inspect_thumbnail_data
         dialog = PlaylistOptionsDialog(
             self.main_app,
             self.url_input.text().strip(),
             title,
-            image_data,
+            thumbnail_data,
             entries,
             parent=self.window(),
         )
-        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.download_payload:
+        self._active_advanced_options_dialog = dialog
+        try:
+            dialog_result = dialog.exec()
+        finally:
+            self._active_advanced_options_dialog = None
+        if dialog_result == QDialog.DialogCode.Accepted and dialog.download_payload:
             pixmap = QPixmap()
-            if image_data:
-                pixmap.loadFromData(image_data)
+            if thumbnail_data:
+                pixmap.loadFromData(thumbnail_data)
             self._queue_advanced_jobs(
                 dialog.download_payload.get("jobs", []),
                 thumbnail_pixmap=pixmap if not pixmap.isNull() else None,
@@ -713,8 +728,19 @@ class SearchPage(QWidget):
 
     def on_inspect_thumbnail_loaded(self, data):
         if data:
+            self._last_inspect_thumbnail_data = data
             pixmap = QPixmap()
             if pixmap.loadFromData(data):
+                active_dialog = self._active_advanced_options_dialog
+                if active_dialog is not None and hasattr(active_dialog, "thumbnail_label"):
+                    active_dialog.thumbnail_label.setPixmap(
+                        pixmap.scaled(
+                            144,
+                            81,
+                            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                            Qt.TransformationMode.SmoothTransformation,
+                        )
+                    )
                 if self.is_playlist_mode:
                     self.current_pl_image = data
                     self.playlist_widget.set_playlist_thumbnail(pixmap)
@@ -881,6 +907,7 @@ class SearchPage(QWidget):
 
     def inspect_custom_links(self, urls):
         self.cancel_active_workers()
+        self._last_inspect_thumbnail_data = b""
 
         self.title_label.setText(tr("searching"))
         self.duration_label.setText("")

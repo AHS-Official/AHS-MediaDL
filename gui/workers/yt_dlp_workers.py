@@ -422,6 +422,9 @@ class InspectWorker(QThread):
                         "title": video_title,
                         "url": item.get("url")
                         or f"https://www.youtube.com/watch?v={item.get('id')}",
+                        "original_index": item.get("playlist_index")
+                        or item.get("playlist_autonumber")
+                        or len(stream_state["entries"]) + 1,
                         "thumbnail": item.get("thumbnail"),
                         "duration": item.get("duration"),
                         "view_count": item.get("view_count"),
@@ -510,7 +513,7 @@ class InspectWorker(QThread):
                     title = info.get("title", "Unknown Playlist")
                     playlist_uploader = info.get("uploader") or info.get("channel") or ""
                     entries = []
-                    for entry in info.get("entries", []):
+                    for entry_index, entry in enumerate(info.get("entries", []), start=1):
                         if not entry:
                             continue
                         video_title = entry.get("title", "")
@@ -528,6 +531,7 @@ class InspectWorker(QThread):
                                 "title": video_title,
                                 "url": entry.get("url")
                                 or f"https://www.youtube.com/watch?v={entry.get('id')}",
+                                "original_index": entry.get("playlist_index") or entry_index,
                                 "thumbnail": entry.get("thumbnail"),
                                 "duration": entry.get("duration"),
                                 "view_count": entry.get("view_count"),

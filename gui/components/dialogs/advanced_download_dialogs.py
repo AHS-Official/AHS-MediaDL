@@ -2,8 +2,8 @@
 
 import os
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QSize, Qt, QThreadPool
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -164,11 +164,12 @@ class _OptionsDialog(QDialog):
             line_edit.setText(directory)
 
     @staticmethod
-    def _unique_path(directory, filename):
+    def _unique_path(directory, filename, reserved_paths=None):
         base_name, extension = os.path.splitext(filename)
         candidate = os.path.join(directory, filename)
         counter = 1
-        while os.path.exists(candidate):
+        reserved_paths = reserved_paths or set()
+        while os.path.exists(candidate) or candidate in reserved_paths:
             candidate = os.path.join(directory, f"{base_name}_{counter}{extension}")
             counter += 1
         return candidate
@@ -554,6 +555,9 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.entries = list(entries or [])
         self.extra_info = extra_info or {}
         self.downloaded_count = 0
+        self._thumbnail_runnables = {}
+        self._thumbnail_queue = []
+        self._thumbnail_limit = 4
         meta = [tr("adv_playlist_items_count").format(count=len(self.entries))]
         self.subtitle_label.setText(" · ".join(meta))
 
@@ -584,15 +588,22 @@ class PlaylistOptionsDialog(_OptionsDialog):
 
         self.items_list = QListWidget(page)
         self.items_list.setUniformItemSizes(True)
+        self.items_list.setIconSize(QSize(80, 45))
         for index, entry in enumerate(self.entries, start=1):
             label = entry.get("title") or entry.get("url") or tr("unknown_title")
             uploader = entry.get("uploader") or ""
             duration = self._format_duration(entry.get("duration"))
             details = " · ".join(value for value in (uploader, duration) if value)
-            text = f"{index:02d}. {label}"
+            original_index = entry.get("original_index") or index
+            try:
+                original_index = int(original_index)
+            except (TypeError, ValueError):
+                original_index = index
+            text = f"{original_index:02d}. {label}"
             if details:
                 text += f"\n{details}"
             item = QListWidgetItem(text, self.items_list)
+            item.setSizeHint(QSize(0, 68))
             item.setData(Qt.ItemDataRole.UserRole, index - 1)
             item.setFlags(
                 item.flags()
@@ -611,6 +622,42 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.items_list.itemChanged.connect(self._update_selected_count)
         self._update_selected_count()
         self.tabs.addTab(page, tr("adv_tab_items"))
+        if self.main_app.settings_manager.get("show_thumbnails", True):
+            self._thumbnail_queue = list(range(len(self.entries)))
+            self._start_next_playlist_thumbnails()
+
+    def _start_next_playlist_thumbnails(self):
+        from gui.workers.yt_dlp_workers import ThumbnailRunnable
+
+        while self._thumbnail_queue and len(self._thumbnail_runnables) < self._thumbnail_limit:
+            index = self._thumbnail_queue.pop(0)
+            entry = self.entries[index]
+            thumbnail = entry.get("thumbnail") or entry.get("id")
+            if not thumbnail:
+                continue
+            runnable = ThumbnailRunnable(index, thumbnail)
+            runnable.signals.thumb_loaded.connect(self._on_playlist_item_thumbnail_loaded)
+            runnable.signals.thumb_finished.connect(self._on_playlist_item_thumbnail_finished)
+            self._thumbnail_runnables[index] = runnable
+            QThreadPool.globalInstance().start(runnable)
+
+    def _on_playlist_item_thumbnail_loaded(self, index, data):
+        if not data or not 0 <= index < self.items_list.count():
+            return
+        pixmap = QPixmap()
+        if not pixmap.loadFromData(data):
+            return
+        icon_pixmap = pixmap.scaled(
+            80,
+            45,
+            Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self.items_list.item(index).setIcon(QIcon(icon_pixmap))
+
+    def _on_playlist_item_thumbnail_finished(self, index):
+        self._thumbnail_runnables.pop(index, None)
+        self._start_next_playlist_thumbnails()
 
     def _set_all_items(self, state):
         self.items_list.blockSignals(True)
@@ -808,6 +855,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         }
 
         jobs = []
+        reserved_paths = set()
         for entry_index in selected_indexes:
             entry = self.entries[entry_index]
             title = clean_and_shorten_title(entry.get("title") or tr("unknown_title"))
@@ -819,7 +867,8 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 filename = f"{number:02d}. {title}.{extension}"
             else:
                 filename = f"{title}.{extension}"
-            save_path = self._unique_path(target_directory, filename)
+            save_path = self._unique_path(target_directory, filename, reserved_paths)
+            reserved_paths.add(save_path)
             jobs.append(
                 {
                     "url": entry.get("url") or self.url,
