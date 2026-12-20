@@ -81,7 +81,7 @@ def create_linux_desktop_entry(theme_manager=None):
 
         icon_path = update_linux_desktop_icon(theme_manager) if theme_manager is not None else None
         if not icon_path:
-            icon_path = resource_path(os.path.join("assets", "com.ahs.mediadl.svg"))
+            icon_path = resource_path(os.path.join("assets", "Icon.svg"))
         script_path = os.path.abspath(sys.argv[0])
 
         content = f"""[Desktop Entry]
@@ -248,7 +248,7 @@ def update_startup_shortcut(enabled):
                 app_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
                 icon_path = _linux_user_icon_path()
                 if not os.path.isfile(icon_path):
-                    icon_path = resource_path(os.path.join("assets", "com.ahs.mediadl.svg"))
+                    icon_path = resource_path(os.path.join("assets", "Icon.svg"))
                 script_path = os.path.abspath(os.path.join(app_dir, "main.py"))
 
                 content = f"""[Desktop Entry]
