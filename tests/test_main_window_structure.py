@@ -80,6 +80,41 @@ class TestMainWindowStructure(unittest.TestCase):
         }
         self._assert_delegates(expected)
 
+    def test_sidebar_is_fixed_and_uses_two_navigation_group_separators(self):
+        init_ui = _find_method(self.main_class, "initUI")
+        fixed_width_calls = [
+            node
+            for node in ast.walk(init_ui)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "setFixedWidth"
+            and isinstance(node.func.value, ast.Attribute)
+            and isinstance(node.func.value.value, ast.Name)
+            and node.func.value.value.id == "self"
+            and node.func.value.attr == "sidebar"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and node.args[0].value == 215
+        ]
+        self.assertEqual(len(fixed_width_calls), 1)
+
+        separator_calls = [
+            node
+            for node in ast.walk(init_ui)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "setObjectName"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and node.args[0].value == "SidebarSeparator"
+        ]
+        self.assertEqual(len(separator_calls), 1)  # One factory creates both instances.
+        attributes = {
+            node.attr for node in ast.walk(init_ui) if isinstance(node, ast.Attribute)
+        }
+        self.assertNotIn("btn_menu", attributes)
+        self.assertNotIn("sidebar_expanded", attributes)
+
     def test_init_ui_installs_tray_and_progress_controllers(self):
         init_ui = _find_method(self.main_class, "initUI")
         calls = {
