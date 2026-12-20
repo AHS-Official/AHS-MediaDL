@@ -51,9 +51,7 @@ def test_ytdlp_cli_args_uses_injected_cookie_settings():
 
     assert args[0:2] == ["--no-colors", "--no-warnings"]
     assert args[2:4] == ["--cookies-from-browser", "chrome"]
-    assert args[-3:-1] == ["--proxy", "http://127.0.0.1:8080"] or [
-        "--proxy", "http://127.0.0.1:8080"
-    ] in [args[index:index + 2] for index in range(len(args) - 1)]
+    assert args[args.index("--proxy") + 1] == "http://127.0.0.1:8080"
 
 
 
