@@ -184,9 +184,13 @@ class HistoryPage(QWidget):
             title = str(card.item_data.get("title") or card.title_label.text())
             visible = not query or query in title.casefold()
             card.setVisible(visible)
+            if not visible and self.selection_mode and card.is_selected():
+                card.set_selected(False)
             visible_count += int(visible)
 
         has_history = bool(self.cards)
+        if self.selection_mode:
+            self.update_selection_bar_ui()
         has_visible = visible_count > 0
         self.scroll_area.setVisible(has_visible)
         self.empty_state_widget.setVisible(not has_visible)
