@@ -350,7 +350,6 @@ STRINGS = {
     "playlist_large_warning": "This playlist contains {count} items.\nProcessing a playlist this large may impact performance or take a long time.\n\nDo you want to continue?",
     "videos_plural": "Videos",
     # Centralized labels for media metadata and empty states
-    "sidebar_toggle_tooltip": "AHS-MediaDL — Click to toggle sidebar",
     "font_system_default": "System Default",
     "lrc_format_label": "LRC (Lyrics)",
     "text_files_filter": "Text Files",
