@@ -102,6 +102,10 @@ class TestAudioLyrics(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             audio = Path(tmp) / "track.mp3"
             audio.write_bytes(b"audio")
+            (Path(tmp) / "track.ar.lrc").write_text(
+                "[00:00.10] lyric\n",
+                encoding="utf-8",
+            )
             options = {
                 "audio_format": "mp3",
                 "embed_audio_lyrics": True,
