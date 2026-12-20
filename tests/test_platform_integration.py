@@ -81,23 +81,25 @@ class TestLinuxStartupIntegration(unittest.TestCase):
         self.assertIn(f"Icon={icon_path}", desktop_path.read_text(encoding="utf-8"))
 
         root = ET.parse(icon_path).getroot()
-        stops = {
-            element.get("id"): element
-            for element in root.iter()
-            if element.tag.endswith("stop")
-        }
-        self.assertEqual(stops["bg-accent-start"].get("stop-color"), "#8b5cf6")
-        self.assertEqual(stops["bg-accent-end"].get("stop-color"), "#4c1d95")
+        background = next(
+            element for element in root.iter()
+            if element.tag.endswith("linearGradient") and element.get("id") == "bgGrad"
+        )
+        stops = [element for element in background if element.tag.endswith("stop")]
+        self.assertEqual(stops[0].get("stop-color"), "#8b5cf6")
+        self.assertEqual(stops[-1].get("stop-color"), "#4c1d95")
 
         platform_integration.update_linux_desktop_icon(FakeThemeManager("#10b981", "#064e3b"))
         updated_root = ET.parse(icon_path).getroot()
-        updated_stops = {
-            element.get("id"): element
-            for element in updated_root.iter()
-            if element.tag.endswith("stop")
-        }
-        self.assertEqual(updated_stops["bg-accent-start"].get("stop-color"), "#10b981")
-        self.assertEqual(updated_stops["bg-accent-end"].get("stop-color"), "#064e3b")
+        updated_background = next(
+            element for element in updated_root.iter()
+            if element.tag.endswith("linearGradient") and element.get("id") == "bgGrad"
+        )
+        updated_stops = [
+            element for element in updated_background if element.tag.endswith("stop")
+        ]
+        self.assertEqual(updated_stops[0].get("stop-color"), "#10b981")
+        self.assertEqual(updated_stops[-1].get("stop-color"), "#064e3b")
 
 
 if __name__ == "__main__":
