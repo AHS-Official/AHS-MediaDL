@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from gui.icons import get_app_icon, get_colored_icon, get_masked_app_icon
 from utils.logger import logger
+from utils.theme import hex_to_rgb
 
 
 class MainWindowAppearanceController:
@@ -55,6 +56,24 @@ class MainWindowAppearanceController:
                 background-color: {accent};
             }}
             """
+        )
+
+    @staticmethod
+    def _refresh_top_header_style(window):
+        """Keep the main header divider aligned with the selected accent color."""
+        header = getattr(window, "top_header_bar", None)
+        if header is None:
+            return
+
+        red, green, blue = hex_to_rgb(window.theme_manager.get_accent_hex())
+        opacity = 0.22 if window.theme_manager.is_dark() else 0.28
+        header.setStyleSheet(
+            f\"\"\"
+            QWidget#TopHeaderBar {{
+                background: transparent;
+                border-bottom: 1px solid rgba({red}, {green}, {blue}, {opacity});
+            }}
+            \"\"\"
         )
 
     @staticmethod
