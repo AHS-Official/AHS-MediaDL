@@ -94,7 +94,11 @@ class TestAudioLyrics(unittest.TestCase):
             sidecar = Path(tmp) / "track.en.lrc"
             sidecar.write_text("[00:00.10] line\n", encoding="utf-8")
 
-            with mock.patch("core.audio_lyrics._embed_mp3", side_effect=OSError("tag write failed")):
+            failing_embedder = mock.Mock(side_effect=OSError("tag write failed"))
+            with mock.patch.dict(
+                "core.audio_lyrics._EMBEDDERS",
+                {".mp3": failing_embedder},
+            ):
                 self.assertFalse(process_audio_lyrics(audio))
             self.assertTrue(sidecar.exists())
 
