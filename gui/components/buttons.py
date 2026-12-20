@@ -1,11 +1,11 @@
 from PySide6.QtCore import (
+    Property,
     QPropertyAnimation,
     QRect,
     QRectF,
     QSize,
     Qt,
     QTimer,
-    Property,
 )
 from PySide6.QtGui import QBrush, QColor, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (
