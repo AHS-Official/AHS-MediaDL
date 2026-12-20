@@ -163,6 +163,18 @@ class SettingsPage(QWidget):
                     "path_label",
                     "path_combo",
                     "btn_browse_path",
+                    "separate_audio_dir_cb",
+                    "audio_output_dir_label",
+                    "audio_output_dir_input",
+                    "btn_browse_audio_dir",
+                    "filename_template_label",
+                    "filename_template_input",
+                    "create_playlist_folder_cb",
+                    "number_playlist_items_cb",
+                    "default_preset_label",
+                    "default_preset_combo",
+                    "concurrent_fragments_label",
+                    "concurrent_fragments_spin",
                     "concurrent_label",
                     "concurrent_combo",
                     "concurrent_spin",
@@ -243,12 +255,14 @@ class SettingsPage(QWidget):
         self.auto_collect_cb.toggled.connect(self.save_general_settings)
         self.section_downloads.settings_changed.connect(self.save_downloads_settings)
         self.section_downloads.browse_path_requested.connect(self.choose_folder_dialog_action)
+        self.section_downloads.browse_audio_path_requested.connect(self.choose_audio_folder_dialog_action)
         self.section_downloads.speed_unit_toggle_requested.connect(self.toggle_speed_unit_action)
         self.section_downloads.browse_cookies_requested.connect(
             self.choose_cookies_file_dialog_action
         )
         self.proxy_input.editingFinished.connect(self.save_downloads_settings)
         self.custom_ytdlp_args_input.editingFinished.connect(self.save_downloads_settings)
+        self.filename_template_input.editingFinished.connect(self.save_downloads_settings)
         self.cookies_src_combo.currentIndexChanged.connect(self.save_downloads_settings)
         self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
         self.path_combo.currentIndexChanged.connect(self.toggle_path_widgets_visibility)
@@ -269,6 +283,11 @@ class SettingsPage(QWidget):
         self.speed_spin.valueChanged.connect(self.save_downloads_settings)
         self.concurrent_combo.currentIndexChanged.connect(self.save_downloads_settings)
         self.concurrent_spin.valueChanged.connect(self.save_downloads_settings)
+        self.concurrent_fragments_spin.valueChanged.connect(self.save_downloads_settings)
+        self.default_preset_combo.currentIndexChanged.connect(self.save_downloads_settings)
+        self.separate_audio_dir_cb.toggled.connect(self.save_downloads_settings)
+        self.create_playlist_folder_cb.toggled.connect(self.save_downloads_settings)
+        self.number_playlist_items_cb.toggled.connect(self.save_downloads_settings)
         self.quality_fallback_cb.toggled.connect(self.save_downloads_settings)
         self.sub_primary_combo.currentIndexChanged.connect(self.save_subtitles_settings)
         self.sub_secondary_combo.currentIndexChanged.connect(self.save_subtitles_settings)
@@ -703,6 +722,20 @@ class SettingsPage(QWidget):
             self._update_browse_button_labels()
             self.save_downloads_settings()
 
+    def choose_audio_folder_dialog_action(self):
+        """Choose the dedicated destination folder for audio downloads."""
+        from PySide6.QtWidgets import QFileDialog
+
+        current = self.audio_output_dir_input.text().strip()
+        folder = QFileDialog.getExistingDirectory(
+            self, tr("audio_output_dir_label"), current or os.path.expanduser("~/Music")
+        )
+        if folder:
+            self.audio_output_dir_input.setText(folder)
+            self.audio_output_dir_input.setToolTip(folder)
+            self.btn_browse_audio_dir.setToolTip(folder)
+            self.save_downloads_settings()
+
     def toggle_speed_unit_action(self):
         """التبديل اللحظي لعنوان زرار الوحدة بين KB و MB عند الضغط عليه"""
         current_unit = self.btn_speed_unit.text()
@@ -728,6 +761,11 @@ class SettingsPage(QWidget):
         self.mix_combo.blockSignals(True)
         self.mix_custom_spin.blockSignals(True)
         self.cookies_src_combo.blockSignals(True)
+        self.separate_audio_dir_cb.blockSignals(True)
+        self.create_playlist_folder_cb.blockSignals(True)
+        self.number_playlist_items_cb.blockSignals(True)
+        self.default_preset_combo.blockSignals(True)
+        self.concurrent_fragments_spin.blockSignals(True)
 
         mgr = self.main_app.settings_manager
         path_type = mgr.get("download_path_type", "downloads")
@@ -768,6 +806,23 @@ class SettingsPage(QWidget):
         self.custom_cookies_selected_path = mgr.get("custom_cookies_path", "")
         self.proxy_input.setText(mgr.get("proxy", ""))
         self.custom_ytdlp_args_input.setText(mgr.get("custom_ytdlp_args", ""))
+        self.separate_audio_dir_cb.setChecked(mgr.get("separate_audio_dir", False))
+        audio_dir = mgr.get("audio_dir", "")
+        self.audio_output_dir_input.setText(audio_dir)
+        self.audio_output_dir_input.setToolTip(audio_dir)
+        self.btn_browse_audio_dir.setToolTip(audio_dir)
+        self.filename_template_input.setText(
+            mgr.get("filename_template", "%(title)s.%(ext)s")
+        )
+        self.create_playlist_folder_cb.setChecked(mgr.get("create_playlist_folder", True))
+        self.number_playlist_items_cb.setChecked(mgr.get("number_playlist_items", True))
+        preset_index = self.default_preset_combo.findData(
+            mgr.get("default_preset", "best_video")
+        )
+        self.default_preset_combo.setCurrentIndex(max(0, preset_index))
+        self.concurrent_fragments_spin.setValue(
+            max(1, min(16, int(mgr.get("concurrent_fragments", 4))))
+        )
 
         self.path_combo.blockSignals(False)
         self.speed_combo.blockSignals(False)
@@ -778,6 +833,13 @@ class SettingsPage(QWidget):
         self.mix_combo.blockSignals(False)
         self.mix_custom_spin.blockSignals(False)
         self.cookies_src_combo.blockSignals(False)
+        self.separate_audio_dir_cb.blockSignals(False)
+        self.create_playlist_folder_cb.blockSignals(False)
+        self.number_playlist_items_cb.blockSignals(False)
+        self.default_preset_combo.blockSignals(False)
+        self.concurrent_fragments_spin.blockSignals(False)
+        self.btn_browse_audio_dir.setEnabled(self.separate_audio_dir_cb.isChecked())
+        self.audio_output_dir_input.setEnabled(self.separate_audio_dir_cb.isChecked())
         self.toggle_path_widgets_visibility()
         self.toggle_speed_widgets_visibility()
         self.toggle_concurrent_widgets_visibility()
@@ -821,6 +883,13 @@ class SettingsPage(QWidget):
                 "custom_cookies_path": getattr(self, "custom_cookies_selected_path", ""),
                 "proxy": self.proxy_input.text().strip(),
                 "custom_ytdlp_args": self.custom_ytdlp_args_input.text().strip(),
+                "separate_audio_dir": self.separate_audio_dir_cb.isChecked(),
+                "audio_dir": self.audio_output_dir_input.text().strip(),
+                "filename_template": self.filename_template_input.text().strip() or "%(title)s.%(ext)s",
+                "concurrent_fragments": self.concurrent_fragments_spin.value(),
+                "default_preset": self.default_preset_combo.currentData(),
+                "create_playlist_folder": self.create_playlist_folder_cb.isChecked(),
+                "number_playlist_items": self.number_playlist_items_cb.isChecked(),
             }
         )
         self.main_app.update_app_download_rules(mgr.get_all())
@@ -919,6 +988,20 @@ class SettingsPage(QWidget):
             self.concurrent_label.setText(tr("concurrent_label"))
         if hasattr(self, "quality_fallback_lbl"):
             self.quality_fallback_lbl.setText(tr("quality_fallback_label"))
+        if hasattr(self, "separate_audio_dir_cb"):
+            self.separate_audio_dir_cb.setText(tr("separate_audio_dir_label"))
+            self.audio_output_dir_label.setText(tr("audio_output_dir_label"))
+            self.filename_template_label.setText(tr("filename_template_label"))
+            self.filename_template_input.setPlaceholderText(tr("filename_template_placeholder"))
+            self.filename_template_input.setToolTip(tr("filename_template_tooltip"))
+            self.create_playlist_folder_cb.setText(tr("default_create_playlist_folder"))
+            self.number_playlist_items_cb.setText(tr("default_number_playlist_items"))
+            self.default_preset_label.setText(tr("default_preset_label"))
+            self.default_preset_combo.setItemText(0, tr("adv_best_video"))
+            self.default_preset_combo.setItemText(
+                self.default_preset_combo.count() - 1, tr("adv_best_audio")
+            )
+            self.concurrent_fragments_label.setText(tr("concurrent_fragments_label"))
         if hasattr(self, "proxy_label"):
             self.proxy_label.setText(tr("proxy_label"))
             self.proxy_input.setPlaceholderText(tr("proxy_placeholder"))

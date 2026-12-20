@@ -503,9 +503,33 @@ class DownloadWorker(QThread):
 
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
         args = get_ytdlp_cli_args(self.settings)
+        filename_template = str(
+            self.settings.get("filename_template", "%(title)s.%(ext)s") or ""
+        ).strip()
+        default_template = "%(title)s.%(ext)s"
+        output_template = f"{base_path}.%(ext)s"
+        use_custom_template = bool(
+            filename_template and filename_template != default_template
+        )
+        if use_custom_template:
+            normalized_template = filename_template.replace("\\", "/")
+            if normalized_template.startswith("/") or any(
+                part == ".." for part in normalized_template.split("/")
+            ):
+                raise ValueError(tr("filename_template_invalid"))
+            output_template = os.path.join(os.path.dirname(base_path), filename_template)
+
+        try:
+            concurrent_fragments = int(self.settings.get("concurrent_fragments", 4))
+        except (TypeError, ValueError):
+            concurrent_fragments = 4
+        concurrent_fragments = max(1, min(16, concurrent_fragments))
+
         args += [
             "-o",
-            f"{base_path}.%(ext)s",
+            output_template,
+            "-N",
+            str(concurrent_fragments),
             "--no-colors",
             "--no-warnings",
             "--newline",
@@ -639,6 +663,8 @@ class DownloadWorker(QThread):
             "--progress-template",
             "download-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress.status)s|%(progress.filename)s",
         ]
+        if use_custom_template:
+            args += ["--print", "after_move:__AHS_FILEPATH__%(filepath)s"]
 
         args.extend(get_custom_ytdlp_args(self.settings))
         args.append(self.url)
@@ -810,6 +836,12 @@ class DownloadWorker(QThread):
 
             line_str = line.strip()
             if not line_str:
+                continue
+
+            if line_str.startswith("__AHS_FILEPATH__"):
+                final_path = line_str[len("__AHS_FILEPATH__"):].strip()
+                if final_path:
+                    self.save_path = final_path
                 continue
 
             if "ERROR:" in line_str or "Error:" in line_str:

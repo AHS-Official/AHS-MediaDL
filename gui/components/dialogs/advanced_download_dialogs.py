@@ -136,8 +136,12 @@ class _OptionsDialog(QDialog):
             """
         )
 
-    def _default_output_directory(self):
+    def _default_output_directory(self, is_audio=False):
         manager = self.main_app.settings_manager
+        if is_audio and manager.get("separate_audio_dir", False):
+            audio_dir = manager.get("audio_dir", "")
+            if audio_dir:
+                return audio_dir
         path_type = manager.get("download_path_type", "downloads")
         custom_path = manager.get("custom_path", "")
         if path_type == "downloads":
@@ -191,6 +195,39 @@ class _OptionsDialog(QDialog):
 
     def _warn(self, message):
         QMessageBox.warning(self, tr("warning"), message)
+
+    def _mark_output_directory_manual(self, *_args):
+        if not getattr(self, "_updating_output_directory", False):
+            self._output_directory_manual = True
+
+    def _sync_auto_output_directory(self, *_args):
+        if not hasattr(self, "output_directory") or getattr(self, "_output_directory_manual", False):
+            return
+        is_audio = False
+        if hasattr(self, "video_combo") and hasattr(self, "audio_combo"):
+            is_audio = (
+                self.video_combo.currentData() == "none"
+                and self.audio_combo.currentData() != "none"
+            )
+        elif hasattr(self, "preset_combo") and not getattr(self, "is_multi_url", False):
+            selected = self.preset_combo.currentData() or {}
+            is_audio = selected.get("mode") == "audio"
+        self._updating_output_directory = True
+        self.output_directory.setText(self._default_output_directory(is_audio=is_audio))
+        self._updating_output_directory = False
+
+    def _playlist_target_directory(self, is_audio, fallback_directory):
+        manager = self.main_app.settings_manager
+        if not is_audio or not manager.get("separate_audio_dir", False):
+            return fallback_directory
+        audio_directory = manager.get("audio_dir", "") or fallback_directory
+        if self.create_playlist_folder.isChecked():
+            folder_name = clean_and_shorten_title(
+                self.folder_name.text().strip() or self.media_title
+            )
+            audio_directory = os.path.join(audio_directory, folder_name)
+        os.makedirs(audio_directory, exist_ok=True)
+        return audio_directory
 
 
 class FormatOptionsDialog(_OptionsDialog):
@@ -262,16 +299,58 @@ class FormatOptionsDialog(_OptionsDialog):
             self.audio_combo.addItem(label, format_id)
             self._audio_format_by_id[format_id] = item
 
+        self._apply_default_quality_preset()
         form.addRow(tr("adv_video_stream"), self.video_combo)
         form.addRow(tr("adv_audio_stream"), self.audio_combo)
         layout.addLayout(form)
 
         folder_label = QLabel(tr("save_directory_label"), page)
         layout.addWidget(folder_label)
-        self.output_directory = QLineEdit(self._default_output_directory(), page)
+        initial_audio = (
+            self.video_combo.currentData() == "none"
+            and self.audio_combo.currentData() != "none"
+        )
+        self._output_directory_manual = False
+        self._updating_output_directory = False
+        self.output_directory = QLineEdit(
+            self._default_output_directory(is_audio=initial_audio), page
+        )
+        self.output_directory.textChanged.connect(self._mark_output_directory_manual)
+        self.video_combo.currentIndexChanged.connect(self._sync_auto_output_directory)
+        self.audio_combo.currentIndexChanged.connect(self._sync_auto_output_directory)
         layout.addLayout(self._folder_row(self.output_directory, page))
         layout.addStretch()
         self.tabs.addTab(page, tr("adv_tab_general"))
+
+    def _apply_default_quality_preset(self):
+        """Apply the saved default quality to the stream selectors when available."""
+        preset = self.main_app.settings_manager.get("default_preset", "best_video")
+        if preset == "best_audio":
+            none_index = self.video_combo.findData("none")
+            best_audio_index = self.audio_combo.findData("bestaudio")
+            if none_index >= 0:
+                self.video_combo.setCurrentIndex(none_index)
+            if best_audio_index >= 0:
+                self.audio_combo.setCurrentIndex(best_audio_index)
+            return
+
+        height_limits = {"1080p": 1080, "720p": 720, "480p": 480, "360p": 360}
+        limit = height_limits.get(preset)
+        if limit is None:
+            return
+        candidates = [
+            (int(item.get("height") or 0), str(item.get("format_id") or ""))
+            for item in self.format_options
+            if item.get("has_video")
+            and not item.get("has_audio")
+            and int(item.get("height") or 0) <= limit
+            and item.get("format_id")
+        ]
+        if candidates:
+            _height, format_id = max(candidates, key=lambda pair: pair[0])
+            index = self.video_combo.findData(format_id)
+            if index >= 0:
+                self.video_combo.setCurrentIndex(index)
 
     @staticmethod
     def _format_option_label(item, kind):
@@ -618,6 +697,11 @@ class PlaylistOptionsDialog(_OptionsDialog):
         for key, code, mode in self.FORMAT_PRESETS:
             label = tr(key) if key.startswith("adv_") else key
             self.preset_combo.addItem(label, {"format_code": code, "mode": mode})
+        default_preset = self.main_app.settings_manager.get("default_preset", "best_video")
+        preset_keys = ["best_video", "1080p", "720p", "480p", "360p", "best_audio"]
+        default_index = preset_keys.index(default_preset) if default_preset in preset_keys else 0
+        self.preset_combo.setCurrentIndex(default_index)
+        self.preset_combo.currentIndexChanged.connect(self._sync_auto_output_directory)
         layout.addWidget(self.preset_combo)
 
         if self.is_multi_url:
@@ -991,11 +1075,20 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.embed_thumbnail.setChecked(True)
 
         self.create_playlist_folder = QCheckBox(tr("adv_create_playlist_folder"), page)
-        self.create_playlist_folder.setChecked(not self.is_multi_url)
+        self.create_playlist_folder.setChecked(
+            manager.get("create_playlist_folder", True)
+        )
         self.folder_name = QLineEdit(clean_and_shorten_title(self.media_title), page)
         self.number_items = QCheckBox(tr("adv_number_items"), page)
-        self.number_items.setChecked(True)
-        self.output_directory = QLineEdit(self._default_output_directory(), page)
+        self.number_items.setChecked(manager.get("number_playlist_items", True))
+        selected_preset = self.preset_combo.currentData() or {}
+        initial_audio = selected_preset.get("mode") == "audio" and not self.is_multi_url
+        self._output_directory_manual = False
+        self._updating_output_directory = False
+        self.output_directory = QLineEdit(
+            self._default_output_directory(is_audio=initial_audio), page
+        )
+        self.output_directory.textChanged.connect(self._mark_output_directory_manual)
 
         form.addRow(tr("adv_video_container"), self.video_container)
         form.addRow(tr("adv_audio_container"), self.audio_container)
@@ -1094,7 +1187,8 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 filename = f"{original_index:02d}. {title}.{extension}"
             else:
                 filename = f"{title}.{extension}"
-            save_path = self._unique_path(target_directory, filename, reserved_paths)
+            item_directory = self._playlist_target_directory(is_audio, target_directory)
+            save_path = self._unique_path(item_directory, filename, reserved_paths)
             reserved_paths.add(save_path)
 
             options = dict(options_base)
@@ -1166,6 +1260,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         preset = self.preset_combo.currentData()
         format_code = preset["format_code"]
         is_audio = preset["mode"] == "audio"
+        target_directory = self._playlist_target_directory(is_audio, target_directory)
         extension = (
             self.audio_container.currentData()
             if is_audio

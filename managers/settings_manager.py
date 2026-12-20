@@ -18,6 +18,13 @@ class SettingsManager(QObject):
         super().__init__(parent)
 
         self._lock = threading.RLock()
+        home_dir = os.path.expanduser("~")
+        music_dir = os.path.join(home_dir, "Music")
+        default_audio_dir = (
+            os.path.join(music_dir, "AHS-MediaDL")
+            if os.path.isdir(music_dir)
+            else os.path.join(home_dir, "Downloads", "Audio")
+        )
         self.settings_file = get_data_path(os.path.join("data", "settings.json"))
         self.defaults = {
             "last_save_dir": os.path.join(os.path.expanduser("~"), "Downloads"),
@@ -31,6 +38,13 @@ class SettingsManager(QObject):
             "font_size": 12,
             "download_path_type": "downloads",
             "custom_path": "",
+            "separate_audio_dir": False,
+            "audio_dir": default_audio_dir,
+            "filename_template": "%(title)s.%(ext)s",
+            "concurrent_fragments": 4,
+            "default_preset": "best_video",
+            "create_playlist_folder": True,
+            "number_playlist_items": True,
             "speed_limit_type": "unlimited",
             "custom_speed_value": 100,
             "custom_speed_unit": "KB",

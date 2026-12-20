@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QHBoxLayout,
@@ -21,6 +22,7 @@ from utils.locales import tr
 class DownloadsSettingsSection(SettingsSectionBase):
     settings_changed = Signal()
     browse_path_requested = Signal()
+    browse_audio_path_requested = Signal()
     speed_unit_toggle_requested = Signal()
     browse_cookies_requested = Signal()
 
@@ -68,6 +70,68 @@ class DownloadsSettingsSection(SettingsSectionBase):
         concurrent_layout.addStretch()
         box_dl_path_layout.addLayout(concurrent_layout)
         downloads_layout.addWidget(box_dl_path)
+
+        box_defaults, box_defaults_layout = self.create_group_box(tr("download_defaults"))
+        self.separate_audio_dir_cb = QCheckBox(tr("separate_audio_dir_label"))
+        box_defaults_layout.addWidget(self.separate_audio_dir_cb)
+
+        audio_dir_layout = QHBoxLayout()
+        self.audio_output_dir_label = QLabel(tr("audio_output_dir_label"))
+        self.audio_output_dir_input = QLineEdit()
+        self.audio_output_dir_input.setReadOnly(True)
+        self.btn_browse_audio_dir = QPushButton(tr("btn_browse"))
+        self.btn_browse_audio_dir.setIconSize(QSize(16, 16))
+        self.btn_browse_audio_dir.setFixedWidth(150)
+        self.btn_browse_audio_dir.clicked.connect(self.browse_audio_path_requested.emit)
+        audio_dir_layout.addWidget(self.audio_output_dir_label)
+        audio_dir_layout.addWidget(self.audio_output_dir_input, 1)
+        audio_dir_layout.addWidget(self.btn_browse_audio_dir)
+        box_defaults_layout.addLayout(audio_dir_layout)
+
+        template_layout = QHBoxLayout()
+        self.filename_template_label = QLabel(tr("filename_template_label"))
+        self.filename_template_input = QLineEdit()
+        self.filename_template_input.setClearButtonEnabled(True)
+        self.filename_template_input.setPlaceholderText(tr("filename_template_placeholder"))
+        self.filename_template_input.setToolTip(tr("filename_template_tooltip"))
+        template_layout.addWidget(self.filename_template_label)
+        template_layout.addWidget(self.filename_template_input, 1)
+        box_defaults_layout.addLayout(template_layout)
+
+        self.create_playlist_folder_cb = QCheckBox(tr("default_create_playlist_folder"))
+        self.number_playlist_items_cb = QCheckBox(tr("default_number_playlist_items"))
+        box_defaults_layout.addWidget(self.create_playlist_folder_cb)
+        box_defaults_layout.addWidget(self.number_playlist_items_cb)
+
+        preset_layout = QHBoxLayout()
+        self.default_preset_label = QLabel(tr("default_preset_label"))
+        self.default_preset_combo = QComboBox()
+        self.default_preset_combo.addItem(tr("adv_best_video"), "best_video")
+        for height in (1080, 720, 480, 360):
+            self.default_preset_combo.addItem(f"{height}p", f"{height}p")
+        self.default_preset_combo.addItem(tr("adv_best_audio"), "best_audio")
+        preset_layout.addWidget(self.default_preset_label)
+        preset_layout.addWidget(self.default_preset_combo)
+        preset_layout.addStretch()
+        box_defaults_layout.addLayout(preset_layout)
+
+        fragments_layout = QHBoxLayout()
+        self.concurrent_fragments_label = QLabel(tr("concurrent_fragments_label"))
+        self.concurrent_fragments_spin = QSpinBox()
+        self.concurrent_fragments_spin.setRange(1, 16)
+        self.concurrent_fragments_spin.setFixedWidth(90)
+        fragments_layout.addWidget(self.concurrent_fragments_label)
+        fragments_layout.addWidget(self.concurrent_fragments_spin)
+        fragments_layout.addStretch()
+        box_defaults_layout.addLayout(fragments_layout)
+        downloads_layout.addWidget(box_defaults)
+
+        self.separate_audio_dir_cb.toggled.connect(self.settings_changed.emit)
+        self.create_playlist_folder_cb.toggled.connect(self.settings_changed.emit)
+        self.number_playlist_items_cb.toggled.connect(self.settings_changed.emit)
+        self.default_preset_combo.currentIndexChanged.connect(self.settings_changed.emit)
+        self.concurrent_fragments_spin.valueChanged.connect(self.settings_changed.emit)
+
         box_speed, box_speed_layout = self.create_group_box(tr("bandwidth_and_quality"))
         speed_layout = QHBoxLayout()
         self.speed_label = QLabel(tr("speed_label"))

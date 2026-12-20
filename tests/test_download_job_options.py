@@ -8,8 +8,11 @@ from utils.subtitles import resolve_preferred_subtitle_tracks
 
 
 class SettingsStub:
+    def __init__(self, values=None):
+        self.values = values or {}
+
     def get(self, key, default=None):
-        return default
+        return self.values.get(key, default)
 
 
 def test_inspect_worker_normalizes_individual_audio_video_streams():
@@ -82,6 +85,47 @@ def test_worker_builds_separate_manual_and_automatic_subtitle_arguments():
 
 
 def test_worker_uses_per_job_audio_format_instead_of_global_setting():
+
+def test_worker_applies_fragment_limit_and_custom_filename_template(tmp_path):
+    settings = SettingsStub(
+        {
+            "concurrent_fragments": 7,
+            "filename_template": "%(title)s [%(id)s].%(ext)s",
+        }
+    )
+    worker = DownloadWorker(
+        "https://example.test/video",
+        "best",
+        str(tmp_path / "inspected-name.mp4"),
+        settings=settings,
+        download_options={"subtitle_tracks": []},
+    )
+
+    with (
+        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
+        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
+    ):
+        args = worker._build_cli_args(str(tmp_path / "inspected-name"))
+
+    assert args[args.index("-N") + 1] == "7"
+    assert args[args.index("-o") + 1] == str(tmp_path / "%(title)s [%(id)s].%(ext)s")
+    assert args[args.index("--print") + 1] == "after_move:__AHS_FILEPATH__%(filepath)s"
+
+
+def test_worker_rejects_filename_template_parent_directory_escape(tmp_path):
+    settings = SettingsStub({"filename_template": "../outside/%(title)s.%(ext)s"})
+    worker = DownloadWorker(
+        "https://example.test/video",
+        "best",
+        str(tmp_path / "video.mp4"),
+        settings=settings,
+    )
+
+    with patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]):
+        import pytest
+        with pytest.raises(ValueError):
+            worker._build_cli_args(str(tmp_path / "video"))
+
     worker = DownloadWorker(
         "https://example.test/video",
         "audio:251:webm:160",
