@@ -644,7 +644,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             layout.addLayout(multi_controls)
 
         self.items_list = QListWidget(page)
-        self.items_list.setUniformItemSizes(True)
+        self.items_list.setUniformItemSizes(not self.is_multi_url)
         self.items_list.setIconSize(QSize(80, 45))
         for index, entry in enumerate(self.entries, start=1):
             label = entry.get("title") or entry.get("url") or tr("unknown_title")
@@ -696,6 +696,15 @@ class PlaylistOptionsDialog(_OptionsDialog):
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(4, 3, 4, 3)
             row_layout.setSpacing(9)
+            check = QCheckBox(row)
+            check.setChecked(available)
+            check.setEnabled(available)
+            check.toggled.connect(
+                lambda checked, row_index=index - 1:
+                    self._set_multi_item_selected(row_index, checked)
+            )
+            row_layout.addWidget(check)
+
             thumb = QLabel(row)
             thumb.setFixedSize(80, 45)
             thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -745,6 +754,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             self._multi_item_widgets[index - 1] = {
                 "quality": quality_combo,
                 "thumbnail": thumb,
+                "check": check,
             }
             self.items_list.setItemWidget(item, row)
 
@@ -808,7 +818,24 @@ class PlaylistOptionsDialog(_OptionsDialog):
             if not (item.flags() & Qt.ItemFlag.ItemIsEnabled):
                 continue
             item.setCheckState(state)
+            widgets = self._multi_item_widgets.get(index)
+            check = widgets.get("check") if widgets else None
+            if check is not None:
+                check.blockSignals(True)
+                check.setChecked(state == Qt.CheckState.Checked)
+                check.blockSignals(False)
         self.items_list.blockSignals(False)
+        self._update_selected_count()
+
+    def _set_multi_item_selected(self, item_index, selected):
+        if not 0 <= item_index < self.items_list.count():
+            return
+        item = self.items_list.item(item_index)
+        if not (item.flags() & Qt.ItemFlag.ItemIsEnabled):
+            return
+        item.setCheckState(
+            Qt.CheckState.Checked if selected else Qt.CheckState.Unchecked
+        )
         self._update_selected_count()
 
     def _on_multi_global_quality_changed(self, *_args):
