@@ -851,7 +851,7 @@ def process_download_post_processing(
     if format_code.startswith("audio:") and embed_audio_lyrics:
         from pathlib import Path
 
-        from core.audio_lyrics import process_audio_lyrics
+        from core.audio_lyrics import find_companion_subtitles, process_audio_lyrics
 
         preferred_languages: list[str] = []
         if isinstance(selected_tracks, list):
@@ -870,15 +870,21 @@ def process_download_post_processing(
             language for language in preferred_languages if language and language != "none"
         ))
 
-        if worker and hasattr(worker, "status_signal"):
-            worker.status_signal.emit(tr("status_embed_audio_lyrics"))
-        try:
-            if process_audio_lyrics(
-                Path(save_path),
-                preferred_langs=preferred_languages,
-            ):
-                logger.info("Embedded subtitle lyrics into audio file: %s", save_path)
-        except Exception:
-            logger.exception("Failed to embed subtitle lyrics into audio file: %s", save_path)
+        audio_path = Path(save_path)
+        companion_subtitles = find_companion_subtitles(
+            audio_path,
+            preferred_langs=preferred_languages,
+        )
+        if companion_subtitles:
+            if worker and hasattr(worker, "status_signal"):
+                worker.status_signal.emit(tr("status_embed_audio_lyrics"))
+            try:
+                if process_audio_lyrics(
+                    audio_path,
+                    preferred_langs=preferred_languages,
+                ):
+                    logger.info("Embedded subtitle lyrics into audio file: %s", save_path)
+            except Exception:
+                logger.exception("Failed to embed subtitle lyrics into audio file: %s", save_path)
 
     return save_path
