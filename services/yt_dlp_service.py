@@ -1,6 +1,7 @@
 import json
 import os
 import queue
+import shlex
 import subprocess
 import tempfile
 import threading
@@ -64,9 +65,25 @@ def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     if settings.get("yt_dlp_remote_ejs", False) and BinaryManager.get_binary_path("deno"):
         args += ["--remote-components", "ejs:npm"]
 
+    proxy = str(settings.get("proxy", "") or "").strip()
+    if proxy:
+        args += ["--proxy", proxy]
+
     # YouTube client arguments to prevent 403 Forbidden
     args += ["--extractor-args", "youtube:player_client=default,ios"]
     return args
+
+
+def get_custom_ytdlp_args(settings: SettingsProvider) -> list[str]:
+    """Parse optional user-supplied yt-dlp flags without shell execution."""
+    raw_args = str(settings.get("custom_ytdlp_args", "") or "").strip()
+    if not raw_args:
+        return []
+    try:
+        return shlex.split(raw_args)
+    except ValueError as error:
+        logger.warning("Ignoring malformed custom yt-dlp arguments: %s", error)
+        return []
 
 
 def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> None:
