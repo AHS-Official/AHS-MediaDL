@@ -10,7 +10,11 @@ from PySide6.QtCore import QThread, Signal
 from core.downloads.state import DownloadState
 from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
 from services.binary_manager import BinaryManager
-from services.yt_dlp_service import get_ytdlp_cli_args, run_ytdlp_json
+from services.yt_dlp_service import (
+    get_custom_ytdlp_args,
+    get_ytdlp_cli_args,
+    run_ytdlp_json,
+)
 from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
 from utils.locales import tr
 from utils.logger import logger
@@ -636,6 +640,7 @@ class DownloadWorker(QThread):
             "download-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress.status)s|%(progress.filename)s",
         ]
 
+        args.extend(get_custom_ytdlp_args(self.settings))
         args.append(self.url)
         return args
 
