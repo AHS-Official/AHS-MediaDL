@@ -595,11 +595,6 @@ class DownloadsPage(QWidget):
             self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
             if hasattr(self.empty_state_widget, "subtitle_label"):
                 self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
-            if (
-                hasattr(self.empty_state_widget, "_action_btn")
-                and self.empty_state_widget._action_btn
-            ):
-                self.empty_state_widget._action_btn.setText(tr("btn_start_new_download"))
 
         self.check_empty_state()
 
