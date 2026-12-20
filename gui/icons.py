@@ -91,7 +91,7 @@ def get_masked_app_icon(
     size: int = 34, radius: int = 8, theme_manager=None
 ) -> Any:
     """Render the accent-aware application SVG with rounded corners."""
-    from PySide6.QtCore import Qt, QSize
+    from PySide6.QtCore import QSize, Qt
     from PySide6.QtGui import QPainter, QPainterPath, QPixmap
 
     scale_factor = 4
