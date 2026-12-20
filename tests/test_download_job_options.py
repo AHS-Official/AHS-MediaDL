@@ -85,6 +85,23 @@ def test_worker_builds_separate_manual_and_automatic_subtitle_arguments():
 
 
 def test_worker_uses_per_job_audio_format_instead_of_global_setting():
+    worker = DownloadWorker(
+        "https://example.test/video",
+        "audio:251:webm:160",
+        "/tmp/audio.opus",
+        settings=SettingsStub(),
+        download_options={"audio_format": "opus", "subtitle_tracks": []},
+    )
+
+    with (
+        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
+        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
+    ):
+        args = worker._build_cli_args("/tmp/audio")
+
+    assert args[args.index("--audio-format") + 1] == "opus"
+    assert args[args.index("-f") + 1] == "251"
+
 
 def test_worker_applies_fragment_limit_and_custom_filename_template(tmp_path):
     settings = SettingsStub(
@@ -121,27 +138,11 @@ def test_worker_rejects_filename_template_parent_directory_escape(tmp_path):
         settings=settings,
     )
 
+    import pytest
+
     with patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]):
-        import pytest
         with pytest.raises(ValueError):
             worker._build_cli_args(str(tmp_path / "video"))
-
-    worker = DownloadWorker(
-        "https://example.test/video",
-        "audio:251:webm:160",
-        "/tmp/audio.opus",
-        settings=SettingsStub(),
-        download_options={"audio_format": "opus", "subtitle_tracks": []},
-    )
-
-    with (
-        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
-        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
-    ):
-        args = worker._build_cli_args("/tmp/audio")
-
-    assert args[args.index("--audio-format") + 1] == "opus"
-    assert args[args.index("-f") + 1] == "251"
 
 
 def test_playlist_subtitle_policy_prefers_both_requested_manual_languages():

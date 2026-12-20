@@ -285,6 +285,7 @@ class SettingsPage(QWidget):
         self.concurrent_spin.valueChanged.connect(self.save_downloads_settings)
         self.concurrent_fragments_spin.valueChanged.connect(self.save_downloads_settings)
         self.default_preset_combo.currentIndexChanged.connect(self.save_downloads_settings)
+        self.separate_audio_dir_cb.toggled.connect(self.toggle_audio_path_widgets_visibility)
         self.separate_audio_dir_cb.toggled.connect(self.save_downloads_settings)
         self.create_playlist_folder_cb.toggled.connect(self.save_downloads_settings)
         self.number_playlist_items_cb.toggled.connect(self.save_downloads_settings)
@@ -736,6 +737,12 @@ class SettingsPage(QWidget):
             self.btn_browse_audio_dir.setToolTip(folder)
             self.save_downloads_settings()
 
+    def toggle_audio_path_widgets_visibility(self):
+        """Enable the audio destination controls only when split output is active."""
+        enabled = self.separate_audio_dir_cb.isChecked()
+        self.audio_output_dir_input.setEnabled(enabled)
+        self.btn_browse_audio_dir.setEnabled(enabled)
+
     def toggle_speed_unit_action(self):
         """التبديل اللحظي لعنوان زرار الوحدة بين KB و MB عند الضغط عليه"""
         current_unit = self.btn_speed_unit.text()
@@ -838,8 +845,7 @@ class SettingsPage(QWidget):
         self.number_playlist_items_cb.blockSignals(False)
         self.default_preset_combo.blockSignals(False)
         self.concurrent_fragments_spin.blockSignals(False)
-        self.btn_browse_audio_dir.setEnabled(self.separate_audio_dir_cb.isChecked())
-        self.audio_output_dir_input.setEnabled(self.separate_audio_dir_cb.isChecked())
+        self.toggle_audio_path_widgets_visibility()
         self.toggle_path_widgets_visibility()
         self.toggle_speed_widgets_visibility()
         self.toggle_concurrent_widgets_visibility()

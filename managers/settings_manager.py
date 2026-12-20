@@ -19,11 +19,17 @@ class SettingsManager(QObject):
 
         self._lock = threading.RLock()
         home_dir = os.path.expanduser("~")
+        downloads_dir = os.path.join(home_dir, "Downloads")
         music_dir = os.path.join(home_dir, "Music")
+        default_download_dir = (
+            os.path.join(downloads_dir, "AHS-MediaDL")
+            if os.path.exists(downloads_dir)
+            else os.path.join(home_dir, "AHS-MediaDL")
+        )
         default_audio_dir = (
             os.path.join(music_dir, "AHS-MediaDL")
-            if os.path.isdir(music_dir)
-            else os.path.join(home_dir, "Downloads", "Audio")
+            if os.path.exists(music_dir)
+            else os.path.join(default_download_dir, "Audio")
         )
         self.settings_file = get_data_path(os.path.join("data", "settings.json"))
         self.defaults = {

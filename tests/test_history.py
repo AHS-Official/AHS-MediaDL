@@ -72,6 +72,13 @@ class TestHistoryManager(unittest.TestCase):
         self.assertEqual(records[1]["status"], "failed")
 
     def test_load_history_respects_limit_and_newest_first(self):
+        hm = self._create_manager()
+        for title in ("First", "Second", "Third"):
+            hm.add_to_history(title, "01:00", "1 MB", title, "video")
+
+        records = hm.load_history(limit=2)
+        self.assertEqual([record["title"] for record in records], ["Third", "Second"])
+
     def test_failed_filter_includes_failed_and_cancelled_attempts(self):
         hm = self._create_manager()
         hm.add_to_history("Completed", "01:00", "1 MB", "url-1", "video")
@@ -86,13 +93,6 @@ class TestHistoryManager(unittest.TestCase):
         self.assertEqual([entry["status"] for entry in failed], ["cancelled", "failed"])
         self.assertEqual([entry["title"] for entry in completed], ["Completed"])
         self.assertEqual(failed[1]["error_message"], "network error")
-
-        hm = self._create_manager()
-        for title in ("First", "Second", "Third"):
-            hm.add_to_history(title, "01:00", "1 MB", title, "video")
-
-        records = hm.load_history(limit=2)
-        self.assertEqual([record["title"] for record in records], ["Third", "Second"])
 
     def test_migrates_json_history_and_replaces_old_backup(self):
         old_json = Path(self.tmp_path) / "history.json"
@@ -176,7 +176,6 @@ class TestHistoryManager(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(len(hm.load_history()), 2)
 
-    def test_clear_history_removes_records_and_thumbnails(self):
     def test_migrates_current_unique_url_type_schema_and_keeps_old_rows(self):
         db_file = Path(self.tmp_path) / "history.db"
         with closing(sqlite3.connect(db_file)) as connection, connection:
@@ -196,13 +195,16 @@ class TestHistoryManager(unittest.TestCase):
             )
 
         hm = self._create_manager()
-        hm.add_to_history("New failed attempt", "1:00", "0 KB", "same-url", "video", status="failed")
+        hm.add_to_history(
+            "New failed attempt", "1:00", "0 KB", "same-url", "video", status="failed"
+        )
 
         records = hm.load_history()
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0]["status"], "failed")
         self.assertEqual(records[1]["status"], "completed")
 
+    def test_clear_history_removes_records_and_thumbnails(self):
         hm = self._create_manager()
         thumbnail = Path(self.tmp_path) / "thumbnail.png"
         thumbnail.write_bytes(b"thumbnail")

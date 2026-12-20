@@ -514,8 +514,14 @@ class DownloadWorker(QThread):
         )
         if use_custom_template:
             normalized_template = filename_template.replace("\\", "/")
-            if normalized_template.startswith("/") or any(
-                part == ".." for part in normalized_template.split("/")
+            is_windows_absolute = (
+                len(normalized_template) >= 3
+                and normalized_template[1:3] == ":/"
+            )
+            if (
+                normalized_template.startswith("/")
+                or is_windows_absolute
+                or any(part == ".." for part in normalized_template.split("/"))
             ):
                 raise ValueError(tr("filename_template_invalid"))
             output_template = os.path.join(os.path.dirname(base_path), filename_template)

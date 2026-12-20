@@ -92,6 +92,14 @@ class DownloadController(QObject):
         )
 
     def _handle_card_completed(self, card):
+        """Run application side effects once for the card's current worker."""
+        worker = getattr(card, "worker", None)
+        if worker is None or getattr(worker, "_completion_recorded", False):
+            return
+
+        worker._completion_recorded = True
+        self._record_completed_download(card, worker)
+
     def _connect_terminal_state_handling(self, card, worker):
         """Queue failed/cancelled history writes onto the controller's GUI thread."""
         worker.download_state_changed.connect(
@@ -167,14 +175,6 @@ class DownloadController(QObject):
                 )
         except Exception as error:
             logger.warning("Error recording terminal download attempt: %s", error)
-
-        """Run application side effects once for the card's current worker."""
-        worker = getattr(card, "worker", None)
-        if worker is None or getattr(worker, "_completion_recorded", False):
-            return
-
-        worker._completion_recorded = True
-        self._record_completed_download(card, worker)
 
     def _record_completed_download(self, card, worker):
         """Persist completion details and notify the user outside the card widget."""
