@@ -1019,6 +1019,10 @@ class SettingsPage(QWidget):
             self.embed_subtitles_info_icon.setPixmap(
                 get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
             )
+        if hasattr(self, "embed_audio_lyrics_info_icon") and self.embed_audio_lyrics_info_icon:
+            self.embed_audio_lyrics_info_icon.setPixmap(
+                get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
+            )
 
     def update_accent_colors(self):
         acc = self.main_app.theme_manager.get_accent_hex()
