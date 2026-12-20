@@ -1,4 +1,5 @@
 import unittest
+import warnings
 from unittest.mock import MagicMock
 
 try:
@@ -206,7 +207,7 @@ class TestDownloadManager(unittest.TestCase):
         self.assertEqual(self.dm.active_workers, [next_worker])
 
     def test_cancel_all_cancels_active_queued_and_network_paused_workers(self):
-        active = FakeWorker("/tmp/active.mp4", running=True)
+        active = FakeWorker("/tmp/active.mp4")
         network_paused = FakeWorker(
             "/tmp/network-paused.mp4",
             running=True,
@@ -215,13 +216,19 @@ class TestDownloadManager(unittest.TestCase):
         )
         queued = FakeWorker("/tmp/queued.mp4")
 
-        self.dm._track_worker(active)
+        self.dm.add_worker(active, start_immediately=True)
         self.dm._track_worker(network_paused)
         self.dm._track_worker(queued)
-        self.dm.active_workers.append(active)
         self.dm.waiting_workers.extend([network_paused, queued])
 
-        self.dm.cancel_all()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            self.dm.cancel_all()
+
+        disconnect_warnings = [
+            warning for warning in caught if "Failed to disconnect" in str(warning.message)
+        ]
+        self.assertEqual(disconnect_warnings, [])
 
         self.assertTrue(self.dm.is_shutting_down)
         self.assertTrue(active.is_cancelled)

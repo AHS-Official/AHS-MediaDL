@@ -1,4 +1,5 @@
 import unittest
+import warnings
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -122,9 +123,16 @@ class TestGlobalProgressRefresh(unittest.TestCase):
     def test_registered_queued_worker_state_changes_are_observed(self):
         worker = FakeWorker()
 
-        VideoDownloader._on_global_worker_added(self.window, worker)
-        worker.state_changed.emit()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", RuntimeWarning)
+            VideoDownloader._on_global_worker_added(self.window, worker)
+            VideoDownloader._on_global_worker_added(self.window, worker)
+            worker.state_changed.emit()
 
+        disconnect_warnings = [
+            warning for warning in caught if "Failed to disconnect" in str(warning.message)
+        ]
+        self.assertEqual(disconnect_warnings, [])
         self.assertEqual(self.window.state_refreshes, 1)
 
     def test_state_refresh_is_coalesced_by_single_shot_timer(self):

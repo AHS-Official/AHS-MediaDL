@@ -76,12 +76,31 @@ class DownloadManager(QObject):
                 _safe_disconnect(state_signal)
             _safe_disconnect(old_worker.finished_signal)
             _safe_disconnect(old_worker.finished)
+            for marker in (
+                "_ahs_download_manager_finished_connected",
+                "_ahs_download_manager_cleanup_connected",
+                "_ahs_download_manager_delete_later_connected",
+            ):
+                try:
+                    setattr(old_worker, marker, False)
+                except (AttributeError, RuntimeError):
+                    pass
             try:
                 if old_worker.isRunning():
                     old_worker.cancel()
                     self.zombie_workers.append(old_worker)
-                    old_worker.finished.connect(self._on_worker_finished_cleanup)
-                    old_worker.finished.connect(old_worker.deleteLater)
+                    self._connect_worker_slot_once(
+                        old_worker,
+                        "finished",
+                        self._on_worker_finished_cleanup,
+                        "_ahs_download_manager_cleanup_connected",
+                    )
+                    self._connect_worker_slot_once(
+                        old_worker,
+                        "finished",
+                        old_worker.deleteLater,
+                        "_ahs_download_manager_delete_later_connected",
+                    )
                 else:
                     old_worker.deleteLater()
             except RuntimeError:
@@ -102,21 +121,48 @@ class DownloadManager(QObject):
         self.process_queue()
         return worker
 
-    def _track_worker(self, worker):
-        """Connect a worker's state changes to queue scheduling exactly once."""
-        state_signal = getattr(worker, "state_changed", None)
-        if state_signal is None:
+    @staticmethod
+    def _connect_worker_slot_once(worker, signal_name, slot, marker):
+        """Connect a manager-owned slot once without probing via disconnect()."""
+        if getattr(worker, marker, False):
+            return
+
+        signal = getattr(worker, signal_name, None)
+        if signal is None:
             return
 
         try:
-            state_signal.disconnect(self._on_worker_state_changed)
-        except (TypeError, RuntimeError):
+            signal.connect(slot)
+            setattr(worker, marker, True)
+        except (AttributeError, RuntimeError, TypeError):
             pass
 
+    @staticmethod
+    def _disconnect_worker_slot_if_connected(worker, signal_name, slot, marker):
+        """Disconnect only a slot this manager previously connected."""
+        if not getattr(worker, marker, False):
+            return
+
+        signal = getattr(worker, signal_name, None)
         try:
-            state_signal.connect(self._on_worker_state_changed)
-        except (TypeError, RuntimeError):
+            if signal is not None:
+                signal.disconnect(slot)
+        except (AttributeError, RuntimeError, TypeError):
             pass
+        finally:
+            try:
+                setattr(worker, marker, False)
+            except (AttributeError, RuntimeError):
+                pass
+
+    def _track_worker(self, worker):
+        """Connect a worker's state changes to queue scheduling exactly once."""
+        self._connect_worker_slot_once(
+            worker,
+            "state_changed",
+            self._on_worker_state_changed,
+            "_ahs_download_manager_state_connected",
+        )
 
     def _on_worker_state_changed(self):
         """Reevaluate queued work after pause, resume or cancellation."""
@@ -212,13 +258,13 @@ class DownloadManager(QObject):
             self._track_worker(worker)
             self.active_workers.append(worker)
 
-            # Avoid duplicate signal connections when a worker returns from
-            # the network-paused queue.
-            try:
-                worker.finished.disconnect(self.on_worker_finished)
-            except (TypeError, RuntimeError):
-                pass
-            worker.finished.connect(self.on_worker_finished)
+            # A network-paused worker retains its one completion connection.
+            self._connect_worker_slot_once(
+                worker,
+                "finished",
+                self.on_worker_finished,
+                "_ahs_download_manager_finished_connected",
+            )
 
             # A network-paused worker is still running inside its pause loop.
             # Resume it, but never call QThread.start() a second time.
@@ -348,20 +394,24 @@ class DownloadManager(QObject):
 
                     # Suppress normal completion handling while the application
                     # is exiting, but preserve one cleanup callback and deletion.
-                    try:
-                        worker.finished.disconnect(self.on_worker_finished)
-                    except (TypeError, RuntimeError):
-                        pass
-                    try:
-                        worker.finished.disconnect(self._on_worker_finished_cleanup)
-                    except (TypeError, RuntimeError):
-                        pass
-                    worker.finished.connect(self._on_worker_finished_cleanup)
-                    try:
-                        worker.finished.disconnect(worker.deleteLater)
-                    except (TypeError, RuntimeError):
-                        pass
-                    worker.finished.connect(worker.deleteLater)
+                    self._disconnect_worker_slot_if_connected(
+                        worker,
+                        "finished",
+                        self.on_worker_finished,
+                        "_ahs_download_manager_finished_connected",
+                    )
+                    self._connect_worker_slot_once(
+                        worker,
+                        "finished",
+                        self._on_worker_finished_cleanup,
+                        "_ahs_download_manager_cleanup_connected",
+                    )
+                    self._connect_worker_slot_once(
+                        worker,
+                        "finished",
+                        worker.deleteLater,
+                        "_ahs_download_manager_delete_later_connected",
+                    )
 
                 worker.cancel(preserve_partial_files=preserve_partial_files)
             except (RuntimeError, TypeError):

@@ -61,13 +61,13 @@ class GlobalDownloadProgressController:
         if state_signal is None:
             return
 
-        try:
-            state_signal.disconnect(window._on_global_worker_state_changed)
-        except (TypeError, RuntimeError):
-            pass
+        if getattr(worker, "_ahs_global_progress_state_connected", False):
+            return
+
         try:
             state_signal.connect(window._on_global_worker_state_changed)
-        except (TypeError, RuntimeError):
+            setattr(worker, "_ahs_global_progress_state_connected", True)
+        except (AttributeError, RuntimeError, TypeError):
             pass
 
     @staticmethod
