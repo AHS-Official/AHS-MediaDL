@@ -37,9 +37,14 @@ def test_diagnostics_contains_runtime_and_tool_sections():
             return_value={"installed": False},
         ),
     ):
-        report = build_diagnostics_text(SettingsStub())
+        report = build_diagnostics_text(
+            SettingsStub(),
+            ui_runtime_info={"PySide6": "6.9.0", "Qt": "6.9.0"},
+        )
 
     assert "AHS-MediaDL diagnostics" in report
+    assert "PySide6: 6.9.0" in report
+    assert "Qt: 6.9.0" in report
     assert "Media tools" in report
     assert "JavaScript runtimes" in report
     assert "deno 2.3.0" in report

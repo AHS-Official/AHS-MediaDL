@@ -43,7 +43,11 @@ def _binary_version(path: str | None, tool_name: str) -> str:
     return output.splitlines()[0][:160] if output else "unknown"
 
 
-def build_diagnostics_text(settings_manager: Any | None = None) -> str:
+def build_diagnostics_text(
+    settings_manager: Any | None = None,
+    *,
+    ui_runtime_info: dict[str, str] | None = None,
+) -> str:
     """Return useful diagnostics without exposing cookies, tokens, or private settings."""
     lines = [
         "AHS-MediaDL diagnostics",
@@ -55,18 +59,13 @@ def build_diagnostics_text(settings_manager: Any | None = None) -> str:
         f"Architecture: {platform.machine() or 'unknown'}",
     ]
 
-    try:
-        import PySide6
-        from PySide6.QtCore import qVersion
-
-        lines.extend(
-            [
-                f"PySide6: {getattr(PySide6, '__version__', 'unknown')}",
-                f"Qt: {qVersion()}",
-            ]
-        )
-    except ImportError:
-        lines.extend(["PySide6: unavailable", "Qt: unavailable"])
+    runtime_info = ui_runtime_info or {}
+    lines.extend(
+        [
+            f"PySide6: {runtime_info.get('PySide6', 'unavailable')}",
+            f"Qt: {runtime_info.get('Qt', 'unavailable')}",
+        ]
+    )
 
     lines.extend(["", "Media tools", "-----------"])
     for tool_name in ("yt-dlp", "ffmpeg", "ffprobe"):

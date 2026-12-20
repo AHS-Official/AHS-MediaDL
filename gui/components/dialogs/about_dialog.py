@@ -1,5 +1,7 @@
 """About dialog with copyable, privacy-conscious diagnostics."""
 
+import PySide6
+from PySide6.QtCore import qVersion
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -50,7 +52,11 @@ class AboutDialog(QDialog):
         self.report.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
         self.report.setPlainText(
             build_diagnostics_text(
-                getattr(parent, "settings_manager", None)
+                getattr(parent, "settings_manager", None),
+                ui_runtime_info={
+                    "PySide6": getattr(PySide6, "__version__", "unknown"),
+                    "Qt": qVersion(),
+                },
             )
         )
         layout.addWidget(self.report, 1)
