@@ -169,9 +169,9 @@ class HistoryPage(QWidget):
                 self.cards.append(card)
                 self.cards_layout.addWidget(card)
 
-        self._apply_history_search()
         self.empty_state_widget.setVisible(not has_items)
         self.scroll_area.setVisible(has_items)
+        self._apply_history_search()
 
     def _apply_history_search(self, *_args):
         query = (
