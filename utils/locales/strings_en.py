@@ -92,6 +92,12 @@ STRINGS = {
     "btn_restart": "Restart Now",
     # صفحة الإعدادات (Settings Page)
     "settings_title": "Settings",
+    "settings_reset_description": "Restore the application's known settings to their default values.",
+    "settings_output_description": "Video and audio formats and subtitle embedding",
+    "settings_subtitles_description": "Primary and secondary languages and subtitle options",
+    "settings_downloads_description": "Save folder, speed limits and concurrent downloads",
+    "settings_appearance_description": "Theme, colors, fonts and interface scaling",
+    "settings_general_description": "Application notifications, language and system alerts",
     "set_general": "General",
     "set_appearance": "Appearance",
     "set_downloads": "Downloads",

@@ -71,5 +71,39 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertIn('self._tool_widgets[tool_name]["button"].setEnabled(True)', source)
 
 
+
+    def test_settings_page_uses_a_card_overview_instead_of_a_splitter_list(self):
+        source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        self.assertIn("QGridLayout", source)
+        self.assertIn("self.settings_content_stack", source)
+        self.assertIn("self.settings_cards_grid", source)
+        self.assertIn("SettingsCategoryCard", source)
+        self.assertNotIn("QSplitter", source)
+        self.assertNotIn("QListWidget", source)
+
+    def test_all_five_existing_sections_are_reached_from_cards(self):
+        source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        self.assertIn("self._settings_card_definitions = (", source)
+        self.assertIn("self.change_section(section_index)", source)
+        for section in (
+            "GeneralSettingsSection",
+            "AppearanceSettingsSection",
+            "DownloadsSettingsSection",
+            "SubtitlesSettingsSection",
+            "OutputSettingsSection",
+        ):
+            self.assertIn(section, source)
+
+    def test_section_back_button_returns_to_overview_before_leaving_settings(self):
+        source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        self.assertIn("def handle_back_navigation(self):", source)
+        self.assertIn("self.settings_content_stack.setCurrentWidget(self.overview_scroll)", source)
+        self.assertIn("self.main_app.navigation_controller.change_page(1)", source)
+
+    def test_overview_reset_card_uses_existing_reset_confirmation(self):
+        source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        self.assertIn("self.btn_reset_overview.clicked.connect(self.reset_settings_to_defaults)", source)
+        self.assertIn("QMessageBox.question(", source)
+
 if __name__ == "__main__":
     unittest.main()

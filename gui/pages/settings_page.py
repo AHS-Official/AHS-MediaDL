@@ -5,21 +5,22 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFontDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMessageBox,
+    QSizePolicy,
     QPushButton,
     QScrollArea,
-    QSplitter,
     QStackedWidget,
+    QStyle,
     QVBoxLayout,
     QWidget,
 )
 
 from gui.icons import get_colored_icon
 from utils.locales import UI_LANGUAGE_OPTIONS, tr
+from utils.theme import hex_to_rgb
 
 
 class SettingsPage(QWidget):
@@ -42,14 +43,11 @@ class SettingsPage(QWidget):
         main_layout.setSpacing(15)
         top_bar = QHBoxLayout()
         self.btn_back = QPushButton()
-        self.btn_back.setIcon(
-            get_colored_icon(
-                "assets/icons/arrow-left.svg", self.main_app.theme_manager.get_theme_color()
-            )
-        )
+        self._update_back_button_icon()
         self.btn_back.setIconSize(QSize(20, 20))
         self.btn_back.setFixedSize(35, 35)
-        self.btn_back.clicked.connect(lambda: self.main_app.navigation_controller.change_page(1))
+        self.btn_back.setToolTip(tr("btn_back"))
+        self.btn_back.clicked.connect(self.handle_back_navigation)
         top_bar.addWidget(self.btn_back)
         self.title_lbl = QLabel(tr("settings_title"))
         self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")
@@ -75,56 +73,14 @@ class SettingsPage(QWidget):
         self.btn_restart.clicked.connect(self.restart_application)
         top_bar.addWidget(self.btn_restart)
         main_layout.addLayout(top_bar)
-        self.settings_splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.settings_splitter.setHandleWidth(4)
-        self.categories_list = QListWidget()
-        self.categories_list.setMinimumWidth(150)
-        self.categories_list.setMaximumWidth(300)
-        self.categories_list.setStyleSheet("""
-            QListWidget { border-right: none; background: transparent; }
-            QListWidget::item { padding: 8px 12px; border-radius: 5px; font-size: 13px; }
-        """)
-        self.item_general = QListWidgetItem(
-            get_colored_icon(
-                "assets/icons/settings.svg", self.main_app.theme_manager.get_theme_color()
-            ),
-            tr("set_general"),
-        )
-        self.item_appearance = QListWidgetItem(
-            get_colored_icon(
-                "assets/icons/palette.svg", self.main_app.theme_manager.get_theme_color()
-            ),
-            tr("set_appearance"),
-        )
-        self.item_downloads = QListWidgetItem(
-            get_colored_icon(
-                "assets/icons/download.svg", self.main_app.theme_manager.get_theme_color()
-            ),
-            tr("set_downloads"),
-        )
-        self.item_subtitles = QListWidgetItem(
-            get_colored_icon(
-                "assets/icons/globe.svg", self.main_app.theme_manager.get_theme_color()
-            ),
-            tr("set_subtitles"),
-        )
-        self.item_output = QListWidgetItem(
-            get_colored_icon(
-                "assets/icons/package.svg", self.main_app.theme_manager.get_theme_color()
-            ),
-            tr("set_output_format"),
-        )
-        self.categories_list.addItem(self.item_general)
-        self.categories_list.addItem(self.item_appearance)
-        self.categories_list.addItem(self.item_downloads)
-        self.categories_list.addItem(self.item_subtitles)
-        self.categories_list.addItem(self.item_output)
-        self.categories_list.setIconSize(QSize(18, 18))
-        self.categories_list.currentRowChanged.connect(self.change_section)
-        self.settings_splitter.addWidget(self.categories_list)
-        self.sections_stack = QStackedWidget()
-        self.settings_splitter.addWidget(self.sections_stack)
-        self.settings_splitter.setSizes([180, 500])
+        # Settings overview and section details share one embedded stack.
+        self.settings_content_stack = QStackedWidget(self)
+        self.overview_scroll = QScrollArea(self)
+        self.overview_scroll.setWidgetResizable(True)
+        self.overview_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.overview_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.sections_stack = QStackedWidget(self)
+        self.current_section_index = None
 
         def make_scroll_section(section_widget):
             """Wrap a settings section in a non-horizontal scrolling area."""
@@ -266,6 +222,10 @@ class SettingsPage(QWidget):
         self.sections_stack.addWidget(self._scroll_subtitles)
         self.sections_stack.addWidget(self._scroll_output)
 
+        self.settings_content_stack.addWidget(self.overview_scroll)
+        self.settings_content_stack.addWidget(self.sections_stack)
+        self._build_settings_overview()
+
         self.section_general.reset_requested.connect(self.reset_settings_to_defaults)
         self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
         self.auto_collect_cb.toggled.connect(self.save_general_settings)
@@ -311,12 +271,253 @@ class SettingsPage(QWidget):
         self.load_downloads_settings()
         self.load_subtitles_settings()
         self.load_output_settings()
-        main_layout.addWidget(self.settings_splitter, 1)
-        self.categories_list.setCurrentRow(0)
+        main_layout.addWidget(self.settings_content_stack, 1)
+        self.settings_content_stack.setCurrentWidget(self.overview_scroll)
+        self._update_settings_cards_style()
+
+    def _build_settings_overview(self):
+        """Build the compact two-column settings category overview."""
+        self._settings_card_definitions = (
+            ("general", "set_general", "settings_general_description", "assets/icons/settings.svg"),
+            ("appearance", "set_appearance", "settings_appearance_description", "assets/icons/palette.svg"),
+            ("downloads", "set_downloads", "settings_downloads_description", "assets/icons/download.svg"),
+            ("subtitles", "set_subtitles", "settings_subtitles_description", "assets/icons/globe.svg"),
+            ("output", "set_output_format", "settings_output_description", "assets/icons/package.svg"),
+        )
+        self.settings_cards = {}
+        self.settings_card_icons = {}
+        self.settings_card_titles = {}
+        self.settings_card_descriptions = {}
+        self.settings_card_arrows = {}
+
+        overview = QWidget(self.overview_scroll)
+        overview_layout = QVBoxLayout(overview)
+        overview_layout.setContentsMargins(16, 18, 16, 18)
+        overview_layout.setSpacing(16)
+
+        self.settings_cards_grid = QGridLayout()
+        self.settings_cards_grid.setContentsMargins(0, 0, 0, 0)
+        self.settings_cards_grid.setHorizontalSpacing(14)
+        self.settings_cards_grid.setVerticalSpacing(14)
+        self.settings_cards_grid.setColumnStretch(0, 1)
+        self.settings_cards_grid.setColumnStretch(1, 1)
+
+        for index, (key, title_key, description_key, icon_path) in enumerate(
+            self._settings_card_definitions
+        ):
+            card = QPushButton(overview)
+            card.setObjectName("SettingsCategoryCard")
+            card.setCursor(Qt.CursorShape.PointingHandCursor)
+            card.setMinimumHeight(104)
+            card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            card.setToolTip(tr(title_key))
+
+            card_layout = QHBoxLayout(card)
+            card_layout.setContentsMargins(14, 12, 14, 12)
+            card_layout.setSpacing(12)
+
+            icon_well = QFrame(card)
+            icon_well.setObjectName("SettingsCardIconWell")
+            icon_well.setFixedSize(48, 48)
+            icon_layout = QVBoxLayout(icon_well)
+            icon_layout.setContentsMargins(0, 0, 0, 0)
+            icon_label = QLabel(icon_well)
+            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_label.setPixmap(
+                get_colored_icon(
+                    icon_path, self.main_app.theme_manager.get_accent_hex()
+                ).pixmap(QSize(22, 22))
+            )
+            icon_layout.addWidget(icon_label)
+            card_layout.addWidget(icon_well)
+
+            text_container = QWidget(card)
+            text_layout = QVBoxLayout(text_container)
+            text_layout.setContentsMargins(0, 0, 0, 0)
+            text_layout.setSpacing(4)
+
+            title_label = QLabel(tr(title_key), text_container)
+            title_label.setObjectName("SettingsCardTitle")
+            title_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignVCenter)
+            title_font = title_label.font()
+            title_font.setBold(True)
+            title_font.setPointSize(max(11, title_font.pointSize()))
+            title_label.setFont(title_font)
+            text_layout.addWidget(title_label)
+
+            description_label = QLabel(tr(description_key), text_container)
+            description_label.setObjectName("SettingsCardDescription")
+            description_label.setWordWrap(True)
+            description_label.setAlignment(Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignTop)
+            text_layout.addWidget(description_label)
+
+            card_layout.addWidget(text_container, 1)
+
+            arrow_label = QLabel(
+                "›" if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else "‹",
+                card,
+            )
+            arrow_label.setObjectName("SettingsCardArrow")
+            arrow_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            arrow_label.setFixedWidth(18)
+            card_layout.addWidget(arrow_label)
+
+            card.clicked.connect(
+                lambda checked=False, section_index=index: self.change_section(section_index)
+            )
+            self.settings_cards[key] = card
+            self.settings_card_icons[key] = (icon_label, icon_path)
+            self.settings_card_titles[key] = title_label
+            self.settings_card_descriptions[key] = description_label
+            self.settings_card_arrows[key] = arrow_label
+            self.settings_cards_grid.addWidget(card, index // 2, index % 2)
+
+        overview_layout.addLayout(self.settings_cards_grid)
+
+        self.settings_reset_panel = QFrame(overview)
+        self.settings_reset_panel.setObjectName("SettingsResetPanel")
+        reset_layout = QHBoxLayout(self.settings_reset_panel)
+        reset_layout.setContentsMargins(16, 12, 16, 12)
+        reset_layout.setSpacing(14)
+
+        reset_text = QWidget(self.settings_reset_panel)
+        reset_text_layout = QVBoxLayout(reset_text)
+        reset_text_layout.setContentsMargins(0, 0, 0, 0)
+        reset_text_layout.setSpacing(4)
+
+        self.settings_reset_title = QLabel(tr("btn_reset_defaults"), reset_text)
+        self.settings_reset_title.setObjectName("SettingsResetTitle")
+        reset_title_font = self.settings_reset_title.font()
+        reset_title_font.setBold(True)
+        self.settings_reset_title.setFont(reset_title_font)
+        reset_text_layout.addWidget(self.settings_reset_title)
+
+        self.settings_reset_description = QLabel(
+            tr("settings_reset_description"), reset_text
+        )
+        self.settings_reset_description.setObjectName("SettingsResetDescription")
+        self.settings_reset_description.setWordWrap(True)
+        reset_text_layout.addWidget(self.settings_reset_description)
+
+        reset_layout.addWidget(reset_text, 1)
+        self.btn_reset_overview = QPushButton(tr("btn_reset_defaults"), self.settings_reset_panel)
+        self.btn_reset_overview.setObjectName("SettingsResetButton")
+        self.btn_reset_overview.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_reset_overview.setMinimumWidth(108)
+        self.btn_reset_overview.setMinimumHeight(36)
+        self.btn_reset_overview.clicked.connect(self.reset_settings_to_defaults)
+        reset_layout.addWidget(self.btn_reset_overview)
+
+        overview_layout.addWidget(self.settings_reset_panel)
+        overview_layout.addStretch(1)
+        self.overview_scroll.setWidget(overview)
+
+    def _update_settings_cards_style(self):
+        """Apply current theme and accent colors to the settings overview cards."""
+        if not hasattr(self, "settings_cards"):
+            return
+
+        is_dark = self.main_app.theme_manager.is_dark()
+        accent = self.main_app.theme_manager.get_accent_hex()
+        rgb = hex_to_rgb(accent)
+        card_bg = "#2f2f32" if is_dark else "#ffffff"
+        card_hover = "#38383c" if is_dark else "#f8fafc"
+        border = "#3b3b40" if is_dark else "#e2e8f0"
+        text_color = "#f8fafc" if is_dark else "#0f172a"
+        muted_color = "#a1a1aa" if is_dark else "#64748b"
+        icon_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.14)"
+        reset_bg = "#262629" if is_dark else "#ffffff"
+
+        for key, card in self.settings_cards.items():
+            card.setStyleSheet(f"""
+                QPushButton#SettingsCategoryCard {{
+                    background-color: {card_bg};
+                    color: {text_color};
+                    border: 1px solid {border};
+                    border-radius: 12px;
+                    text-align: left;
+                    padding: 0;
+                }}
+                QPushButton#SettingsCategoryCard:hover {{
+                    background-color: {card_hover};
+                    border-color: {accent};
+                }}
+            """)
+            icon_label, _icon_path = self.settings_card_icons[key]
+            icon_label.parentWidget().setStyleSheet(
+                f"QFrame#SettingsCardIconWell {{ background-color: {icon_bg}; border-radius: 9px; }}"
+            )
+            self.settings_card_titles[key].setStyleSheet(
+                f"color: {text_color}; background: transparent; font-size: 14px; font-weight: 700;"
+            )
+            self.settings_card_descriptions[key].setStyleSheet(
+                f"color: {muted_color}; background: transparent; font-size: 11px;"
+            )
+            self.settings_card_arrows[key].setStyleSheet(
+                f"color: {muted_color}; background: transparent; font-size: 20px; font-weight: 400;"
+            )
+
+        self.settings_reset_panel.setStyleSheet(f"""
+            QFrame#SettingsResetPanel {{
+                background-color: {reset_bg};
+                border: 1px solid {border};
+                border-radius: 11px;
+            }}
+            QLabel#SettingsResetTitle {{
+                color: {text_color};
+                background: transparent;
+                font-weight: 700;
+                font-size: 13px;
+            }}
+            QLabel#SettingsResetDescription {{
+                color: {muted_color};
+                background: transparent;
+                font-size: 11px;
+            }}
+        """)
+        self.btn_reset_overview.setStyleSheet(f"""
+            QPushButton#SettingsResetButton {{
+                background-color: {"#512b2d" if is_dark else "#fee2e2"};
+                color: {"#fca5a5" if is_dark else "#b91c1c"};
+                border: none;
+                border-radius: 8px;
+                padding: 6px 14px;
+                font-weight: 700;
+            }}
+            QPushButton#SettingsResetButton:hover {{
+                background-color: {"#653437" if is_dark else "#fecaca"};
+            }}
+        """)
+
+    def _update_back_button_icon(self):
+        """Use a native Qt back icon so the control is independent from image assets."""
+        standard_pixmap = (
+            QStyle.StandardPixmap.SP_ArrowForward
+            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft
+            else QStyle.StandardPixmap.SP_ArrowBack
+        )
+        self.btn_back.setIcon(self.style().standardIcon(standard_pixmap))
+
+    def handle_back_navigation(self):
+        """Return from a settings section to the overview, or leave settings."""
+        if self.settings_content_stack.currentWidget() is self.sections_stack:
+            self.settings_content_stack.setCurrentWidget(self.overview_scroll)
+            self.current_section_index = None
+            self.title_lbl.setText(tr("settings_title"))
+            self._update_back_button_icon()
+            return
+        self.main_app.navigation_controller.change_page(1)
 
     def change_section(self, index):
-        """التنقل بين الأقسام الداخلية للإعدادات"""
+        """Open one settings section while preserving the existing section widgets."""
+        if index < 0 or index >= len(self._settings_card_definitions):
+            return
+        self.current_section_index = index
         self.sections_stack.setCurrentIndex(index)
+        self.settings_content_stack.setCurrentWidget(self.sections_stack)
+        _key, title_key, _description_key, _icon_path = self._settings_card_definitions[index]
+        self.title_lbl.setText(tr(title_key))
+        self._update_back_button_icon()
 
     def load_general_settings(self):
         """قراءة الإعدادات المحفوظة من الـ JSON وتطبيقها على الواجهة"""
@@ -651,20 +852,15 @@ class SettingsPage(QWidget):
     def retranslate_ui(self):
         """Dynamically retranslate all labels, buttons, and titles in SettingsPage"""
         if hasattr(self, "title_lbl"):
-            self.title_lbl.setText(tr("settings_title"))
+            if self.current_section_index is None:
+                self.title_lbl.setText(tr("settings_title"))
+            else:
+                _key, title_key, _description_key, _icon_path = self._settings_card_definitions[
+                    self.current_section_index
+                ]
+                self.title_lbl.setText(tr(title_key))
         if hasattr(self, "btn_restart"):
             self.btn_restart.setText(tr("btn_restart"))
-
-        if hasattr(self, "item_general"):
-            self.item_general.setText(tr("set_general"))
-        if hasattr(self, "item_appearance"):
-            self.item_appearance.setText(tr("set_appearance"))
-        if hasattr(self, "item_downloads"):
-            self.item_downloads.setText(tr("set_downloads"))
-        if hasattr(self, "item_subtitles"):
-            self.item_subtitles.setText(tr("set_subtitles"))
-        if hasattr(self, "item_output"):
-            self.item_output.setText(tr("set_output_format"))
 
         if hasattr(self, "lang_label"):
             self.lang_label.setText(tr("lang_label"))
@@ -754,19 +950,32 @@ class SettingsPage(QWidget):
         if hasattr(self, "engine_tools_widget"):
             self.engine_tools_widget.retranslate_ui()
 
+        for key, title_key, description_key, _icon_path in self._settings_card_definitions:
+            self.settings_card_titles[key].setText(tr(title_key))
+            self.settings_card_descriptions[key].setText(tr(description_key))
+            self.settings_cards[key].setToolTip(tr(title_key))
+            self.settings_card_arrows[key].setText(
+                "›" if self.layoutDirection() == Qt.LayoutDirection.RightToLeft else "‹"
+            )
+        self.settings_reset_title.setText(tr("btn_reset_defaults"))
+        self.settings_reset_description.setText(tr("settings_reset_description"))
+        self.btn_reset_overview.setText(tr("btn_reset_defaults"))
+        self._update_back_button_icon()
+
     def update_icon_colors(self, icon_color):
-        self.btn_back.setIcon(get_colored_icon("assets/icons/arrow-left.svg", icon_color))
+        self._update_back_button_icon()
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
-        self.item_general.setIcon(get_colored_icon("assets/icons/settings.svg", icon_color))
+        for key, (icon_label, icon_path) in self.settings_card_icons.items():
+            icon_label.setPixmap(
+                get_colored_icon(
+                    icon_path, self.main_app.theme_manager.get_accent_hex()
+                ).pixmap(QSize(22, 22))
+            )
         self.info_lbl.setPixmap(
             get_colored_icon("assets/icons/info.svg", icon_color).pixmap(14, 14)
         )
-        self.item_appearance.setIcon(get_colored_icon("assets/icons/palette.svg", icon_color))
-        self.item_downloads.setIcon(get_colored_icon("assets/icons/download.svg", icon_color))
         self.btn_browse_path.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
         self.btn_browse_cookies.setIcon(get_colored_icon("assets/icons/file-text.svg", icon_color))
-        self.item_subtitles.setIcon(get_colored_icon("assets/icons/globe.svg", icon_color))
-        self.item_output.setIcon(get_colored_icon("assets/icons/package.svg", icon_color))
         self.fallback_info_icon.setPixmap(
             get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
         )
@@ -781,6 +990,7 @@ class SettingsPage(QWidget):
 
     def update_accent_colors(self):
         acc = self.main_app.theme_manager.get_accent_hex()
+        self._update_settings_cards_style()
 
         # تحديث زر إعادة التشغيل والإشعار
         if hasattr(self, "toast_label"):

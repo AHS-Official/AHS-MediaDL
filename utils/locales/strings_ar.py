@@ -92,6 +92,12 @@ STRINGS = {
     "btn_restart": "إعادة التشغيل الآن",
     # صفحة الإعدادات (Settings Page)
     "settings_title": "الإعدادات",
+    "settings_reset_description": "إرجاع إعدادات التطبيق المعروفة إلى قيمها الافتراضية.",
+    "settings_output_description": "صيغ الفيديو والصوت وخيارات دمج الترجمة",
+    "settings_subtitles_description": "اللغة الأساسية والثانوية وخيارات الترجمة",
+    "settings_downloads_description": "مجلد الحفظ والسرعة وعدد التنزيلات المتزامنة",
+    "settings_appearance_description": "الثيم والألوان والخط وحجم الواجهة",
+    "settings_general_description": "إشعارات التطبيق واللغة وتنبيهات النظام",
     "set_general": "عام",
     "set_appearance": "المظهر",
     "set_downloads": "التنزيلات",
