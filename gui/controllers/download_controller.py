@@ -27,6 +27,7 @@ class DownloadController:
         duration="00:00",
         thumbnail_pixmap=None,
         thumbnail_url=None,
+        download_options=None,
     ):
         """Create a download card and worker, connect them, and enqueue the worker."""
         from gui.components.cards import DownloadCard
@@ -44,24 +45,29 @@ class DownloadController:
         card.media_type = media_type
         card.duration = duration
         card.thumbnail_url = thumbnail_url
+        card.download_options = (
+            dict(download_options) if download_options is not None else None
+        )
 
         main_app.cards_layout.insertWidget(0, card)
 
-        worker = DownloadWorker(
-            url,
-            format_code,
-            save_path,
-            sub_lang=sub_lang,
-            is_playlist_sub=is_playlist_sub,
-            thumbnail_url=thumbnail_url,
-            settings=main_app.settings_manager,
-        )
+        worker_kwargs = {
+            "sub_lang": sub_lang,
+            "is_playlist_sub": is_playlist_sub,
+            "thumbnail_url": thumbnail_url,
+            "settings": main_app.settings_manager,
+        }
+        if download_options is not None:
+            worker_kwargs["download_options"] = dict(download_options)
+        worker = DownloadWorker(url, format_code, save_path, **worker_kwargs)
         card.attach_worker(worker)
         self._connect_completion_handling(card)
 
         card.btn_reload.clicked.connect(
-            lambda checked=False, c=card, u=url, f=format_code, s=save_path, sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url: (
-                self.reload_download(c, u, f, s, sb, ips, thumb)
+            lambda checked=False, c=card, u=url, f=format_code, s=save_path,
+            sb=sub_lang, ips=is_playlist_sub, thumb=thumbnail_url,
+            options=card.download_options: self.reload_download(
+                c, u, f, s, sb, ips, thumb, options
             )
         )
 
@@ -173,6 +179,7 @@ class DownloadController:
         sub_lang=None,
         is_playlist_sub=False,
         thumbnail_url=None,
+        download_options=None,
     ):
         """Reset a download card and ask the manager to restart its worker."""
         card.reset_for_retry()
@@ -180,14 +187,29 @@ class DownloadController:
         if thumbnail_url is None:
             thumbnail_url = getattr(card, "thumbnail_url", None)
 
-        worker = self.main_app.download_manager.restart_download(
-            old_worker,
-            url,
-            format_code,
-            save_path,
-            sub_lang,
-            is_playlist_sub,
-            thumbnail_url,
+        if download_options is None:
+            worker = self.main_app.download_manager.restart_download(
+                old_worker,
+                url,
+                format_code,
+                save_path,
+                sub_lang,
+                is_playlist_sub,
+                thumbnail_url,
+            )
+        else:
+            worker = self.main_app.download_manager.restart_download(
+                old_worker,
+                url,
+                format_code,
+                save_path,
+                sub_lang,
+                is_playlist_sub,
+                thumbnail_url,
+                download_options=dict(download_options),
+            )
+        card.download_options = (
+            dict(download_options) if download_options is not None else None
         )
         card.attach_worker(worker)
         return worker

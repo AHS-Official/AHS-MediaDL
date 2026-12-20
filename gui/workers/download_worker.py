@@ -62,9 +62,13 @@ class DownloadWorker(QThread):
         thumbnail_url=None,
         *,
         settings: SettingsProvider,
+        download_options: dict | None = None,
     ):
         super().__init__()
         self.settings = settings
+        self.download_options = (
+            dict(download_options) if download_options is not None else None
+        )
         self.url = url
         self.format_code = format_code
         self.save_path = save_path
@@ -373,6 +377,23 @@ class DownloadWorker(QThread):
                 logger.warning(f"Failed to stop yt-dlp process: {e}")
 
     def _resolve_subtitles(self, video_title):
+        if self.download_options is not None and "subtitle_tracks" in self.download_options:
+            tracks = self.download_options.get("subtitle_tracks") or []
+            languages = list(
+                dict.fromkeys(
+                    str(track.get("language", "")).strip()
+                    for track in tracks
+                    if isinstance(track, dict) and track.get("language")
+                )
+            )
+            self.sub_lang = languages[0] if languages else None
+            self.subtitle_status = "pending" if languages else "unavailable"
+            if languages:
+                self.downloaded_sub_lang = ", ".join(
+                    get_full_language_name(language) for language in languages
+                )
+            return
+
         if not getattr(self, "is_playlist_sub", False):
             return
 
@@ -443,7 +464,38 @@ class DownloadWorker(QThread):
             raise Exception(tr("error_ffmpeg_missing"))
         args += ["--ffmpeg-location", os.path.dirname(ffmpeg_path)]
 
-        if self.sub_lang and not skip_subs:
+        selected_tracks = (
+            self.download_options.get("subtitle_tracks")
+            if self.download_options is not None
+            else None
+        )
+        if selected_tracks is not None and not skip_subs:
+            manual_languages = []
+            automatic_languages = []
+            for track in selected_tracks:
+                if not isinstance(track, dict):
+                    continue
+                language = str(track.get("language", "")).strip()
+                if not language:
+                    continue
+                kind = str(track.get("kind", "manual")).lower()
+                target = automatic_languages if kind in {"auto", "automatic"} else manual_languages
+                if language not in target:
+                    target.append(language)
+
+            all_languages = list(dict.fromkeys(manual_languages + automatic_languages))
+            if manual_languages:
+                args.append("--write-subs")
+            if automatic_languages:
+                args.append("--write-auto-subs")
+            if all_languages:
+                args += [
+                    "--sub-langs",
+                    ",".join(all_languages),
+                    "--sub-format",
+                    str(self.download_options.get("subtitle_format", "srt")),
+                ]
+        elif self.sub_lang and not skip_subs:
             args += [
                 "--write-sub",
                 "--write-auto-sub",
@@ -456,7 +508,11 @@ class DownloadWorker(QThread):
         fmt = format_override or self.format_code
         if fmt.startswith("audio:"):
             parts = fmt.split(":")
-            audio_container = self.settings.get("audio_container", "mp3")
+            audio_container = (
+                self.download_options.get("audio_format")
+                if self.download_options is not None
+                else None
+            ) or self.settings.get("audio_container", "mp3")
             if len(parts) == 4:
                 _, format_id, orig_ext, bitrate = parts
             elif len(parts) == 3:
@@ -496,13 +552,26 @@ class DownloadWorker(QThread):
                 if chosen_ext in ["mp4", "mov"]:
                     args += ["--postprocessor-args", "Merger:-c:a aac"]
 
+        if self.download_options is None:
+            args += [
+                "--add-metadata",
+                "--convert-thumbnails",
+                "jpg",
+                "--embed-thumbnail",
+                "--parse-metadata",
+                "%(upload_date>%Y)s:%(meta_date)s",
+            ]
+        else:
+            if self.download_options.get("embed_metadata", True):
+                args += [
+                    "--add-metadata",
+                    "--parse-metadata",
+                    "%(upload_date>%Y)s:%(meta_date)s",
+                ]
+            if self.download_options.get("embed_thumbnail", True):
+                args += ["--convert-thumbnails", "jpg", "--embed-thumbnail"]
+
         args += [
-            "--add-metadata",
-            "--convert-thumbnails",
-            "jpg",
-            "--embed-thumbnail",
-            "--parse-metadata",
-            "%(upload_date>%Y)s:%(meta_date)s",
             "--progress-template",
             "download-progress:%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s|%(progress._downloaded_bytes_str)s|%(progress._total_bytes_str)s|%(progress.status)s|%(progress.filename)s",
         ]
@@ -705,6 +774,7 @@ class DownloadWorker(QThread):
             self.format_code,
             settings=self.settings,
             cancel_check=lambda: getattr(self, "is_cancelled", False),
+            options=self.download_options,
         )
         if self.is_cancelled:
             return

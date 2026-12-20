@@ -52,6 +52,7 @@ class DownloadManager(QObject):
         sub_lang=None,
         is_playlist_sub=False,
         thumbnail_url=None,
+        download_options=None,
     ):
         """
         Safely cancels and detaches the old worker, creates a replacement
@@ -106,14 +107,19 @@ class DownloadManager(QObject):
             except RuntimeError:
                 pass
 
+        worker_kwargs = {
+            "thumbnail_url": thumbnail_url,
+            "settings": self.settings,
+        }
+        if download_options is not None:
+            worker_kwargs["download_options"] = dict(download_options)
         worker = self.worker_factory(
             url,
             format_code,
             save_path,
             sub_lang,
             is_playlist_sub,
-            thumbnail_url=thumbnail_url,
-            settings=self.settings,
+            **worker_kwargs,
         )
         self._track_worker(worker)
         self.waiting_workers.insert(0, worker)

@@ -257,6 +257,43 @@ class InspectWorker(QThread):
         mb = (bitrate_kbps * duration_sec) / 8000
         return f"{mb:.1f} MB"
 
+    @staticmethod
+    def normalize_format_options(formats):
+        """Return the individual downloadable A/V streams for advanced selection."""
+        normalized = []
+        for item in formats or []:
+            if not isinstance(item, dict):
+                continue
+            format_id = item.get("format_id")
+            if format_id is None:
+                continue
+            vcodec = item.get("vcodec") or "none"
+            acodec = item.get("acodec") or "none"
+            has_video = vcodec != "none"
+            has_audio = acodec != "none"
+            if not has_video and not has_audio:
+                continue
+            normalized.append(
+                {
+                    "format_id": str(format_id),
+                    "ext": str(item.get("ext") or ""),
+                    "resolution": str(item.get("resolution") or ""),
+                    "width": item.get("width"),
+                    "height": item.get("height"),
+                    "fps": item.get("fps"),
+                    "vcodec": str(vcodec),
+                    "acodec": str(acodec),
+                    "abr": item.get("abr"),
+                    "tbr": item.get("tbr"),
+                    "filesize": item.get("filesize") or item.get("filesize_approx"),
+                    "format_note": str(item.get("format_note") or ""),
+                    "format": str(item.get("format") or ""),
+                    "has_video": has_video,
+                    "has_audio": has_audio,
+                }
+            )
+        return normalized
+
     def run(self):
         if self._is_cancelled:
             return
@@ -575,6 +612,7 @@ class InspectWorker(QThread):
                 "view_count": info.get("view_count"),
                 "upload_date": info.get("upload_date") or info.get("release_date") or "",
                 "thumbnail_url": thumbnail_url,
+                "format_options": self.normalize_format_options(formats),
             }
             self.result_signal.emit(title, duration, b"", format_list, subtitles_dict, extra_info)
             if thumbnail_url and show_thumbnails and not self._is_cancelled:

@@ -600,7 +600,14 @@ def _embed_subtitles_to_video(
 
 
 def process_download_post_processing(
-    worker, save_path, sub_lang, format_code, *, settings: SettingsProvider, cancel_check=None
+    worker,
+    save_path,
+    sub_lang,
+    format_code,
+    *,
+    settings: SettingsProvider,
+    cancel_check=None,
+    options: dict | None = None,
 ):
     """
     يقوم بمعالجة ودمج ملفات الترجمة وتحويل الصيغ للصوت والفيديو باستخدام FFmpeg بعد اكتمال التنزيل.
@@ -627,11 +634,16 @@ def process_download_post_processing(
             else:
                 worker.subtitle_status = "failed"
 
-    embed_subtitles = settings.get("embed_subtitles", False)
-    autoplay_subtitles = settings.get("autoplay_subtitles", False)
-    external_sub_format = settings.get("external_sub_format", "srt")
-    audio_sub_format = settings.get("audio_sub_format", "lrc")
-    audio_container = settings.get("audio_container", "mp3")
+    options = options or {}
+    embed_subtitles = options.get("embed_subtitles", settings.get("embed_subtitles", False))
+    autoplay_subtitles = options.get("autoplay_subtitles", settings.get("autoplay_subtitles", False))
+    external_sub_format = options.get(
+        "external_subtitle_format", settings.get("external_sub_format", "srt")
+    )
+    audio_sub_format = options.get(
+        "audio_subtitle_format", settings.get("audio_sub_format", "lrc")
+    )
+    audio_container = options.get("audio_format", settings.get("audio_container", "mp3"))
 
     if format_code.startswith("audio:"):
         save_path = _convert_and_extract_audio(
