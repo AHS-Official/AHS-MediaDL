@@ -101,4 +101,21 @@ class OutputSettingsSection(SettingsSectionBase):
         audio_sub_layout.addWidget(self.audio_sub_combo)
         audio_sub_layout.addStretch()
         box_aud_out_layout.addLayout(audio_sub_layout)
+
+        lyrics_layout = QHBoxLayout()
+        self.embed_audio_lyrics_cb = ToggleSwitch(theme_manager=self.theme_manager)
+        self.embed_audio_lyrics_lbl = QLabel(tr("embed_audio_lyrics_label"))
+        self.embed_audio_lyrics_lbl.setStyleSheet("background: transparent;")
+        self.embed_audio_lyrics_info_icon = QLabel()
+        self.embed_audio_lyrics_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", self.theme_manager.get_theme_color()).pixmap(
+                16, 16
+            )
+        )
+        self.embed_audio_lyrics_info_icon.setToolTip(tr("embed_audio_lyrics_tooltip"))
+        lyrics_layout.addWidget(self.embed_audio_lyrics_cb)
+        lyrics_layout.addWidget(self.embed_audio_lyrics_lbl)
+        lyrics_layout.addWidget(self.embed_audio_lyrics_info_icon)
+        lyrics_layout.addStretch()
+        box_aud_out_layout.addLayout(lyrics_layout)
         output_layout.addWidget(box_aud_out)
