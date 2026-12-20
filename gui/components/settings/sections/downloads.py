@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -174,3 +175,24 @@ class DownloadsSettingsSection(SettingsSectionBase):
         box_cookies_layout.addLayout(self.cookies_path_layout)
 
         downloads_layout.addWidget(box_cookies)
+
+        box_network, box_network_layout = self.create_group_box(tr("advanced_network_options"))
+        proxy_layout = QHBoxLayout()
+        self.proxy_label = QLabel(tr("proxy_label"))
+        self.proxy_input = QLineEdit()
+        self.proxy_input.setClearButtonEnabled(True)
+        self.proxy_input.setPlaceholderText(tr("proxy_placeholder"))
+        proxy_layout.addWidget(self.proxy_label)
+        proxy_layout.addWidget(self.proxy_input, 1)
+        box_network_layout.addLayout(proxy_layout)
+
+        args_layout = QHBoxLayout()
+        self.custom_ytdlp_args_label = QLabel(tr("custom_ytdlp_args_label"))
+        self.custom_ytdlp_args_input = QLineEdit()
+        self.custom_ytdlp_args_input.setClearButtonEnabled(True)
+        self.custom_ytdlp_args_input.setPlaceholderText(tr("custom_ytdlp_args_placeholder"))
+        args_layout.addWidget(self.custom_ytdlp_args_label)
+        args_layout.addWidget(self.custom_ytdlp_args_input, 1)
+        box_network_layout.addLayout(args_layout)
+        downloads_layout.addWidget(box_network)
+
