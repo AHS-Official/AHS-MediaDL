@@ -64,6 +64,76 @@ def resolve_best_subtitle(
     return None, None
 
 
+def resolve_preferred_subtitle_tracks(
+    subtitles_dict: dict[str, dict[str, str]],
+    primary_lang: str = "ar",
+    secondary_lang: str = "en",
+    download_both: bool = False,
+    fallback_enabled: bool = False,
+) -> list[dict[str, str]]:
+    """Resolve playlist subtitle tracks using the configured language priority."""
+    if not subtitles_dict:
+        return []
+
+    def matching(language: str, kind: str, original_only: bool = False) -> list[str]:
+        matches = []
+        for code, info in subtitles_dict.items():
+            if code.split("-")[0].lower() != language.lower():
+                continue
+            if info.get("type") != kind:
+                continue
+            is_original = "-orig" in code.lower() or "-original" in code.lower()
+            if original_only and not is_original:
+                continue
+            if kind == "Auto" and not is_original:
+                continue
+            matches.append(code)
+        return matches
+
+    languages = [primary_lang]
+    if secondary_lang and secondary_lang.lower() != primary_lang.lower():
+        languages.append(secondary_lang)
+
+    selected = []
+    selected_kind = None
+    for language in languages:
+        matches = matching(language, "Manual")
+        if matches:
+            selected.extend(matches)
+            selected_kind = "manual"
+            if not download_both:
+                break
+
+    if not selected:
+        for language in languages:
+            matches = matching(language, "Auto", original_only=True)
+            if matches:
+                selected.extend(matches)
+                selected_kind = "auto"
+                if not download_both:
+                    break
+
+    if not selected and fallback_enabled:
+        manual = [
+            code for code, info in subtitles_dict.items()
+            if info.get("type") == "Manual"
+        ]
+        if manual:
+            selected = manual[:2] if download_both else manual[:1]
+            selected_kind = "manual"
+        else:
+            automatic = [
+                code for code, info in subtitles_dict.items()
+                if info.get("type") == "Auto"
+                and ("-orig" in code.lower() or "-original" in code.lower())
+            ]
+            selected = automatic[:2] if download_both else automatic[:1]
+            selected_kind = "auto"
+
+    kind_value = "auto" if selected_kind == "auto" else "manual"
+    return [{"language": code, "kind": kind_value} for code in dict.fromkeys(selected)]
+
+
 def get_full_language_name(code: str) -> str:
     """
     Converts 2-letter language code (e.g., 'ar', 'en') to human-readable language name.

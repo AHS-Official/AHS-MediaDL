@@ -377,6 +377,66 @@ class DownloadWorker(QThread):
                 logger.warning(f"Failed to stop yt-dlp process: {e}")
 
     def _resolve_subtitles(self, video_title):
+        playlist_policy = (
+            self.download_options.get("playlist_subtitle_policy")
+            if self.download_options is not None
+            else None
+        )
+        if getattr(self, "is_playlist_sub", False) and playlist_policy is not None:
+            if not playlist_policy.get("enabled", True):
+                self.download_options["subtitle_tracks"] = []
+                self.sub_lang = None
+                self.subtitle_status = "unavailable"
+                return
+
+            self.subtitle_status = "unavailable"
+            self.set_download_state(DownloadState.INSPECTING)
+            self.status_signal.emit(tr("status_inspecting_subs"))
+            subtitles_dict = {}
+            try:
+                info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
+                if info.get("_type") == "playlist":
+                    entries = info.get("entries")
+                    if entries:
+                        info = entries[0]
+                for language in (info.get("subtitles") or {}):
+                    if "live_chat" not in language.lower() and "chat" not in language.lower():
+                        subtitles_dict[language] = {"type": "Manual", "code": language}
+                for language in (info.get("automatic_captions") or {}):
+                    if (
+                        language not in subtitles_dict
+                        and "live_chat" not in language.lower()
+                        and "chat" not in language.lower()
+                    ):
+                        subtitles_dict[language] = {"type": "Auto", "code": language}
+            except Exception as error:
+                logger.warning("Could not inspect playlist subtitles for %s: %s", self.url, error)
+
+            from utils.subtitles import resolve_preferred_subtitle_tracks
+
+            selected_tracks = resolve_preferred_subtitle_tracks(
+                subtitles_dict,
+                primary_lang=playlist_policy.get(
+                    "primary_language", self.settings.get("primary_sub_lang", "ar")
+                ),
+                secondary_lang=playlist_policy.get(
+                    "secondary_language", self.settings.get("secondary_sub_lang", "en")
+                ),
+                download_both=playlist_policy.get("download_both", False),
+                fallback_enabled=playlist_policy.get(
+                    "allow_any_language", self.settings.get("download_any_sub_fallback", False)
+                ),
+            )
+            self.download_options["subtitle_tracks"] = selected_tracks
+            selected_languages = [track["language"] for track in selected_tracks]
+            self.sub_lang = selected_languages[0] if selected_languages else None
+            if selected_languages:
+                self.downloaded_sub_lang = ", ".join(
+                    get_full_language_name(language) for language in selected_languages
+                )
+                self.subtitle_status = "pending"
+            return
+
         if self.download_options is not None and "subtitle_tracks" in self.download_options:
             tracks = self.download_options.get("subtitle_tracks") or []
             languages = list(

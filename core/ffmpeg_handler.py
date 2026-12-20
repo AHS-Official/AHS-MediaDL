@@ -599,6 +599,120 @@ def _embed_subtitles_to_video(
     return save_path
 
 
+def _find_selected_subtitle_files(base_path, selected_tracks):
+    """Find yt-dlp subtitle files that correspond to the selected language tracks."""
+    folder, base_name = os.path.split(base_path)
+    if not folder:
+        folder = "."
+    languages = [
+        str(track.get("language", "")).lower()
+        for track in selected_tracks
+        if isinstance(track, dict) and track.get("language")
+    ]
+    candidates = []
+    try:
+        for entry in sorted(os.listdir(folder)):
+            if not entry.startswith(base_name + "."):
+                continue
+            extension = os.path.splitext(entry)[1].lower()
+            if extension not in {".srt", ".vtt", ".ass"}:
+                continue
+            lower_name = entry.lower()
+            if not languages or any(f".{language}." in lower_name for language in languages):
+                candidates.append(os.path.join(folder, entry))
+    except OSError as error:
+        logger.warning("Could not inspect downloaded subtitle files: %s", error)
+    return candidates
+
+
+def _convert_subtitle_files(paths, target_format, ffmpeg_path, worker=None, cancel_check=None):
+    """Convert selected external subtitle files while preserving language suffixes."""
+    target_format = str(target_format or "srt").lower()
+    if target_format not in {"srt", "vtt", "ass"}:
+        target_format = "srt"
+    for source_path in paths:
+        source_ext = os.path.splitext(source_path)[1].lower().lstrip(".")
+        if source_ext == target_format:
+            continue
+        target_path = os.path.splitext(source_path)[0] + f".{target_format}"
+        if worker:
+            worker.status_signal.emit(tr("status_processing"))
+        try:
+            result = run_with_cancellation(
+                [ffmpeg_path, "-y", "-i", source_path, target_path],
+                cancel_check=cancel_check,
+            )
+            if result.returncode == 0 and os.path.exists(target_path):
+                os.remove(source_path)
+        except Exception as error:
+            logger.warning("Subtitle conversion failed for %s: %s", source_path, error)
+
+
+def _embed_selected_subtitles(
+    worker, save_path, subtitle_paths, ffmpeg_path, autoplay_subtitles=False, cancel_check=None
+):
+    """Embed all selected subtitle files into one video container."""
+    if not subtitle_paths or not os.path.exists(save_path):
+        return save_path
+
+    extension = os.path.splitext(save_path)[1].lower().lstrip(".")
+    subtitle_codec = "mov_text" if extension in {"mp4", "mov"} else (
+        "webvtt" if extension == "webm" else "srt"
+    )
+    temporary_path = save_path + ".temp" + os.path.splitext(save_path)[1]
+    command = [ffmpeg_path, "-y", "-i", save_path]
+    for subtitle_path in subtitle_paths:
+        command.extend(["-i", subtitle_path])
+    command += ["-map", "0"]
+    for stream_index in range(1, len(subtitle_paths) + 1):
+        command += ["-map", f"{stream_index}:s:0"]
+    command += ["-c", "copy", "-c:s", subtitle_codec]
+    if autoplay_subtitles:
+        command += ["-disposition:s:0", "default"]
+    command.append(temporary_path)
+
+    if worker:
+        worker.status_signal.emit(tr("status_processing"))
+    try:
+        duration = get_media_duration_seconds(save_path)
+        result = run_with_cancellation(
+            command,
+            cancel_check=cancel_check,
+            worker=worker,
+            status_prefix=tr("status_processing"),
+            total_duration=duration,
+        )
+        if result.returncode == 0 and os.path.exists(temporary_path):
+            os.replace(temporary_path, save_path)
+            for subtitle_path in subtitle_paths:
+                if os.path.exists(subtitle_path):
+                    os.remove(subtitle_path)
+        elif os.path.exists(temporary_path):
+            os.remove(temporary_path)
+    except Exception as error:
+        logger.warning("Could not embed selected subtitles: %s", error)
+        if os.path.exists(temporary_path):
+            os.remove(temporary_path)
+    return save_path
+
+
+def _process_selected_audio_subtitles(
+    subtitle_paths, base_path, target_format, ffmpeg_path, worker=None, cancel_check=None
+):
+    """Export selected audio captions as LRC or as the chosen external text format."""
+    target_format = str(target_format or "lrc").lower()
+    if target_format == "lrc":
+        for source_path in subtitle_paths:
+            language_suffix = os.path.basename(source_path)[len(os.path.basename(base_path)):]
+            target_path = base_path + language_suffix.rsplit(".", 1)[0] + ".lrc"
+            if convert_to_lrc(source_path, target_path) and os.path.exists(source_path):
+                os.remove(source_path)
+        return
+    _convert_subtitle_files(
+        subtitle_paths, target_format, ffmpeg_path, worker=worker, cancel_check=cancel_check
+    )
+
+
 def process_download_post_processing(
     worker,
     save_path,
@@ -644,8 +758,51 @@ def process_download_post_processing(
         "audio_subtitle_format", settings.get("audio_sub_format", "lrc")
     )
     audio_container = options.get("audio_format", settings.get("audio_container", "mp3"))
+    selected_tracks = options.get("subtitle_tracks")
+    has_explicit_track_selection = selected_tracks is not None
 
-    if format_code.startswith("audio:"):
+    if has_explicit_track_selection:
+        selected_subtitle_paths = (
+            _find_selected_subtitle_files(base_path, selected_tracks) if selected_tracks else []
+        )
+        if worker and selected_tracks:
+            worker.subtitle_status = "downloaded" if selected_subtitle_paths else "failed"
+        if format_code.startswith("audio:"):
+            save_path = _convert_and_extract_audio(
+                worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check
+            )
+            if selected_subtitle_paths:
+                _process_selected_audio_subtitles(
+                    selected_subtitle_paths,
+                    base_path,
+                    audio_sub_format,
+                    ffmpeg_path,
+                    worker=worker,
+                    cancel_check=cancel_check,
+                )
+        else:
+            save_path = _convert_video_container(
+                worker, base_path, save_path, ffmpeg_path, cancel_check
+            )
+            if selected_subtitle_paths:
+                if embed_subtitles:
+                    save_path = _embed_selected_subtitles(
+                        worker,
+                        save_path,
+                        selected_subtitle_paths,
+                        ffmpeg_path,
+                        autoplay_subtitles,
+                        cancel_check,
+                    )
+                else:
+                    _convert_subtitle_files(
+                        selected_subtitle_paths,
+                        external_sub_format,
+                        ffmpeg_path,
+                        worker=worker,
+                        cancel_check=cancel_check,
+                    )
+    elif format_code.startswith("audio:"):
         save_path = _convert_and_extract_audio(
             worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check
         )
