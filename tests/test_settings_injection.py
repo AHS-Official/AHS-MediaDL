@@ -32,7 +32,12 @@ def test_core_and_services_do_not_import_settings_manager():
 def test_ytdlp_cli_args_uses_injected_cookie_settings():
     from services.yt_dlp_service import get_ytdlp_cli_args
 
-    settings = SettingsStub({"cookies_type": "chrome"})
+    settings = SettingsStub(
+        {
+            "cookies_type": "chrome",
+            "proxy": "http://127.0.0.1:8080",
+        }
+    )
     with (
         patch(
             "services.yt_dlp_service.BinaryManager.get_binary_path",
@@ -46,3 +51,28 @@ def test_ytdlp_cli_args_uses_injected_cookie_settings():
 
     assert args[0:2] == ["--no-colors", "--no-warnings"]
     assert args[2:4] == ["--cookies-from-browser", "chrome"]
+    assert args[-3:-1] == ["--proxy", "http://127.0.0.1:8080"] or [
+        "--proxy", "http://127.0.0.1:8080"
+    ] in [args[index:index + 2] for index in range(len(args) - 1)]
+
+
+
+def test_custom_ytdlp_args_are_parsed_without_shell_execution():
+    from services.yt_dlp_service import get_custom_ytdlp_args
+
+    settings = SettingsStub(
+        {"custom_ytdlp_args": '--retries 8 --extractor-args "youtube:player_client=web"'}
+    )
+    assert get_custom_ytdlp_args(settings) == [
+        "--retries",
+        "8",
+        "--extractor-args",
+        "youtube:player_client=web",
+    ]
+
+
+def test_malformed_custom_ytdlp_args_are_ignored():
+    from services.yt_dlp_service import get_custom_ytdlp_args
+
+    settings = SettingsStub({"custom_ytdlp_args": '--extractor-args "youtube:broken'})
+    assert get_custom_ytdlp_args(settings) == []
