@@ -459,8 +459,6 @@ class FormatOptionsDialog(_OptionsDialog):
 
         self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
         self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
-        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
-        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
         self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), page)
         self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
         self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), page)
