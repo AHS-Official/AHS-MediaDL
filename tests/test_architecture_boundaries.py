@@ -216,7 +216,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
         paths = (
             ROOT / "gui/components/buttons.py",
             ROOT / "gui/components/dialogs/popups.py",
-            ROOT / "gui/components/dialogs/download_dialogs.py",
+            ROOT / "gui/components/dialogs/add_download_dialog.py",
+            ROOT / "gui/components/dialogs/advanced_download_dialogs.py",
         )
         for path in paths:
             self.assertNotIn(
@@ -275,7 +276,6 @@ class TestArchitectureBoundaries(unittest.TestCase):
         worker_source = ytdlp_workers.read_text(encoding="utf-8")
         for class_name in (
             "ThumbnailRunnable",
-            "SearchWorker",
             "SingleInspectRunnable",
             "InspectWorker",
         ):
@@ -287,7 +287,6 @@ class TestArchitectureBoundaries(unittest.TestCase):
         service_source = (ROOT / "services/yt_dlp_service.py").read_text(encoding="utf-8")
         for class_name in (
             "ThumbnailRunnable",
-            "SearchWorker",
             "SingleInspectRunnable",
             "InspectWorker",
         ):
