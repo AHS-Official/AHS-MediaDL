@@ -118,8 +118,8 @@ class TestAddDownloadDialog(unittest.TestCase):
         dialog = self.create_dialog()
         dialog._quick_options = {"mode": "video", "video_quality": 720}
 
-        self.assertTrue(dialog._apply_quick_single_options(Options()))
         options = Options()
+        self.assertTrue(dialog._apply_quick_single_options(options))
         self.assertEqual(options.video_combo.current, "v720")
         self.assertEqual(options.audio_combo.current, "bestaudio")
 
