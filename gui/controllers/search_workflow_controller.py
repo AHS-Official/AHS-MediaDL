@@ -14,7 +14,7 @@ class SearchWorkflowController:
         inspect_playlist_callback,
         inspect_error_callback,
         inspect_thumbnail_callback,
-        search_results_controller,
+        search_results_controller=None,
     ):
         self.settings = settings
         self._inspect_callbacks = (
@@ -47,7 +47,7 @@ class SearchWorkflowController:
             return
 
         self._disconnect_worker_signals(worker, signal_names)
-        if attribute == "search_worker":
+        if attribute == "search_worker" and self.search_results_controller is not None:
             try:
                 worker.finished.disconnect(self.search_results_controller.on_search_finished)
             except (TypeError, RuntimeError):
@@ -98,6 +98,8 @@ class SearchWorkflowController:
 
     def start_search(self, query=None, *, append=False):
         """Start a new search or fetch the next page of existing results."""
+        if self.search_results_controller is None:
+            return None
         if append:
             if not self.current_query:
                 return None
