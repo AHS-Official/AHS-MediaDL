@@ -1,32 +1,53 @@
-"""Focused add-download dialog with a dedicated URL input workflow."""
+"""Standalone add-download workflow; no legacy SearchPage widget is hosted here."""
 
-from PySide6.QtCore import QSize, Qt
+import re
+
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
-    QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QStyle,
     QVBoxLayout,
+    QHBoxLayout,
 )
 
 from gui.components.dialogs.add_download_input import AddDownloadInputPage
+from gui.components.dialogs.advanced_download_dialogs import (
+    FormatOptionsDialog,
+    PlaylistOptionsDialog,
+)
+from gui.controllers.search_workflow_controller import SearchWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
 
 
 class AddDownloadDialog(QDialog):
-    """Present the GTK-prototype input layout and reuse the existing result page."""
+    """Collect URLs, inspect them, and hand options to the existing download flow."""
 
-    def __init__(self, main_window, search_page):
+    def __init__(self, main_window):
         super().__init__(main_window)
         self.main_window = main_window
-        self.search_page = search_page
         self.theme_manager = getattr(main_window, "theme_manager", None)
         self._inspection_generation = 0
+        self._inspection_target = None
+        self._quick_options = None
+        self._last_thumbnail_data = b""
+        self._active_options_dialog = None
+
+        self.search_workflow_controller = SearchWorkflowController(
+            main_window.settings_manager,
+            inspect_result_callback=self._on_inspect_success,
+            inspect_playlist_callback=self._on_playlist_success,
+            inspect_error_callback=self._on_inspect_error,
+            inspect_thumbnail_callback=self._on_inspect_thumbnail_loaded,
+            search_results_controller=None,
+        )
 
         self.setObjectName("AddDownloadDialog")
         self.setWindowTitle(tr("add_new_download"))
@@ -47,7 +68,9 @@ class AddDownloadDialog(QDialog):
 
         self.back_button = QPushButton(self.header)
         self.back_button.setObjectName("AddDownloadBack")
-        self.back_button.setIcon(self.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack))
+        self.back_button.setIcon(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_ArrowBack)
+        )
         self.back_button.setIconSize(QSize(16, 16))
         self.back_button.setFixedSize(34, 34)
         self.back_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -89,24 +112,30 @@ class AddDownloadDialog(QDialog):
         self.close_button.setFixedSize(34, 34)
         self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_button.setToolTip(tr("btn_cancel"))
-        self.close_button.clicked.connect(self.close)
+        self.close_button.clicked.connect(self.reject)
         header_layout.addWidget(self.close_button)
         layout.addWidget(self.header)
 
         self.content_stack = QStackedWidget(self)
         self.content_stack.setObjectName("AddDownloadContentStack")
+
         self.input_page = AddDownloadInputPage(self.theme_manager, self.content_stack)
         self.content_stack.addWidget(self.input_page)
-        self.content_stack.addWidget(search_page)
+
+        self.status_page = QFrame(self.content_stack)
+        self.status_page.setObjectName("AddDownloadStatusPage")
+        status_layout = QVBoxLayout(self.status_page)
+        status_layout.addStretch()
+        self.status_label = QLabel(tr("searching"), self.status_page)
+        self.status_label.setObjectName("AddDownloadStatusLabel")
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setWordWrap(True)
+        status_layout.addWidget(self.status_label)
+        status_layout.addStretch()
+        self.content_stack.addWidget(self.status_page)
+
         layout.addWidget(self.content_stack, 1)
         self.input_page.submitted.connect(self._on_submit)
-
-        if hasattr(search_page, "search_capsule"):
-            search_page.search_capsule.hide()
-        if hasattr(search_page, "guide_dashboard"):
-            search_page.guide_dashboard.hide()
-        search_page._add_download_dialog = self
-        search_page._quick_download_request = None
 
         self.update_theme()
         self.retranslate_ui()
@@ -123,79 +152,334 @@ class AddDownloadDialog(QDialog):
         self.subtitle_label.setText(tr(subtitle_key))
         self.setWindowTitle(tr(title_key))
 
+    @staticmethod
+    def _prepare_single_url(url, parent):
+        """Normalize the single-video/playlist choice before handing it to yt-dlp."""
+        url = str(url or "").strip()
+        if "watch?v=" in url and "list=" in url:
+            box = QMessageBox(parent)
+            box.setWindowTitle(tr("playlist_detected_title"))
+            box.setText(tr("playlist_detected_msg"))
+            playlist_button = box.addButton(
+                tr("btn_all_playlist"), QMessageBox.ButtonRole.ActionRole
+            )
+            video_button = box.addButton(
+                tr("btn_just_video"), QMessageBox.ButtonRole.ActionRole
+            )
+            box.addButton(tr("msg_cancel"), QMessageBox.ButtonRole.RejectRole)
+            box.exec()
+            if box.clickedButton() == video_button:
+                url = re.sub(r"&list=[^&]+", "", url).split("&")[0]
+            elif box.clickedButton() == playlist_button:
+                match = re.search(r"list=([^&]+)", url)
+                if match and match.group(1).startswith(("PL", "OL", "UL", "UU")):
+                    url = f"https://www.youtube.com/playlist?list={match.group(1)}"
+            else:
+                return None
+        elif "youtu.be" in url or "shorts" in url:
+            url = url.split("?")[0]
+        elif "watch?v=" in url:
+            url = url.split("&")[0]
+        return url
+
     def _on_submit(self, urls, options):
         if not urls:
             return
 
         self._inspection_generation += 1
-        generation = self._inspection_generation
-        self.search_page.cancel_active_workers()
-        self.search_page.reset_ui_state()
-        self.search_page.search_capsule.hide()
-        self.search_page.guide_dashboard.hide()
-        self.search_page.url_input.blockSignals(True)
-        self.search_page.url_input.setText(urls[0] if len(urls) == 1 else "\n".join(urls))
-        self.search_page.url_input.blockSignals(False)
-        self.search_page._quick_download_request = (
+        self._quick_options = (
             dict(options) if options.get("mode") in ("video", "audio") else None
         )
+        self._last_thumbnail_data = b""
+        use_multi = options.get("input_mode") == "multi" or len(urls) > 1
 
-        self.content_stack.setCurrentWidget(self.search_page)
+        if use_multi:
+            target = list(urls)
+        else:
+            target = self._prepare_single_url(urls[0], self)
+            if target is None:
+                return
+
+        self._inspection_target = target
+        self.status_label.setText(tr("searching"))
+        self.content_stack.setCurrentWidget(self.status_page)
         self.back_button.show()
         self._set_header_state("loading")
 
-        use_multi = options.get("input_mode") == "multi" or len(urls) > 1
-        if use_multi:
-            self.search_page.inspect_custom_links(urls)
-        else:
-            self.search_page.inspect_url()
-
-        worker = self.search_page.search_workflow_controller.inspect_worker
+        worker = self.search_workflow_controller.start_inspection(target)
         if worker is None:
-            self.search_page._quick_download_request = None
-            self.content_stack.setCurrentWidget(self.input_page)
-            self.back_button.hide()
-            self._set_header_state("input")
-            return
-        worker.finished.connect(
-            lambda current=generation: self._on_inspection_finished(current)
+            self.show_input_page(clear_input=False)
+
+    def _on_inspect_success(
+        self, title, duration, image_data, format_list, subtitles=None, extra_info=None
+    ):
+        self._last_thumbnail_data = image_data or self._last_thumbnail_data
+        QTimer.singleShot(
+            0,
+            lambda: self._open_single_options(
+                title,
+                duration,
+                image_data,
+                format_list,
+                subtitles or {},
+                extra_info or {},
+            ),
         )
 
-    def _on_inspection_finished(self, generation):
-        if generation != self._inspection_generation:
-            return
-        if self.content_stack.currentWidget() is self.search_page:
-            self._set_header_state("results")
+    def _open_single_options(
+        self, title, duration, image_data, format_list, subtitles, extra_info
+    ):
+        thumbnail_data = image_data or self._last_thumbnail_data
+        dialog = FormatOptionsDialog(
+            self.main_window,
+            self._inspection_target,
+            title,
+            duration,
+            thumbnail_data,
+            extra_info.get("format_options", []),
+            subtitles,
+            extra_info,
+            parent=self,
+        )
+        self._active_options_dialog = dialog
+        self._set_header_state("results")
 
-    def show_input_page(self, *, clear_search=True):
+        if self._quick_options and not self._apply_quick_single_options(dialog):
+            self._active_options_dialog = None
+            QMessageBox.warning(
+                self,
+                tr("warning"),
+                tr("add_dialog_quick_format_unavailable"),
+            )
+            self.show_input_page(clear_input=False)
+            return
+
+        if self._quick_options:
+            QTimer.singleShot(0, dialog._submit)
+
+        try:
+            result = dialog.exec()
+        finally:
+            self._active_options_dialog = None
+
+        if result == QDialog.DialogCode.Accepted and dialog.download_payload:
+            pixmap = self._pixmap_from_data(thumbnail_data)
+            self._queue_jobs([dialog.download_payload], pixmap)
+        else:
+            self.show_input_page(clear_input=False)
+
+    def _apply_quick_single_options(self, dialog):
+        options = self._quick_options or {}
+        mode = options.get("mode")
+        quality = options.get("audio_quality" if mode == "audio" else "video_quality", "best")
+
+        if mode == "video":
+            candidates = [
+                item
+                for item in dialog.format_options
+                if item.get("has_video")
+                and not item.get("has_audio")
+                and item.get("format_id")
+            ]
+            if quality == "best":
+                selected = "bestvideo"
+            else:
+                heights = []
+                for item in candidates:
+                    try:
+                        height = int(item.get("height") or 0)
+                    except (TypeError, ValueError):
+                        continue
+                    if height:
+                        heights.append((height, str(item["format_id"])))
+                if quality == "worst":
+                    selected = min(heights, default=(0, ""))[1]
+                elif isinstance(quality, int):
+                    eligible = [item for item in heights if item[0] <= quality]
+                    selected = max(eligible, default=(0, ""))[1]
+                else:
+                    selected = "bestvideo"
+                if not selected:
+                    return False
+            video_index = dialog.video_combo.findData(selected)
+            audio_index = dialog.audio_combo.findData("bestaudio")
+            if video_index < 0 or audio_index < 0:
+                return False
+            dialog.video_combo.setCurrentIndex(video_index)
+            dialog.audio_combo.setCurrentIndex(audio_index)
+            return True
+
+        if mode == "audio":
+            candidates = [
+                item
+                for item in dialog.format_options
+                if item.get("has_audio")
+                and not item.get("has_video")
+                and item.get("format_id")
+            ]
+            if quality == "best":
+                selected = "bestaudio"
+            else:
+                bitrates = []
+                for item in candidates:
+                    try:
+                        bitrate = float(item.get("abr") or item.get("tbr") or 0)
+                    except (TypeError, ValueError):
+                        continue
+                    if bitrate:
+                        bitrates.append((bitrate, str(item["format_id"])))
+                if bitrates:
+                    selected = (
+                        min(bitrates, default=(0, ""))[1]
+                        if quality == "worst"
+                        else max(bitrates, default=(0, ""))[1]
+                    )
+                else:
+                    selected = ""
+                if not selected:
+                    return False
+            video_index = dialog.video_combo.findData("none")
+            audio_index = dialog.audio_combo.findData(selected)
+            if video_index < 0 or audio_index < 0:
+                return False
+            dialog.video_combo.setCurrentIndex(video_index)
+            dialog.audio_combo.setCurrentIndex(audio_index)
+            return True
+        return True
+
+    def _on_playlist_success(self, title, image_data, entries):
+        if len(entries) >= 200:
+            reply = QMessageBox.warning(
+                self,
+                tr("warning"),
+                tr("playlist_large_warning").format(count=len(entries)),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if reply == QMessageBox.StandardButton.No:
+                self.show_input_page(clear_input=False)
+                return
+
+        QTimer.singleShot(
+            0,
+            lambda: self._open_playlist_options(title, image_data, entries),
+        )
+
+    def _open_playlist_options(self, title, image_data, entries):
+        thumbnail_data = image_data or self._last_thumbnail_data
+        dialog = PlaylistOptionsDialog(
+            self.main_window,
+            self._inspection_target,
+            title,
+            thumbnail_data,
+            entries,
+            parent=self,
+        )
+        self._active_options_dialog = dialog
+        self._set_header_state("results")
+
+        if self._quick_options:
+            dialog.apply_quick_options(self._quick_options)
+            QTimer.singleShot(0, dialog._submit)
+
+        try:
+            result = dialog.exec()
+        finally:
+            self._active_options_dialog = None
+
+        if result == QDialog.DialogCode.Accepted and dialog.download_payload:
+            pixmap = self._pixmap_from_data(thumbnail_data)
+            self._queue_jobs(
+                dialog.download_payload.get("jobs", []),
+                pixmap,
+                is_playlist=not dialog.is_multi_url,
+            )
+        else:
+            self.show_input_page(clear_input=False)
+
+    def _on_inspect_error(self, error):
+        QMessageBox.warning(self, tr("warning"), str(error))
+        self.show_input_page(clear_input=False)
+
+    def _on_inspect_thumbnail_loaded(self, data):
+        if not data:
+            return
+        self._last_thumbnail_data = data
+        active_dialog = self._active_options_dialog
+        if active_dialog is None or not hasattr(active_dialog, "thumbnail_label"):
+            return
+        pixmap = self._pixmap_from_data(data)
+        if not pixmap.isNull():
+            active_dialog.thumbnail_label.setPixmap(
+                pixmap.scaled(
+                    144,
+                    81,
+                    Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+
+    @staticmethod
+    def _pixmap_from_data(data):
+        pixmap = QPixmap()
+        if data:
+            pixmap.loadFromData(data)
+        return pixmap
+
+    def _queue_jobs(self, jobs, thumbnail_pixmap=None, is_playlist=False):
+        if not jobs:
+            self.show_input_page(clear_input=False)
+            return
+
+        for job in jobs:
+            self.main_window.download_controller.create_download_card(
+                url=job["url"],
+                title=job["title"],
+                format_code=job["format_code"],
+                save_path=job["save_path"],
+                sub_lang=None,
+                is_playlist_sub=job.get("is_playlist_sub", is_playlist),
+                media_type=job["media_type"],
+                duration=job["duration"],
+                thumbnail_pixmap=(
+                    thumbnail_pixmap
+                    if thumbnail_pixmap is not None and not thumbnail_pixmap.isNull()
+                    else None
+                ),
+                thumbnail_url=job.get("thumbnail_url"),
+                download_options=job.get("download_options"),
+            )
+
+        self.main_window.page_downloads.check_empty_state()
+        self.main_window.download_manager.process_queue()
+        self.accept()
+
+    def show_input_page(self, *, clear_input=False):
         self._inspection_generation += 1
-        if hasattr(self.search_page, "cancel_active_workers"):
-            self.search_page.cancel_active_workers()
-        if clear_search and hasattr(self.search_page, "reset_ui_state"):
-            self.search_page.reset_ui_state()
-        if hasattr(self.search_page, "url_input"):
-            self.search_page.url_input.clear()
-        if hasattr(self.search_page, "search_capsule"):
-            self.search_page.search_capsule.hide()
-        if hasattr(self.search_page, "guide_dashboard"):
-            self.search_page.guide_dashboard.hide()
-        self.search_page._quick_download_request = None
+        self.search_workflow_controller.cancel_active_workers()
+        self._active_options_dialog = None
+        self._quick_options = None
+        self._inspection_target = None
         self.content_stack.setCurrentWidget(self.input_page)
         self.back_button.hide()
         self._set_header_state("input")
+        if clear_input:
+            self.input_page.reset_inputs()
         self.input_page.url_entry.setFocus()
 
     def prepare_for_show(self, initial_url=""):
-        self.show_input_page(clear_search=True)
-        self.input_page.reset_inputs()
+        self.show_input_page(clear_input=True)
         if initial_url:
             self.input_page.set_initial_url(initial_url)
 
     def submit_initial_url(self):
-        self._on_submit(self.input_page._collect_urls(), self.input_page.current_options())
+        self._on_submit(
+            self.input_page._collect_urls(),
+            self.input_page.current_options(),
+        )
 
     def accept_download(self):
-        self.close()
+        self.accept()
 
     def _accent_color(self):
         if self.theme_manager is not None:
@@ -206,7 +490,7 @@ class AddDownloadDialog(QDialog):
         manager = self.theme_manager
         is_dark = manager.is_dark() if manager is not None else True
         accent = self._accent_color()
-        rgb = tuple(int(accent[index : index + 2], 16) for index in (1, 3, 5))
+        rgb = tuple(int(accent[index:index + 2], 16) for index in (1, 3, 5))
         title_color = "#f8fafc" if is_dark else "#0f172a"
         subtitle_color = "#94a3b8" if is_dark else "#64748b"
         border_color = "#334155" if is_dark else "#e2e8f0"
@@ -227,6 +511,9 @@ class AddDownloadDialog(QDialog):
         self.subtitle_label.setStyleSheet(
             f"color: {subtitle_color}; background: transparent; font-size: 11px;"
         )
+        self.status_label.setStyleSheet(
+            f"color: {subtitle_color}; font-size: 13px; padding: 24px;"
+        )
         button_style = f"""
             QPushButton#AddDownloadClose, QPushButton#AddDownloadBack {{
                 background: transparent; border: 1px solid transparent;
@@ -245,11 +532,15 @@ class AddDownloadDialog(QDialog):
         self._set_header_state(getattr(self, "_header_state", "input"))
         self.back_button.setToolTip(tr("btn_back"))
         self.close_button.setToolTip(tr("btn_cancel"))
+        if self.content_stack.currentWidget() is self.status_page:
+            self.status_label.setText(tr("searching"))
         self.input_page.retranslate_ui()
+
+    def reject(self):
+        self.search_workflow_controller.cancel_active_workers()
+        super().reject()
 
     def closeEvent(self, event):
         self._inspection_generation += 1
-        if hasattr(self.search_page, "cancel_active_workers"):
-            self.search_page.cancel_active_workers()
-        self.search_page._quick_download_request = None
+        self.search_workflow_controller.cancel_active_workers()
         super().closeEvent(event)
