@@ -62,7 +62,6 @@ STRINGS = {
     "btn_cancel": "إلغاء",
     "btn_next": "التالي",
     "start_download": "تنزيل الآن",
-    "selected_quality_badge": "الجودة المختارة:",
     # الشاشة الترحيبية والسطب (Onboarding & Setup)
     "onboarding_title": "معالج الإعداد",
     "onboarding_welcome_title": "مرحباً بك في AHS-MediaDL",
@@ -290,7 +289,6 @@ STRINGS = {
     "btn_no": "لا",
     # صفحة البحث (Search Page)
     "badge_video": "فيديو",
-    "search_loading_playlist": "جاري جلب عناصر قائمة التشغيل... يرجى الانتظار.",
     # صفحة السجل المحدثة (History Enhancements)
     "ctx_play_file": "تشغيل الملف",
     "ctx_delete": "حذف",
@@ -354,7 +352,6 @@ STRINGS = {
     "save_directory_label": "مجلد الحفظ:",
     "no_subtitles_found": "لا توجد ترجمات متوفرة",
     "deselect_all": "إلغاء تحديد الكل",
-    "playlist_calculating": "جاري الحساب...",
     "setup_checking_tools": "جاري فحص الأدوات المفقودة...",
     "setup_connecting": "جاري الاتصال بالخادم...",
     "warning": "تحذير",
