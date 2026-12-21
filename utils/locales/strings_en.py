@@ -62,7 +62,6 @@ STRINGS = {
     "btn_cancel": "Cancel",
     "btn_next": "Next",
     "start_download": "Download Now",
-    "selected_quality_badge": "Selected Quality:",
     # Onboarding & Setup
     "onboarding_title": "Setup Wizard",
     "onboarding_welcome_title": "Welcome to AHS-MediaDL",
@@ -290,7 +289,6 @@ STRINGS = {
     "btn_no": "No",
     # Search Page
     "badge_video": "Video",
-    "search_loading_playlist": "Fetching playlist items... please wait.",
     # History Page Enhancements
     "ctx_play_file": "Play File",
     "ctx_delete": "Delete",
@@ -354,7 +352,6 @@ STRINGS = {
     "save_directory_label": "Save Directory:",
     "no_subtitles_found": "No subtitles available",
     "deselect_all": "Deselect All",
-    "playlist_calculating": "Calculating...",
     "setup_checking_tools": "Checking missing tools...",
     "setup_connecting": "Connecting to server...",
     "warning": "Warning",
