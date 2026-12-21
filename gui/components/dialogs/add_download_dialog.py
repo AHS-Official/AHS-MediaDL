@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QStackedWidget,
     QStyle,
-    QVBoxLayout,
     QHBoxLayout,
+    QVBoxLayout,
 )
 
 from gui.components.dialogs.add_download_input import AddDownloadInputPage
@@ -220,15 +220,12 @@ class AddDownloadDialog(QDialog):
                 title,
                 duration,
                 image_data,
-                format_list,
                 subtitles or {},
                 extra_info or {},
             ),
         )
 
-    def _open_single_options(
-        self, title, duration, image_data, format_list, subtitles, extra_info
-    ):
+    def _open_single_options(self, title, duration, image_data, subtitles, extra_info):
         thumbnail_data = image_data or self._last_thumbnail_data
         dialog = FormatOptionsDialog(
             self.main_window,
@@ -540,6 +537,5 @@ class AddDownloadDialog(QDialog):
         super().reject()
 
     def closeEvent(self, event):
-        self._inspection_generation += 1
         self.search_workflow_controller.cancel_active_workers()
         super().closeEvent(event)
