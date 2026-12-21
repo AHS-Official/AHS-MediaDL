@@ -30,7 +30,7 @@ The project keeps eight main source/resource directories. `docs/` contains proje
 | `core/` | Download lifecycle primitives and media post-processing | `downloads/state.py`, `downloads/recovery.py`, `ffmpeg_handler.py` |
 | `services/` | External process/service integration | `yt_dlp_service.py`, `binary_manager.py`, `platform_integration.py` |
 | `managers/` | Long-lived application state and orchestration | download queue/manager, settings, history, network, notifications, theme |
-| `gui/` | PyQt6 presentation and Qt-bound workflow coordination | pages, components, dialogs, controllers, Qt workers, main window, icons |
+| `gui/` | PySide6 presentation and Qt-bound workflow coordination | pages, components, dialogs, controllers, Qt workers, main window, icons |
 | `utils/` | Reusable low-level helpers and protocols | paths, formatting, platform helpers, subtitles, theme data, locales, logging |
 | `assets/` | Application and UI visual resources | application icon and SVG icons |
 | `tests/` | Unit, integration, architecture-boundary, and structure tests | `test_*.py` |
@@ -39,7 +39,7 @@ The project keeps eight main source/resource directories. `docs/` contains proje
 
 - `gui/workers/download_worker.py` contains `DownloadWorker`, a `QThread` that currently coordinates the download lifecycle and calls the `yt-dlp` service and FFmpeg processing. It remains in `gui/workers/` because its lifecycle is tied to Qt. Moving Qt-independent execution logic into `core/` should be considered only as a separately tested refactor.
 - `core/ffmpeg_handler.py` owns FFmpeg post-processing, including process cancellation and cleanup.
-- `services/yt_dlp_service.py` wraps `yt-dlp` subprocess operations used by search and inspection workers.
+- `services/yt_dlp_service.py` wraps `yt-dlp` subprocess operations used by inspection workers and the retained legacy search page.
 - `managers/download_manager.py` owns active/waiting worker tracking, scheduling integration, and network-pause coordination. The pure queue-selection policy is in `managers/download_queue.py`.
 - `app/application_services.py` creates the long-lived managers and injects them into the main window.
 
@@ -59,17 +59,23 @@ main.py
         └── construct gui.main_window.VideoDownloader
 ```
 
-### Search and inspection
+### Add-download inspection
 
 ```text
-SearchPage
-  └── SearchWorkflowController
-        ├── SearchWorker
-        └── InspectWorker
-              └── services.yt_dlp_service
+MainWindow add-download action
+  └── AddDownloadDialog
+        ├── AddDownloadInputPage
+        └── SearchWorkflowController (inspection-only)
+              └── InspectWorker
+                    └── services.yt_dlp_service
+
+InspectWorker result
+  ├── FormatOptionsDialog
+  └── PlaylistOptionsDialog
+        └── DownloadController
 ```
 
-The workers run Qt background tasks and emit results back to the page/controller. `SearchResultsController` handles result and thumbnail presentation, while the media panels present single-video or playlist choices.
+The active add-download flow is owned by `AddDownloadDialog`; it no longer embeds or instantiates the legacy `SearchPage`. The workflow controller can run URL inspection without constructing a search-results controller. The old `SearchPage` and its YouTube search presentation remain in the source tree for now, but are not part of the main-window runtime path; removing that retained code is a separate cleanup after its remaining tests and compatibility surfaces are reviewed.
 
 ### Download and completion
 
