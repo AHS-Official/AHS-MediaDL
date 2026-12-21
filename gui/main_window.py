@@ -261,13 +261,9 @@ class VideoDownloader(QWidget):
         self.download_manager.download_started.connect(self._schedule_incomplete_download_save)
         self.download_manager.download_finished.connect(self._schedule_incomplete_download_save)
 
-        # Retain index 0 as a compatibility slot for the old Search navigation
-        # target. The actual search workflow now lives in AddDownloadDialog.
-        self.page_add_placeholder = QWidget(self.pages_stack)
-        self.pages_stack.addWidget(self.page_add_placeholder)  # 0: Add Download dialog
-        self.pages_stack.addWidget(self.page_downloads)         # 1: Downloads
-        self.pages_stack.addWidget(self.page_history)           # 2: History
-        self.pages_stack.addWidget(self.page_settings)           # 3: Settings
+        self.pages_stack.addWidget(self.page_downloads)  # 0: Downloads
+        self.pages_stack.addWidget(self.page_history)    # 1: History
+        self.pages_stack.addWidget(self.page_settings)   # 2: Settings
 
         from gui.pages.onboarding_page import OnboardingPage
 
