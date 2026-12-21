@@ -1,4 +1,4 @@
-"""Standalone add-download workflow; no legacy SearchPage widget is hosted here."""
+"""Standalone workflow for inspecting URLs and preparing media downloads."""
 
 import re
 
