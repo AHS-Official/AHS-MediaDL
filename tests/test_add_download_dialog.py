@@ -91,6 +91,69 @@ class TestAddDownloadDialog(unittest.TestCase):
 
         dialog.search_workflow_controller.start_inspection.assert_called_once_with(urls)
 
+    def test_quick_video_quality_selects_the_best_available_stream_under_limit(self):
+        class Combo:
+            def __init__(self, values):
+                self.values = list(values)
+                self.current = None
+
+            def findData(self, value):
+                try:
+                    return self.values.index(value)
+                except ValueError:
+                    return -1
+
+            def setCurrentIndex(self, index):
+                self.current = self.values[index]
+
+        class Options:
+            format_options = [
+                {"has_video": True, "has_audio": False, "format_id": "v1080", "height": 1080},
+                {"has_video": True, "has_audio": False, "format_id": "v720", "height": 720},
+                {"has_video": True, "has_audio": False, "format_id": "v480", "height": 480},
+            ]
+            video_combo = Combo(["bestvideo", "none", "v1080", "v720", "v480"])
+            audio_combo = Combo(["bestaudio", "none"])
+
+        dialog = self.create_dialog()
+        dialog._quick_options = {"mode": "video", "video_quality": 720}
+
+        self.assertTrue(dialog._apply_quick_single_options(Options()))
+        options = Options()
+        self.assertEqual(options.video_combo.current, "v720")
+        self.assertEqual(options.audio_combo.current, "bestaudio")
+
+    def test_quick_audio_worst_selects_the_lowest_available_bitrate(self):
+        class Combo:
+            def __init__(self, values):
+                self.values = list(values)
+                self.current = None
+
+            def findData(self, value):
+                try:
+                    return self.values.index(value)
+                except ValueError:
+                    return -1
+
+            def setCurrentIndex(self, index):
+                self.current = self.values[index]
+
+        class Options:
+            format_options = [
+                {"has_video": False, "has_audio": True, "format_id": "a160", "abr": 160},
+                {"has_video": False, "has_audio": True, "format_id": "a96", "abr": 96},
+            ]
+            video_combo = Combo(["bestvideo", "none"])
+            audio_combo = Combo(["bestaudio", "none", "a160", "a96"])
+
+        dialog = self.create_dialog()
+        dialog._quick_options = {"mode": "audio", "audio_quality": "worst"}
+        options = Options()
+
+        self.assertTrue(dialog._apply_quick_single_options(options))
+        self.assertEqual(options.video_combo.current, "none")
+        self.assertEqual(options.audio_combo.current, "a96")
+
     def test_closing_dialog_cancels_inspection_workers(self):
         dialog = self.create_dialog()
         dialog.search_workflow_controller.cancel_active_workers = Mock()
