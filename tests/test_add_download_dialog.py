@@ -1,4 +1,4 @@
-"""Tests for the standalone add-download dialog shell."""
+"""Structural and workflow tests for the standalone add-download dialog."""
 
 import os
 import unittest
@@ -21,68 +21,83 @@ class TestAddDownloadDialog(unittest.TestCase):
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
 
-    def test_dialog_hosts_existing_search_page_widget(self):
-        search_page = QWidget()
-        search_page.cancel_active_workers = Mock()
+    def setUp(self):
+        self.host = QWidget()
+        self.host.settings_manager = Mock()
+        self.host.theme_manager = None
 
-        dialog = AddDownloadDialog(None, search_page)
+    def create_dialog(self):
+        dialog = AddDownloadDialog(self.host)
         self.addCleanup(dialog.deleteLater)
+        return dialog
 
-        self.assertIs(dialog.search_page, search_page)
-        self.assertIs(dialog.content_stack.widget(1), search_page)
-        self.assertIs(search_page.parent(), dialog.content_stack)
+    def test_dialog_owns_input_and_status_pages_without_legacy_search_page(self):
+        dialog = self.create_dialog()
+
+        self.assertFalse(hasattr(dialog, "search_page"))
+        self.assertEqual(dialog.content_stack.count(), 2)
+        self.assertIs(dialog.content_stack.widget(0), dialog.input_page)
+        self.assertIs(dialog.content_stack.widget(1), dialog.status_page)
+        self.assertIs(dialog.content_stack.currentWidget(), dialog.input_page)
         self.assertEqual(dialog.minimumWidth(), 760)
         self.assertEqual(dialog.minimumHeight(), 560)
 
     def test_dialog_builds_a_dedicated_header_and_close_control(self):
-        search_page = QWidget()
-        search_page.cancel_active_workers = Mock()
-
-        dialog = AddDownloadDialog(None, search_page)
-        self.addCleanup(dialog.deleteLater)
+        dialog = self.create_dialog()
 
         self.assertEqual(dialog.objectName(), "AddDownloadDialog")
         self.assertEqual(dialog.title_label.objectName(), "AddDownloadTitle")
         self.assertEqual(dialog.subtitle_label.objectName(), "AddDownloadSubtitle")
         self.assertEqual(dialog.close_button.objectName(), "AddDownloadClose")
         self.assertTrue(dialog.close_button.isEnabled())
-        self.assertEqual(dialog.content_stack.currentWidget(), dialog.input_page)
         self.assertTrue(dialog.back_button.isHidden())
 
-    def test_dialog_shell_can_retranslate_without_rebuilding_search_page(self):
-        search_page = QWidget()
-        search_page.cancel_active_workers = Mock()
-
-        dialog = AddDownloadDialog(None, search_page)
-        self.addCleanup(dialog.deleteLater)
-        original_page = dialog.search_page
+    def test_dialog_can_retranslate_and_refresh_its_theme(self):
+        dialog = self.create_dialog()
 
         dialog.retranslate_ui()
-
-        self.assertIs(dialog.search_page, original_page)
-        self.assertEqual(dialog.windowTitle(), dialog.title_label.text())
-
-    def test_dialog_shell_can_refresh_its_theme(self):
-        search_page = QWidget()
-        search_page.cancel_active_workers = Mock()
-        dialog = AddDownloadDialog(None, search_page)
-        self.addCleanup(dialog.deleteLater)
-
         dialog.update_theme()
 
+        self.assertEqual(dialog.windowTitle(), dialog.title_label.text())
         self.assertTrue(dialog.title_label.styleSheet())
         self.assertTrue(dialog.close_button.styleSheet())
         self.assertTrue(dialog.input_page.action_button.styleSheet())
 
-    def test_closing_dialog_cancels_search_or_inspection_workers(self):
-        search_page = QWidget()
-        search_page.cancel_active_workers = Mock()
-        dialog = AddDownloadDialog(None, search_page)
-        self.addCleanup(dialog.deleteLater)
+    def test_single_url_submission_starts_inspection_without_search_page(self):
+        dialog = self.create_dialog()
+        worker = object()
+        dialog.search_workflow_controller.start_inspection = Mock(return_value=worker)
+
+        dialog._on_submit(
+            ["https://www.youtube.com/watch?v=example"],
+            {"mode": "scan", "input_mode": "single"},
+        )
+
+        dialog.search_workflow_controller.start_inspection.assert_called_once_with(
+            "https://www.youtube.com/watch?v=example"
+        )
+        self.assertIs(dialog.content_stack.currentWidget(), dialog.status_page)
+        self.assertTrue(dialog.back_button.isVisible())
+
+    def test_multiple_url_submission_passes_a_list_to_inspection(self):
+        dialog = self.create_dialog()
+        dialog.search_workflow_controller.start_inspection = Mock(return_value=object())
+        urls = ["https://example.com/one", "https://example.com/two"]
+
+        dialog._on_submit(
+            urls,
+            {"mode": "scan", "input_mode": "multi"},
+        )
+
+        dialog.search_workflow_controller.start_inspection.assert_called_once_with(urls)
+
+    def test_closing_dialog_cancels_inspection_workers(self):
+        dialog = self.create_dialog()
+        dialog.search_workflow_controller.cancel_active_workers = Mock()
 
         dialog.close()
 
-        search_page.cancel_active_workers.assert_called_once_with()
+        dialog.search_workflow_controller.cancel_active_workers.assert_called_once_with()
 
 
 if __name__ == "__main__":
