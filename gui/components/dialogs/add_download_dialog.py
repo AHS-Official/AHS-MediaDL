@@ -34,7 +34,6 @@ class AddDownloadDialog(QDialog):
         super().__init__(main_window)
         self.main_window = main_window
         self.theme_manager = getattr(main_window, "theme_manager", None)
-        self._inspection_generation = 0
         self._inspection_target = None
         self._quick_options = None
         self._last_thumbnail_data = b""
@@ -186,7 +185,7 @@ class AddDownloadDialog(QDialog):
         if not urls:
             return
 
-        self._inspection_generation += 1
+        self.search_workflow_controller.cancel_active_workers()
         self._quick_options = (
             dict(options) if options.get("mode") in ("video", "audio") else None
         )
@@ -198,6 +197,7 @@ class AddDownloadDialog(QDialog):
         else:
             target = self._prepare_single_url(urls[0], self)
             if target is None:
+                self._quick_options = None
                 return
 
         self._inspection_target = target
@@ -211,7 +211,7 @@ class AddDownloadDialog(QDialog):
             self.show_input_page(clear_input=False)
 
     def _on_inspect_success(
-        self, title, duration, image_data, format_list, subtitles=None, extra_info=None
+        self, title, duration, image_data, _format_list, subtitles=None, extra_info=None
     ):
         self._last_thumbnail_data = image_data or self._last_thumbnail_data
         QTimer.singleShot(
@@ -455,7 +455,6 @@ class AddDownloadDialog(QDialog):
         self.accept()
 
     def show_input_page(self, *, clear_input=False):
-        self._inspection_generation += 1
         self.search_workflow_controller.cancel_active_workers()
         self._active_options_dialog = None
         self._quick_options = None
