@@ -35,20 +35,20 @@ class NavigationController:
         animation.start()
 
     def change_page(self, index, animate=True):
-        # Compatibility route for older call sites: index 0 now opens the
-        # add-download dialog without changing the page behind it.
+        # Adding a download is a dialog action, not a page in the content stack.
         if index == 0:
             self.mw.open_add_download_dialog()
             return
         if index not in (1, 2, 3):
             return
 
+        stack_index = index - 1
         if animate:
             self.fade_widget_transition(self.mw.main_stack, 0)
-            self.fade_widget_transition(self.mw.pages_stack, index)
+            self.fade_widget_transition(self.mw.pages_stack, stack_index)
         else:
             self.mw.main_stack.setCurrentIndex(0)
-            self.mw.pages_stack.setCurrentIndex(index)
+            self.mw.pages_stack.setCurrentIndex(stack_index)
 
         self.mw.btn_nav_downloads.setChecked(index == 1)
         self.mw.btn_nav_history.setChecked(index == 2)
