@@ -462,8 +462,6 @@ class SingleVideoPanel(QWidget, FormatPreferencesMixin, MediaPanelSharedMixin):
             self.title_label.setText(cleaned_text)
             self.title_label.setToolTip(cleaned_text)
             self.clean_title = clean_and_shorten_title(cleaned_text)
-            if hasattr(self.main_app, "page_search"):
-                self.main_app.page_search.clean_title = self.clean_title
 
     def populate(
         self, title, duration_secs, image_data, format_list, subtitles_dict, extra_info=None
