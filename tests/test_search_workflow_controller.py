@@ -94,6 +94,26 @@ class TestSearchWorkflowController(unittest.TestCase):
             search_results_controller=self.results,
         )
 
+    def test_inspection_only_controller_does_not_require_search_results_ui(self):
+        controller = self.module.SearchWorkflowController(
+            self.settings,
+            inspect_result_callback=self.inspect_callbacks[0],
+            inspect_playlist_callback=self.inspect_callbacks[1],
+            inspect_error_callback=self.inspect_callbacks[2],
+            inspect_thumbnail_callback=self.inspect_callbacks[3],
+        )
+
+        worker = controller.start_inspection("https://example.test/video")
+
+        self.assertTrue(worker.started)
+        self.assertIs(controller.inspect_worker, worker)
+        self.assertIsNone(controller.start_search("unused search"))
+        self.assertIsNone(controller.start_search(append=True))
+
+        controller.cancel_active_workers()
+        self.assertTrue(worker.cancelled)
+        self.assertIsNone(controller.inspect_worker)
+
     def test_start_inspection_connects_callbacks_and_releases_worker(self):
         worker = self.controller.start_inspection("https://example.test/video")
 

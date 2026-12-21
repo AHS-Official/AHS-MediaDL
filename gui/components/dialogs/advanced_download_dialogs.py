@@ -663,6 +663,8 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self.url = url
         self.entries = list(entries or [])
         self.extra_info = extra_info or {}
+        self._quick_options = None
+        self._quick_mode = None
         self.is_multi_url = any(entry.get("multi_url_item") for entry in self.entries)
         self._multi_item_widgets = {}
         self._multi_quality_heights = (None, 4320, 2160, 1440, 1080, 720, 480, 360, 240, 144)
@@ -678,6 +680,53 @@ class PlaylistOptionsDialog(_OptionsDialog):
         self._build_subtitles_tab()
         self._build_advanced_tab()
         self.start_button.clicked.connect(self._submit)
+
+    def apply_quick_options(self, options):
+        """Apply the input-page quick choice to playlist or multi-URL options."""
+        self._quick_options = dict(options or {})
+        mode = self._quick_options.get("mode")
+        quality = self._quick_options.get(
+            "audio_quality" if mode == "audio" else "video_quality",
+            "best",
+        )
+
+        if self.is_multi_url:
+            self._quick_mode = mode
+            if mode == "video":
+                requested_height = (
+                    144 if quality == "worst"
+                    else quality if isinstance(quality, int)
+                    else None
+                )
+                quality_index = self.global_quality_combo.findData(requested_height)
+                if quality_index >= 0:
+                    self.global_quality_combo.setCurrentIndex(quality_index)
+            return
+
+        if mode == "audio":
+            format_code = (
+                "audio:worstaudio:m4a:128"
+                if quality == "worst"
+                else "audio:bestaudio:m4a:128"
+            )
+            label = tr("add_dialog_quick_audio_action")
+        else:
+            if quality == "worst":
+                format_code = "worstvideo+worstaudio/worst"
+                label = tr("add_dialog_worst_quality")
+            elif isinstance(quality, int):
+                format_code = (
+                    f"bestvideo[height<={quality}]+bestaudio/"
+                    f"best[height<={quality}]/best"
+                )
+                label = f"{quality}p"
+            else:
+                format_code = "bestvideo+bestaudio/best"
+                label = tr("add_dialog_quick_video_action")
+
+        preset = {"format_code": format_code, "mode": mode}
+        self.preset_combo.addItem(label, preset)
+        self.preset_combo.setCurrentIndex(self.preset_combo.count() - 1)
 
     def _build_items_tab(self):
         page = QWidget(self)
@@ -1172,15 +1221,35 @@ class PlaylistOptionsDialog(_OptionsDialog):
             if not has_video and not has_audio:
                 continue
 
-            is_audio = not has_video
+            if self._quick_mode == "audio":
+                if not has_audio:
+                    continue
+                is_audio = True
+            elif self._quick_mode == "video":
+                if not has_video:
+                    continue
+                is_audio = False
+            else:
+                is_audio = not has_video
+
             if is_audio:
-                format_code = "audio:bestaudio:m4a:128"
-                format_label = tr("adv_best_audio")
+                quality = (self._quick_options or {}).get("audio_quality", "best")
+                audio_format = "worstaudio" if quality == "worst" else "bestaudio"
+                format_code = f"audio:{audio_format}:m4a:128"
+                format_label = (
+                    tr("add_dialog_worst_quality")
+                    if quality == "worst"
+                    else tr("adv_best_audio")
+                )
                 extension = self.audio_container.currentData()
                 media_type = "audio"
             else:
                 requested_height = entry.get("multi_quality_height")
-                if requested_height is None:
+                quick_quality = (self._quick_options or {}).get("video_quality")
+                if self._quick_mode == "video" and quick_quality == "worst":
+                    format_code = "worstvideo+worstaudio/worst"
+                    format_label = tr("add_dialog_worst_quality")
+                elif requested_height is None:
                     format_code = "bestvideo+bestaudio/best"
                     format_label = tr("adv_auto_best")
                 else:

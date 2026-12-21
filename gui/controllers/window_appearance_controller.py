@@ -180,8 +180,6 @@ class MainWindowAppearanceController:
             window.logo_text.setStyleSheet(
                 f"color: {window.theme_manager.get_accent_hex()}; font-size: 16px; font-weight: 800; background: transparent; border: none;"
             )
-        if hasattr(window, "page_search") and hasattr(window.page_search, "update_icon_colors"):
-            window.page_search.update_icon_colors(icon_color)
         if hasattr(window, "page_downloads") and hasattr(
             window.page_downloads, "update_icon_colors"
         ):
@@ -192,8 +190,6 @@ class MainWindowAppearanceController:
             window.page_settings.update_icon_colors(icon_color)
 
         # Update accent colors
-        if hasattr(window, "page_search") and hasattr(window.page_search, "update_accent_colors"):
-            window.page_search.update_accent_colors()
         if hasattr(window, "page_downloads") and hasattr(
             window.page_downloads, "update_accent_colors"
         ):

@@ -81,7 +81,7 @@ class TestNavigationControllerBehavior(unittest.TestCase):
         self.controller.change_page(1, animate=False)
 
         self.assertEqual(self.window.main_stack.currentIndex(), 0)
-        self.assertEqual(self.window.pages_stack.currentIndex(), 1)
+        self.assertEqual(self.window.pages_stack.currentIndex(), 0)
         self.assertFalse(self.window.btn_nav_home.isChecked())
         self.assertTrue(self.window.btn_nav_downloads.isChecked())
         self.assertFalse(self.window.btn_nav_history.isChecked())
@@ -93,18 +93,18 @@ class TestNavigationControllerBehavior(unittest.TestCase):
     def test_change_page_loads_history_only_when_history_is_selected(self):
         self.controller.change_page(2, animate=False)
 
-        self.assertEqual(self.window.pages_stack.currentIndex(), 2)
+        self.assertEqual(self.window.pages_stack.currentIndex(), 1)
         self.assertTrue(self.window.btn_nav_history.isChecked())
         self.assertEqual(self.window.page_title_lbl.text, tr("nav_history"))
         self.window.page_history.load_history_ui.assert_called_once_with()
 
     def test_settings_navigation_keeps_settings_inside_the_main_window_stack(self):
-        self.window.pages_stack.setCurrentIndex(2)
+        self.window.pages_stack.setCurrentIndex(1)
 
         self.controller.change_page(3, animate=False)
 
         self.assertEqual(self.window.main_stack.currentIndex(), 0)
-        self.assertEqual(self.window.pages_stack.currentIndex(), 3)
+        self.assertEqual(self.window.pages_stack.currentIndex(), 2)
         self.assertTrue(self.window.btn_nav_settings.isChecked())
         self.assertFalse(self.window.btn_nav_downloads.isChecked())
         self.assertFalse(self.window.btn_nav_history.isChecked())
@@ -112,12 +112,12 @@ class TestNavigationControllerBehavior(unittest.TestCase):
         self.window.page_history.load_history_ui.assert_not_called()
 
     def test_former_search_route_opens_the_add_download_dialog(self):
-        self.window.pages_stack.setCurrentIndex(1)
+        self.window.pages_stack.setCurrentIndex(0)
 
         self.controller.change_page(0, animate=False)
 
         self.window.open_add_download_dialog.assert_called_once_with()
-        self.assertEqual(self.window.pages_stack.currentIndex(), 1)
+        self.assertEqual(self.window.pages_stack.currentIndex(), 0)
         self.window._refresh_nav_icons.assert_not_called()
 
 

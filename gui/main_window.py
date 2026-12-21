@@ -31,7 +31,6 @@ from gui.controllers.window_tray_controller import WindowTrayController
 from gui.icons import get_app_icon, get_colored_icon, get_masked_app_icon
 from gui.pages.downloads_page import DownloadsPage
 from gui.pages.history_page import HistoryPage
-from gui.pages.search_page import SearchPage
 from gui.pages.settings_page import SettingsPage
 from services.binary_manager import BinaryManager
 from utils.locales import tr
@@ -244,7 +243,6 @@ class VideoDownloader(QWidget):
         self.pages_stack = QStackedWidget()
         content_layout.addWidget(self.pages_stack)
         app_layout.addWidget(content_container)
-        self.page_search = SearchPage(self)
         self._add_download_dialog = None
         self.page_downloads = DownloadsPage(self)
         self.page_history = HistoryPage(self)
@@ -263,13 +261,9 @@ class VideoDownloader(QWidget):
         self.download_manager.download_started.connect(self._schedule_incomplete_download_save)
         self.download_manager.download_finished.connect(self._schedule_incomplete_download_save)
 
-        # Retain index 0 as a compatibility slot for the old Search navigation
-        # target. The actual search workflow now lives in AddDownloadDialog.
-        self.page_add_placeholder = QWidget(self.pages_stack)
-        self.pages_stack.addWidget(self.page_add_placeholder)  # 0: Add Download dialog
-        self.pages_stack.addWidget(self.page_downloads)         # 1: Downloads
-        self.pages_stack.addWidget(self.page_history)           # 2: History
-        self.pages_stack.addWidget(self.page_settings)           # 3: Settings
+        self.pages_stack.addWidget(self.page_downloads)  # 0: Downloads
+        self.pages_stack.addWidget(self.page_history)    # 1: History
+        self.pages_stack.addWidget(self.page_settings)   # 2: Settings
 
         from gui.pages.onboarding_page import OnboardingPage
 
@@ -343,7 +337,7 @@ class VideoDownloader(QWidget):
     def open_add_download_dialog(self, initial_url=""):
         """Open the dedicated single/multiple URL workflow in a modal dialog."""
         if self._add_download_dialog is None:
-            self._add_download_dialog = AddDownloadDialog(self, self.page_search)
+            self._add_download_dialog = AddDownloadDialog(self)
 
         if self._add_download_dialog.isVisible():
             if initial_url:
@@ -597,7 +591,6 @@ class VideoDownloader(QWidget):
         WindowTrayController.retranslate(self)
 
         pages = [
-            getattr(self, "page_search", None),
             getattr(self, "page_downloads", None),
             getattr(self, "page_history", None),
             getattr(self, "page_settings", None),
