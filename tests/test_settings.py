@@ -57,16 +57,12 @@ class TestSettingsManager(unittest.TestCase):
         self.assertEqual(mgr2.get("custom_concurrent_value"), 5)
 
     @patch("managers.settings_manager.get_data_path")
-    def test_each_settings_manager_has_independent_instance_state(self, mock_get_path):
+    def test_legacy_collector_preferences_are_not_new_defaults(self, mock_get_path):
         mock_get_path.return_value = self.settings_file
-        first = SettingsManager()
-        second = SettingsManager()
+        mgr = SettingsManager()
 
-        self.assertIsNot(first, second)
-        self.assertIsNot(first.data, second.data)
-        self.assertIsNot(first.data["collected_links"], second.data["collected_links"])
-        first.data["collected_links"].append("https://example.test/video")
-        self.assertEqual(second.data["collected_links"], [])
+        self.assertNotIn("auto_collect_links", mgr.defaults)
+        self.assertNotIn("collected_links", mgr.defaults)
 
     @patch("managers.settings_manager.get_data_path")
     def test_save_reports_success(self, mock_get_path):

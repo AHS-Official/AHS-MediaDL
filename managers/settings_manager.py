@@ -71,7 +71,6 @@ class SettingsManager(QObject):
             "first_launch": True,
             "run_in_background": True,
             "clipboard_monitor": True,
-            "auto_collect_links": True,
             "cookies_type": "none",
             "custom_cookies_path": "",
             "proxy": "",
@@ -81,7 +80,6 @@ class SettingsManager(QObject):
             "yt_dlp_remote_ejs": False,
             "remember_format_choice": False,
             "saved_format_choice": "",
-            "collected_links": [],
             "all_time_rx": 0,
         }
         self.data = {}

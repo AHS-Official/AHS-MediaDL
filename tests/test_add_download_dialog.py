@@ -66,14 +66,14 @@ class TestAddDownloadDialog(unittest.TestCase):
     def test_single_url_submission_starts_inspection_without_search_page(self):
         dialog = self.create_dialog()
         worker = object()
-        dialog.search_workflow_controller.start_inspection = Mock(return_value=worker)
+        dialog.inspection_workflow_controller.start_inspection = Mock(return_value=worker)
 
         dialog._on_submit(
             ["https://www.youtube.com/watch?v=example"],
             {"mode": "scan", "input_mode": "single"},
         )
 
-        dialog.search_workflow_controller.start_inspection.assert_called_once_with(
+        dialog.inspection_workflow_controller.start_inspection.assert_called_once_with(
             "https://www.youtube.com/watch?v=example"
         )
         self.assertIs(dialog.content_stack.currentWidget(), dialog.status_page)
@@ -81,7 +81,7 @@ class TestAddDownloadDialog(unittest.TestCase):
 
     def test_multiple_url_submission_passes_a_list_to_inspection(self):
         dialog = self.create_dialog()
-        dialog.search_workflow_controller.start_inspection = Mock(return_value=object())
+        dialog.inspection_workflow_controller.start_inspection = Mock(return_value=object())
         urls = ["https://example.com/one", "https://example.com/two"]
 
         dialog._on_submit(
@@ -89,7 +89,7 @@ class TestAddDownloadDialog(unittest.TestCase):
             {"mode": "scan", "input_mode": "multi"},
         )
 
-        dialog.search_workflow_controller.start_inspection.assert_called_once_with(urls)
+        dialog.inspection_workflow_controller.start_inspection.assert_called_once_with(urls)
 
     def test_quick_video_quality_selects_the_best_available_stream_under_limit(self):
         class Combo:
@@ -156,11 +156,11 @@ class TestAddDownloadDialog(unittest.TestCase):
 
     def test_closing_dialog_cancels_inspection_workers(self):
         dialog = self.create_dialog()
-        dialog.search_workflow_controller.cancel_active_workers = Mock()
+        dialog.inspection_workflow_controller.cancel_active_workers = Mock()
 
         dialog.close()
 
-        dialog.search_workflow_controller.cancel_active_workers.assert_called_once_with()
+        dialog.inspection_workflow_controller.cancel_active_workers.assert_called_once_with()
 
 
 if __name__ == "__main__":

@@ -92,23 +92,7 @@ class GeneralSettingsSection(SettingsSectionBase):
         clipboard_monitor_layout.addStretch()
         box_bg_layout.addLayout(clipboard_monitor_layout)
 
-        # 2. Auto-collect copied links Row (middle)
-        auto_collect_layout = QHBoxLayout()
-        auto_collect_layout.setContentsMargins(0, 0, 0, 0)
-        auto_collect_layout.setSpacing(8)
-
-        self.auto_collect_cb = ToggleSwitch(theme_manager=self.theme_manager)
-        self.auto_collect_cb.setToolTip(tr("auto_collect_links_tooltip"))
-
-        self.auto_collect_lbl = QLabel(tr("auto_collect_links_label"))
-        self.auto_collect_lbl.setStyleSheet("background: transparent;")
-
-        auto_collect_layout.addWidget(self.auto_collect_cb)
-        auto_collect_layout.addWidget(self.auto_collect_lbl)
-        auto_collect_layout.addStretch()
-        box_bg_layout.addLayout(auto_collect_layout)
-
-        # 3. Run in background Row (on bottom)
+        # 2. Run in background Row (on bottom)
         run_bg_layout = QHBoxLayout()
         run_bg_layout.setContentsMargins(0, 0, 0, 0)
         run_bg_layout.setSpacing(8)

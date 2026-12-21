@@ -358,8 +358,6 @@ STRINGS = {
     "tooltip_search_inspect": "فحص الرابط أو البحث في يوتيوب",
     "btn_copy_all_links": "نسخ جميع الروابط",
     "btn_paste_clipboard_links": "لصق الحافظة",
-    "auto_collect_links_label": "تجميع الروابط المنسوخة تلقائياً",
-    "auto_collect_links_tooltip": "عند تفعيل هذا الخيار، سيتم تجميع أي رابط وسائط تقوم بنسخه تلقائياً داخل صندوق الروابط.",
     "ctx_copy_link": "نسخ الرابط",
     "ctx_open_in_browser": "فتح في المتصفح",
     "ctx_delete_link": "حذف الرابط",

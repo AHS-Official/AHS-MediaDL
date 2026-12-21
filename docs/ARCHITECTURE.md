@@ -65,9 +65,9 @@ main.py
 MainWindow add-download action
   └── AddDownloadDialog
         ├── AddDownloadInputPage
-        └── SearchWorkflowController (inspection-only)
+        └── InspectionWorkflowController (inspection-only)
               └── InspectWorker
-                    └── services.yt_dlp_service
+                    ├── services.yt_dlp_service
 
 InspectWorker result
   ├── FormatOptionsDialog
@@ -75,12 +75,12 @@ InspectWorker result
         └── DownloadController
 ```
 
-The active add-download flow is owned by `AddDownloadDialog`; it no longer embeds or instantiates the legacy `SearchPage`. The workflow controller can run URL inspection without constructing a search-results controller. The old `SearchPage` and its YouTube search presentation remain in the source tree for now, but are not part of the main-window runtime path; removing that retained code is a separate cleanup after its remaining tests and compatibility surfaces are reviewed.
+The add-download flow is owned by `AddDownloadDialog`. The inspection controller manages the worker lifecycle for one or multiple URLs. The retired in-app YouTube search and collected-links interfaces have been removed; multiple URLs are handled by the current add-download input workflow.
 
 ### Download and completion
 
 ```text
-Media Panel / Search Result
+FormatOptionsDialog / PlaylistOptionsDialog
   └── DownloadController
         ├── create DownloadCard and DownloadWorker
         └── enqueue worker in DownloadManager
@@ -99,12 +99,7 @@ The card is responsible for presenting progress and completion state. The contro
 
 ## 4. Compatibility exports
 
-Two modules intentionally re-export implementations from more focused files:
-
-- `gui/components/cards.py` re-exports `DownloadCard`, `HistoryCard`, and `SearchResultCard`.
-- `gui/components/media_panels.py` re-exports `SingleVideoPanel`, `PlaylistPanel`, and `PLAYLIST_FORMATS`.
-
-These are still imported by current application modules and tests. They are compatibility/export modules, not unused duplicate implementations. Do not remove them until their call sites have been migrated and compatibility requirements reviewed.
+`gui/components/cards.py` re-exports the active `DownloadCard` and `HistoryCard` implementations. Keep this facade while current application modules or tests import it.
 
 ## 5. Runtime data and logs
 

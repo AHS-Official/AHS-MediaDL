@@ -133,8 +133,6 @@ class SettingsPage(QWidget):
                     "clipboard_monitor_cb",
                     "clipboard_monitor_lbl",
                     "info_lbl",
-                    "auto_collect_cb",
-                    "auto_collect_lbl",
                     "run_bg_cb",
                     "run_bg_lbl",
                     "engine_tools_widget",
@@ -252,7 +250,6 @@ class SettingsPage(QWidget):
 
         self.section_general.reset_requested.connect(self.reset_settings_to_defaults)
         self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
-        self.auto_collect_cb.toggled.connect(self.save_general_settings)
         self.section_downloads.settings_changed.connect(self.save_downloads_settings)
         self.section_downloads.browse_path_requested.connect(self.choose_folder_dialog_action)
         self.section_downloads.browse_audio_path_requested.connect(self.choose_audio_folder_dialog_action)
@@ -565,8 +562,6 @@ class SettingsPage(QWidget):
         self.show_thumbnails_cb.blockSignals(True)
         self.run_bg_cb.blockSignals(True)
         self.clipboard_monitor_cb.blockSignals(True)
-        if hasattr(self, "auto_collect_cb"):
-            self.auto_collect_cb.blockSignals(True)
 
         mgr = self.main_app.settings_manager
         if not hasattr(self, "_setting_signal_connected"):
@@ -584,26 +579,18 @@ class SettingsPage(QWidget):
         self.show_thumbnails_cb.setChecked(mgr.get("show_thumbnails", True))
         self.run_bg_cb.setChecked(mgr.get("run_in_background", False))
         self.clipboard_monitor_cb.setChecked(mgr.get("clipboard_monitor", True))
-        if hasattr(self, "auto_collect_cb"):
-            self.auto_collect_cb.setChecked(mgr.get("auto_collect_links", True))
 
         self.lang_combo.blockSignals(False)
         self.noti_cb.blockSignals(False)
         self.show_thumbnails_cb.blockSignals(False)
         self.run_bg_cb.blockSignals(False)
         self.clipboard_monitor_cb.blockSignals(False)
-        if hasattr(self, "auto_collect_cb"):
-            self.auto_collect_cb.blockSignals(False)
 
     def _on_setting_changed_externally(self, key, value):
         if key == "clipboard_monitor" and hasattr(self, "clipboard_monitor_cb"):
             self.clipboard_monitor_cb.blockSignals(True)
             self.clipboard_monitor_cb.setChecked(bool(value))
             self.clipboard_monitor_cb.blockSignals(False)
-        elif key == "auto_collect_links" and hasattr(self, "auto_collect_cb"):
-            self.auto_collect_cb.blockSignals(True)
-            self.auto_collect_cb.setChecked(bool(value))
-            self.auto_collect_cb.blockSignals(False)
 
     def save_general_settings(self):
         """حفظ قيم اللغة والإشعارات دفعة واحدة وتحديث اختصار بدء التشغيل فقط عند تغير حالة العمل في الخلفية"""
@@ -618,9 +605,6 @@ class SettingsPage(QWidget):
             "run_in_background": run_bg,
             "clipboard_monitor": self.clipboard_monitor_cb.isChecked(),
         }
-        if hasattr(self, "auto_collect_cb"):
-            updates["auto_collect_links"] = self.auto_collect_cb.isChecked()
-
         mgr.set_many(updates)
         self.check_restart_required()
         if old_run_bg != run_bg:
@@ -970,8 +954,6 @@ class SettingsPage(QWidget):
             self.clipboard_monitor_lbl.setText(tr("clipboard_monitor_label"))
         if hasattr(self, "run_bg_lbl"):
             self.run_bg_lbl.setText(tr("run_in_background_label"))
-        if hasattr(self, "auto_collect_lbl"):
-            self.auto_collect_lbl.setText(tr("auto_collect_links_label"))
 
         if hasattr(self, "theme_label"):
             self.theme_label.setText(tr("theme_label"))

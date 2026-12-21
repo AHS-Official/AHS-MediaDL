@@ -36,8 +36,7 @@ class SystemController:
 
     def on_clipboard_changed(self):
         clipboard_monitor = self.mw.settings_manager.get("clipboard_monitor", True)
-        auto_collect_links = self.mw.settings_manager.get("auto_collect_links", True)
-        if not clipboard_monitor and not auto_collect_links:
+        if not clipboard_monitor:
             return
 
         try:
@@ -67,14 +66,6 @@ class SystemController:
         normalized_text = media_url
 
         self.mw.last_monitored_url = text
-        if auto_collect_links:
-            links = list(self.mw.settings_manager.get("collected_links", []))
-            if normalized_text not in links:
-                links.append(normalized_text)
-                self.mw.settings_manager.set("collected_links", links)
-
-        if not clipboard_monitor:
-            return
         if is_dl_prefix:
             self.handle_incoming_url(normalized_text)
             return

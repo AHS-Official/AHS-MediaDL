@@ -358,8 +358,6 @@ STRINGS = {
     "tooltip_search_inspect": "Inspect URL or Search YouTube",
     "btn_copy_all_links": "Copy All Links",
     "btn_paste_clipboard_links": "Paste Clipboard",
-    "auto_collect_links_label": "Auto-collect copied links",
-    "auto_collect_links_tooltip": "When enabled, any copied media link will be automatically saved to the Link Collector box.",
     "ctx_copy_link": "Copy Link",
     "ctx_open_in_browser": "Open in Browser",
     "ctx_delete_link": "Delete Link",

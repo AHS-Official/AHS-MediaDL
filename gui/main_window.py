@@ -137,8 +137,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addWidget(self.header_widget)
         sidebar_layout.addSpacing(10)
         icon_color = self.theme_manager.get_theme_color()
-        # Main add action: keep the existing SearchPage workflow, but present
-        # it in a focused modal instead of treating it as a navigation page.
+        # The add action opens the dedicated URL inspection and download workflow.
         self.btn_nav_home = SidebarNavButton(tr("add_new_download"), self.sidebar)
         self.btn_nav_home.setObjectName("btn_add_download")
         self.btn_nav_home.setIcon(get_colored_icon("assets/icons/plus.svg", "#ffffff"))

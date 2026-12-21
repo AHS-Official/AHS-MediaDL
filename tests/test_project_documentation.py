@@ -41,10 +41,23 @@ def test_architecture_document_matches_existing_project_layers():
         assert (PROJECT_ROOT / directory).is_dir(), f"Missing project directory: {directory}"
         assert f"`{directory}`" in content, f"Architecture document omits {directory}"
 
-    assert "SearchWorkflowController" in content
+    assert "InspectionWorkflowController" in content
     assert "InfoFetcherThread" not in content
     assert "gui/components/cards.py" in content
-    assert "gui/components/media_panels.py" in content
+    assert "SearchPage" not in content
+
+
+def test_retired_search_ui_modules_are_not_kept_as_dead_code():
+    for relative_path in (
+        "gui/pages/search_page.py",
+        "gui/components/search_guide.py",
+        "gui/controllers/search_results_controller.py",
+        "gui/components/search_result_card.py",
+        "gui/components/media_panels.py",
+        "gui/components/playlist_panel.py",
+        "gui/components/single_video_panel.py",
+    ):
+        assert not (PROJECT_ROOT / relative_path).exists(), relative_path
 
 
 def test_gitignore_excludes_development_tool_caches():

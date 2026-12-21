@@ -5,12 +5,12 @@
 </p>
 
 <p align="center">
-  <strong>تطبيق سطح مكتب حديث لتحميل وإدارة الفيديوهات والصوتيات باستخدام Python وPyQt6 وyt-dlp وFFmpeg.</strong>
+  <strong>تطبيق سطح مكتب حديث لتحميل وإدارة الفيديوهات والصوتيات باستخدام Python وPySide6 وyt-dlp وFFmpeg.</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/PyQt6-green?style=for-the-badge&logo=qt&logoColor=white" alt="PyQt6">
+  <img src="https://img.shields.io/badge/PySide6-green?style=for-the-badge&logo=qt&logoColor=white" alt="PySide6">
   <img src="https://img.shields.io/badge/yt--dlp-red?style=for-the-badge" alt="yt-dlp">
   <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-orange?style=for-the-badge" alt="Platforms">
   <img src="https://img.shields.io/badge/License-MIT-blueviolet?style=for-the-badge" alt="MIT License">
@@ -20,11 +20,11 @@
 
 ## 📖 نبذة
 
-**AHS-MediaDL** هو تطبيق سطح مكتب لتحميل وإدارة الفيديوهات والصوتيات، تم تطويره باستخدام **Python وPyQt6**، مع الاعتماد على **yt-dlp** كمحرك لتحميل واستخراج الوسائط و**FFmpeg** لمعالجة وتحويل الملفات.
+**AHS-MediaDL** هو تطبيق سطح مكتب لتحميل وإدارة الفيديوهات والصوتيات، تم تطويره باستخدام **Python وPySide6**، مع الاعتماد على **yt-dlp** كمحرك لتحميل واستخراج الوسائط و**FFmpeg** لمعالجة وتحويل الملفات.
 
 تم تطوير المشروع ليجمع بين سهولة استخدام تطبيقات سطح المكتب والميزات المتقدمة لأدوات تحميل الوسائط، مع التركيز على تنظيم الكود، تجربة المستخدم، الأداء، وقابلية التوسع.
 
-> **حالة المشروع:** نسخة Python/PyQt6 من AHS-MediaDL، ويجري الحفاظ عليها وتحسين بنيتها الداخلية مع الحفاظ على وظائفها الحالية.
+> **حالة المشروع:** نسخة Python/PySide6 من AHS-MediaDL، ويجري الحفاظ عليها وتحسين بنيتها الداخلية مع الحفاظ على وظائفها الحالية.
 
 ---
 
@@ -37,13 +37,12 @@
 - دعم صيغ فيديو متعددة.
 - تحميل الترجمات المتوفرة.
 
-### 🔍 البحث والفحص
-- البحث عن الفيديوهات مباشرة من داخل التطبيق.
-- عرض نتائج البحث مع الصور المصغرة والعناوين والقنوات والمدد.
-- فحص الروابط واستخراج الجودات والصيغ والترجمات المتاحة.
-- إمكانية بدء التحميل مباشرة من نتائج البحث.
+### 🔎 فحص الروابط
+- فحص رابط واحد أو عدة روابط دفعة واحدة.
+- عرض معلومات الوسائط والجودات والصيغ والترجمات المتاحة.
+- اختيار عناصر قوائم التشغيل والروابط المتعددة قبل التحميل.
+- التحميل السريع أو الاختيار المتقدم للصيغ والترجمات.
 - خيار تعطيل الصور المصغرة لتقليل استهلاك البيانات.
-
 ### 📊 إدارة التحميلات
 - دعم تحميلات متزامنة متعددة.
 - قائمة انتظار لإدارة المهام.
@@ -107,13 +106,13 @@
 ```text
 URL / Search Query
         ↓
-SearchWorkflowController
+InspectionWorkflowController
         ↓
-SearchWorker / InspectWorker (Qt)
+InspectWorker (Qt)
         ↓
 services/yt_dlp_service.py
         ↓
-Search Results / Media Panels
+AddDownloadDialog / FormatOptionsDialog / PlaylistOptionsDialog
         ↓
 DownloadController
         ↓
@@ -183,7 +182,7 @@ DownloadController completion handling
 #### المتطلبات
 
 - Python 3.10 أو أحدث.
-- PyQt6 (يتم تثبيته ضمن متطلبات Python).
+- PySide6 (يتم تثبيته ضمن متطلبات Python).
 - أداة `yt-dlp` التنفيذية.
 - `ffmpeg` و`ffprobe` لمعالجة الوسائط.
 
@@ -268,11 +267,11 @@ python -m pytest -q
 ## 🛠️ التقنيات
 
 - **Python** — لغة البرمجة
-- **PyQt6** — واجهة المستخدم
+- **PySide6** — واجهة المستخدم
 - **yt-dlp** — استخراج وتحميل الوسائط
 - **FFmpeg** — معالجة ودمج وتحويل الوسائط
 - **SQLite3** — قاعدة بيانات سجل التحميلات
-- **Nuitka** — بناء النسخة المستقلة
+- **PyInstaller** — بناء النسخة المستقلة
 - **QLocalServer / QLocalSocket** — IPC ومنع تشغيل أكثر من نسخة
 
 ---
@@ -291,7 +290,7 @@ python -m pytest -q
 
 - **yt-dlp** — محرك استخراج وتحميل الوسائط.
 - **FFmpeg** — معالجة وتحويل الوسائط.
-- **PyQt6** — إطار عمل تطبيق سطح المكتب.
+- **PySide6** — إطار عمل تطبيق سطح المكتب.
 
 ---
 
@@ -301,12 +300,12 @@ python -m pytest -q
 
 كان المشروع تجربة عملية في:
 
-**Python · PyQt6 · GUI Development · Multithreading · Background Processes · State Management · SQLite · FFmpeg · yt-dlp · Desktop Application Architecture**
+**Python · PySide6 · GUI Development · Multithreading · Background Processes · State Management · SQLite · FFmpeg · yt-dlp · Desktop Application Architecture**
 
 تم استخدام أدوات الذكاء الاصطناعي كمساعد أثناء التطوير وكتابة وتنقيح أجزاء من الكود وحل المشكلات، بينما تم تحديد فكرة المشروع ومتطلباته وميزاته وتصميمه وتوجيه عملية التطوير واختبار النتائج بشكل تدريجي.
 
 ---
 
 <p align="center">
-  تم تطوير AHS-MediaDL باستخدام Python وPyQt6، مع الكثير من التعلم والتجربة.
+  تم تطوير AHS-MediaDL باستخدام Python وPySide6، مع الكثير من التعلم والتجربة.
 </p>

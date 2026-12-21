@@ -22,7 +22,7 @@ from gui.components.dialogs.advanced_download_dialogs import (
     FormatOptionsDialog,
     PlaylistOptionsDialog,
 )
-from gui.controllers.search_workflow_controller import SearchWorkflowController
+from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
 
@@ -39,13 +39,12 @@ class AddDownloadDialog(QDialog):
         self._last_thumbnail_data = b""
         self._active_options_dialog = None
 
-        self.search_workflow_controller = SearchWorkflowController(
+        self.inspection_workflow_controller = InspectionWorkflowController(
             main_window.settings_manager,
             inspect_result_callback=self._on_inspect_success,
             inspect_playlist_callback=self._on_playlist_success,
             inspect_error_callback=self._on_inspect_error,
             inspect_thumbnail_callback=self._on_inspect_thumbnail_loaded,
-            search_results_controller=None,
         )
 
         self.setObjectName("AddDownloadDialog")
@@ -185,7 +184,7 @@ class AddDownloadDialog(QDialog):
         if not urls:
             return
 
-        self.search_workflow_controller.cancel_active_workers()
+        self.inspection_workflow_controller.cancel_active_workers()
         self._quick_options = (
             dict(options) if options.get("mode") in ("video", "audio") else None
         )
@@ -206,7 +205,7 @@ class AddDownloadDialog(QDialog):
         self.back_button.show()
         self._set_header_state("loading")
 
-        worker = self.search_workflow_controller.start_inspection(target)
+        worker = self.inspection_workflow_controller.start_inspection(target)
         if worker is None:
             self.show_input_page(clear_input=False)
 
@@ -452,7 +451,7 @@ class AddDownloadDialog(QDialog):
         self.accept()
 
     def show_input_page(self, *, clear_input=False):
-        self.search_workflow_controller.cancel_active_workers()
+        self.inspection_workflow_controller.cancel_active_workers()
         self._active_options_dialog = None
         self._quick_options = None
         self._inspection_target = None
@@ -533,9 +532,9 @@ class AddDownloadDialog(QDialog):
         self.input_page.retranslate_ui()
 
     def reject(self):
-        self.search_workflow_controller.cancel_active_workers()
+        self.inspection_workflow_controller.cancel_active_workers()
         super().reject()
 
     def closeEvent(self, event):
-        self.search_workflow_controller.cancel_active_workers()
+        self.inspection_workflow_controller.cancel_active_workers()
         super().closeEvent(event)
