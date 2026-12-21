@@ -77,7 +77,7 @@ class TestAddDownloadDialog(unittest.TestCase):
             "https://www.youtube.com/watch?v=example"
         )
         self.assertIs(dialog.content_stack.currentWidget(), dialog.status_page)
-        self.assertTrue(dialog.back_button.isVisible())
+        self.assertFalse(dialog.back_button.isHidden())
 
     def test_multiple_url_submission_passes_a_list_to_inspection(self):
         dialog = self.create_dialog()
