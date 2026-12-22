@@ -52,6 +52,26 @@ class TestAddDownloadInputPage(unittest.TestCase):
             ["https://www.example.com/video"],
         )
 
+    def test_single_input_rejects_unsupported_or_malformed_urls(self):
+        for value in ("ftp://example.com/video", "javascript:alert(1)", "https:/bad"):
+            with self.subTest(value=value):
+                self.page.url_entry.setText(value)
+                self.assertEqual(self.page._collect_urls(), [])
+
+    def test_multiple_input_uses_shared_normalization_and_deduplication(self):
+        self.page._set_input_mode("multi")
+        self.page.multi_text.setPlainText(
+            "www.example.com/video\n"
+            "https://WWW.example.com:443/video/#fragment\n"
+            "ftp://example.com/video\n"
+            "https://vimeo.com/123"
+        )
+
+        self.assertEqual(
+            self.page._collect_urls(),
+            ["https://www.example.com/video", "https://vimeo.com/123"],
+        )
+
     def test_quick_modes_are_mutually_exclusive(self):
         self.page.video_switch.setChecked(True)
         self.assertTrue(self.page.video_switch.isChecked())
