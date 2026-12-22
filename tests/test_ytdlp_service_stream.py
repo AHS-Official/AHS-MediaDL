@@ -344,6 +344,30 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         self.assertEqual(emitted[0][0], "Recovered result")
         self.assertEqual(emitted[0][1], 42)
 
+    def test_final_inspection_failure_is_logged_and_reported(self):
+        worker = InspectWorker(
+            "https://example.test/video",
+            settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50),
+        )
+        errors = []
+        worker.error_signal.connect(errors.append)
+
+        with (
+            patch(
+                "gui.workers.yt_dlp_workers.run_ytdlp_json_stream",
+                side_effect=RuntimeError("HTTP Error 503: Service Unavailable"),
+            ) as stream,
+            patch("services.yt_dlp_service.time.sleep"),
+            self.assertLogs("AHS-MediaDL", level="ERROR") as captured,
+        ):
+            worker.run()
+
+        self.assertEqual(stream.call_count, 3)
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].endswith("HTTP Error 503: Service Unavailable"))
+        self.assertEqual(len(captured.records), 1)
+        self.assertIsNotNone(captured.records[0].exc_info)
+
     def test_empty_playlist_uses_legacy_empty_result_fallback(self):
         worker = InspectWorker(
             "https://example.test/empty-playlist",
