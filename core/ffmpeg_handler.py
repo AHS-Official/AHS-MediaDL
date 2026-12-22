@@ -621,13 +621,13 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
             total_duration=total_dur,
         )
     except Exception as error:
-        if "DOWNLOAD_CANCELLED" in str(error) or (cancel_check and cancel_check()):
-            raise
         if os.path.isfile(save_path):
             try:
                 os.remove(save_path)
             except OSError:
                 logger.warning("Could not remove incomplete FFmpeg output: %s", save_path)
+        if "DOWNLOAD_CANCELLED" in str(error) or (cancel_check and cancel_check()):
+            raise
         raise RuntimeError(f"Video container conversion failed: {error}") from error
 
     if result.returncode != 0 or not os.path.isfile(save_path) or os.path.getsize(save_path) <= 0:

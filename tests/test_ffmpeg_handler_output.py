@@ -32,6 +32,37 @@ class TestVideoContainerConversion(unittest.TestCase):
             self.assertEqual(source.read_bytes(), b"original webm")
             self.assertFalse(target.exists())
 
+    def test_cancelled_remux_removes_partial_target_and_preserves_source(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir) / "clip"
+            source = Path(f"{base}.webm")
+            target = Path(f"{base}.mp4")
+            source.write_bytes(b"original webm")
+
+            def cancel_during_remux(*_args, **_kwargs):
+                target.write_bytes(b"partial mp4")
+                raise RuntimeError("DOWNLOAD_CANCELLED")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch(
+                    "core.ffmpeg_handler.run_with_cancellation",
+                    side_effect=cancel_during_remux,
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                    _convert_video_container(
+                        None,
+                        str(base),
+                        str(target),
+                        "/usr/bin/ffmpeg",
+                        cancel_check=lambda: True,
+                    )
+
+            self.assertTrue(source.is_file())
+            self.assertFalse(target.exists())
+
+
     def test_successful_remux_removes_source_only_after_output_exists(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             base = Path(temp_dir) / "clip"
