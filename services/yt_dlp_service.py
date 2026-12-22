@@ -62,14 +62,12 @@ def get_ytdlp_http_status(error: BaseException | str) -> int | None:
 
 def is_retryable_ytdlp_error(error: BaseException | str) -> bool:
     """Return whether an error is likely to recover without changing the request."""
-    message = str(error).lower()
-    if any(marker in message for marker in YTDLP_NETWORK_ERROR_MARKERS):
-        return True
-
     status = get_ytdlp_http_status(error)
-    return status in {408, 425, 429} or (
-        status is not None and 500 <= status <= 599
-    )
+    if status is not None:
+        return status in {408, 425, 429} or 500 <= status <= 599
+
+    message = str(error).lower()
+    return any(marker in message for marker in YTDLP_NETWORK_ERROR_MARKERS)
 
 
 def get_ytdlp_retry_delay(error: BaseException | str, failed_attempt: int) -> float:
