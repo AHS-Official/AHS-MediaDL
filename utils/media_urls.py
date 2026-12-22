@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from urllib.parse import urlparse, urlsplit, urlunsplit
+from urllib.parse import unquote, unquote_plus, urlparse, urlsplit, urlunsplit, urlencode
 
 KNOWN_MEDIA_HOSTS = (
     "youtube.com",
@@ -160,3 +160,76 @@ def extract_media_url(text: str | None) -> str | None:
     if (parsed.path and parsed.path != "/") or parsed.query:
         return candidate
     return None
+
+
+_YOUTUBE_DOMAINS = ("youtube.com", "youtube-nocookie.com")
+_YOUTUBE_SHORT_DOMAINS = ("youtu.be",)
+_YOUTUBE_VIDEO_PATHS = {"shorts", "embed", "live", "v"}
+
+
+def _host_matches_domain(host: str, domains: tuple[str, ...]) -> bool:
+    return any(host == domain or host.endswith(f".{domain}") for domain in domains)
+
+
+def get_youtube_video_playlist_ids(url: str) -> tuple[str | None, str | None]:
+    """Extract video and playlist IDs from supported YouTube URL forms."""
+    try:
+        parts = urlsplit(str(url or ""))
+        host = (parts.hostname or "").casefold().rstrip(".")
+    except ValueError:
+        return None, None
+
+    is_short_domain = _host_matches_domain(host, _YOUTUBE_SHORT_DOMAINS)
+    is_youtube_domain = _host_matches_domain(host, _YOUTUBE_DOMAINS)
+    if not (is_short_domain or is_youtube_domain):
+        return None, None
+
+    query_values: dict[str, str] = {}
+    for item in parts.query.split("&"):
+        if not item:
+            continue
+        key, _, value = item.partition("=")
+        normalized_key = unquote_plus(key).casefold()
+        if normalized_key in {"v", "list"} and normalized_key not in query_values:
+            query_values[normalized_key] = unquote_plus(value)
+
+    path_segments = [unquote(segment) for segment in parts.path.split("/") if segment]
+    video_id = None
+    if is_short_domain:
+        video_id = path_segments[0] if path_segments else None
+    elif path_segments:
+        route = path_segments[0].casefold()
+        if route == "watch":
+            video_id = query_values.get("v")
+        elif route in _YOUTUBE_VIDEO_PATHS and len(path_segments) > 1:
+            video_id = path_segments[1]
+
+    playlist_id = query_values.get("list")
+    return video_id or None, playlist_id or None
+
+
+def youtube_video_url(url: str) -> str:
+    """Remove playlist parameters while preserving the selected video URL."""
+    video_id, playlist_id = get_youtube_video_playlist_ids(url)
+    if not video_id:
+        return url
+
+    parts = urlsplit(url)
+    query_parts = []
+    for item in parts.query.split("&"):
+        if not item:
+            continue
+        key = item.partition("=")[0]
+        if unquote_plus(key).casefold() != "list":
+            query_parts.append(item)
+    return urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, "&".join(query_parts), parts.fragment)
+    )
+
+
+def youtube_playlist_url(url: str) -> str:
+    """Build a canonical playlist URL from a YouTube URL containing a list ID."""
+    video_id, playlist_id = get_youtube_video_playlist_ids(url)
+    if not playlist_id:
+        return url
+    return f"https://www.youtube.com/playlist?{urlencode({'list': playlist_id})}"
