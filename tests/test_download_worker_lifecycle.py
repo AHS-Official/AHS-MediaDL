@@ -139,6 +139,9 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker.needs_thumbnail = True
         self.worker.thumbnail_url = "https://example.test/thumbnail.jpg"
         response = MagicMock()
+        response.__enter__.return_value = response
+        emitted_images = []
+        self.worker.thumb_loaded_signal.connect(emitted_images.append)
 
         def cancel_after_chunk(_size):
             self.worker.is_cancelled = True
@@ -148,11 +151,11 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         with patch(
             "gui.workers.download_worker.urllib.request.urlopen",
             return_value=response,
-        ), patch.object(self.worker.thumb_loaded_signal, "emit") as emit:
+        ):
             with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
                 self.worker._load_thumbnail_if_needed()
 
-        emit.assert_not_called()
+        self.assertEqual(emitted_images, [])
 
     @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
     @patch("gui.workers.download_worker.subprocess.Popen")
