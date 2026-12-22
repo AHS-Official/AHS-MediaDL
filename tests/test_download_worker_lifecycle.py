@@ -228,8 +228,10 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
 
     def test_thumbnail_error_can_warn_without_losing_valid_download(self):
-        with patch("gui.workers.download_worker.os.path.isfile", return_value=True), patch(
-            "gui.workers.download_worker.os.path.getsize", return_value=1024
+        with (
+            patch("gui.workers.download_worker.os.path.isfile", return_value=True),
+            patch("gui.workers.download_worker.os.path.getsize", return_value=1024),
+            patch("gui.workers.download_worker.validate_media_output"),
         ):
             self.worker._handle_download_error(
                 "Thumbnail embedding failed",
@@ -237,6 +239,23 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
             )
 
         self.assertEqual(self.worker.download_state, DownloadState.COMPLETED)
+
+    def test_invalid_output_is_not_completed_after_thumbnail_error(self):
+        with (
+            patch("gui.workers.download_worker.os.path.isfile", return_value=True),
+            patch("gui.workers.download_worker.os.path.getsize", return_value=1024),
+            patch(
+                "gui.workers.download_worker.validate_media_output",
+                side_effect=RuntimeError("invalid media container"),
+            ),
+        ):
+            self.worker._handle_download_error(
+                "Thumbnail embedding failed",
+                "Unable to embed thumbnail in the media file",
+            )
+
+        self.assertEqual(self.worker.download_state, DownloadState.FAILED)
+        self.assertEqual(self.worker.error_message, "invalid media container")
 
 
 

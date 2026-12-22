@@ -8,7 +8,11 @@ import urllib.request
 from PySide6.QtCore import QThread, Signal
 
 from core.downloads.state import DownloadState
-from core.ffmpeg_handler import get_ffmpeg_path, process_download_post_processing
+from core.ffmpeg_handler import (
+    get_ffmpeg_path,
+    process_download_post_processing,
+    validate_media_output,
+)
 from services.binary_manager import BinaryManager
 from services.yt_dlp_service import (
     get_custom_ytdlp_args,
@@ -1124,6 +1128,20 @@ class DownloadWorker(QThread):
         is_thumbnail_error = any(
             marker in err_lower for marker in ("thumbnail", "cover")
         )
+        if has_nonempty_output and is_thumbnail_error:
+            try:
+                validate_media_output(
+                    self.save_path,
+                    "audio" if str(self.format_code).startswith("audio:") else "video",
+                )
+            except Exception as validation_error:
+                logger.warning(
+                    "Keeping download out of the completed state because output validation failed: %s",
+                    validation_error,
+                )
+                self.error_message = str(validation_error)
+                has_nonempty_output = False
+
         if has_nonempty_output and is_thumbnail_error:
             self.set_download_state(DownloadState.COMPLETED)
             self.status_signal.emit(tr("status_cover_failed"))
