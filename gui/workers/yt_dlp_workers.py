@@ -273,6 +273,7 @@ class InspectWorker(QThread):
                 "thumbnail_url": None,
                 "entries": [],
             }
+
             def reset_stream_state():
                 stream_state.update(
                     {
