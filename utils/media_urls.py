@@ -186,6 +186,9 @@ def get_youtube_video_playlist_ids(url: str) -> tuple[str | None, str | None]:
     except ValueError:
         return None, None
 
+    if parts.scheme.casefold() not in {"http", "https"}:
+        return None, None
+
     is_short_domain = _host_matches_domain(host, _YOUTUBE_SHORT_DOMAINS)
     is_youtube_domain = _host_matches_domain(host, _YOUTUBE_DOMAINS)
     if not (is_short_domain or is_youtube_domain):
@@ -197,8 +200,9 @@ def get_youtube_video_playlist_ids(url: str) -> tuple[str | None, str | None]:
             continue
         key, _, value = item.partition("=")
         normalized_key = unquote_plus(key).casefold()
-        if normalized_key in {"v", "list"} and normalized_key not in query_values:
-            query_values[normalized_key] = unquote_plus(value)
+        decoded_value = unquote_plus(value)
+        if normalized_key in {"v", "list"} and decoded_value:
+            query_values.setdefault(normalized_key, decoded_value)
 
     path_segments = [unquote(segment) for segment in parts.path.split("/") if segment]
     video_id = None
