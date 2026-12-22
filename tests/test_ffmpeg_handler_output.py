@@ -62,7 +62,6 @@ class TestVideoContainerConversion(unittest.TestCase):
             self.assertTrue(source.is_file())
             self.assertFalse(target.exists())
 
-
     def test_successful_remux_removes_source_only_after_output_exists(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             base = Path(temp_dir) / "clip"

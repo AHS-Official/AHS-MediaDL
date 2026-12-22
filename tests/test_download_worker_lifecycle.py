@@ -215,7 +215,6 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
             self.worker._finalize_download()
         post_process.assert_not_called()
 
-
     def test_existing_file_does_not_turn_an_unrelated_error_into_completion(self):
         with patch("gui.workers.download_worker.os.path.isfile", return_value=True), patch(
             "gui.workers.download_worker.os.path.getsize", return_value=1024
@@ -256,7 +255,6 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
 
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
         self.assertEqual(self.worker.error_message, "invalid media container")
-
 
 
 if __name__ == "__main__":
