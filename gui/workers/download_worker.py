@@ -73,7 +73,7 @@ class DownloadWorker(QThread):
     def _http_error_status(error):
         """Extract an HTTP status code from a yt-dlp error message."""
         match = re.search(
-            r"\\bhttp(?:\\s+error)?\\s+(\\d{3})\\b",
+            r"\bhttp(?:\s+error)?\s+(\d{3})\b",
             str(error),
             flags=re.IGNORECASE,
         )
@@ -1094,7 +1094,7 @@ class DownloadWorker(QThread):
                 self.status_signal.emit(
                     tr("status_retrying").format(
                         attempt=attempt,
-                        max=self.MAX_DOWNLOAD_ATTEMPTS,
+                        max=self.MAX_DOWNLOAD_ATTEMPTS - 1,
                     )
                 )
                 delay = self._retry_delay_seconds(error, attempt)
