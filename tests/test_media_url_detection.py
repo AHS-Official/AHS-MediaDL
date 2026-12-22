@@ -169,6 +169,18 @@ class TestYouTubeUrlHandling(unittest.TestCase):
             ),
             (None, "PL123"),
         )
+        self.assertEqual(
+            get_youtube_video_playlist_ids(
+                "javascript://youtube.com/watch?v=video&list=PL123"
+            ),
+            (None, None),
+        )
+        self.assertEqual(
+            get_youtube_video_playlist_ids(
+                "https://www.youtube.com/watch?list=&list=PL123&v=video"
+            ),
+            ("video", "PL123"),
+        )
 
     def test_video_url_without_playlist_keeps_its_original_query(self) -> None:
         url = "https://youtu.be/video123?si=share&t=90"
