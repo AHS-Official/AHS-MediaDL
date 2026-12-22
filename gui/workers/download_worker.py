@@ -1,5 +1,6 @@
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -45,6 +46,8 @@ class DownloadWorker(QThread):
         "unreachable",
         "temporary failure",
         "http error 50",
+        "too many requests",
+        "rate limit exceeded",
         "handshake",
         "remote end closed",
         "connectionpool",
@@ -59,6 +62,50 @@ class DownloadWorker(QThread):
         "ssl error",
         "sslerror",
     ]
+
+    MAX_DOWNLOAD_ATTEMPTS = 3
+    RETRY_WAIT_INTERVAL = 0.1
+    DEFAULT_NETWORK_RETRY_DELAY = 3.0
+    RATE_LIMIT_INITIAL_RETRY_DELAY = 5.0
+    RATE_LIMIT_MAX_RETRY_DELAY = 10.0
+
+    @staticmethod
+    def _http_error_status(error):
+        """Extract an HTTP status code from a yt-dlp error message."""
+        match = re.search(
+            r"\\bhttp(?:\\s+error)?\\s+(\\d{3})\\b",
+            str(error),
+            flags=re.IGNORECASE,
+        )
+        return int(match.group(1)) if match else None
+
+    @classmethod
+    def _is_retryable_network_error(cls, error):
+        """Classify transient transport and HTTP failures without retrying permanent errors."""
+        message = cls.clean_ansi(str(error)).lower()
+        if any(marker in message for marker in cls.NETWORK_ERRORS):
+            return True
+
+        status = cls._http_error_status(error)
+        return status in {408, 425, 429} or (
+            status is not None and 500 <= status <= 599
+        )
+
+    @classmethod
+    def _retry_delay_seconds(cls, error, failed_attempt):
+        """Use a longer bounded backoff for rate limits than for ordinary network errors."""
+        status = cls._http_error_status(error)
+        message = cls.clean_ansi(str(error)).lower()
+        is_rate_limited = status == 429 or any(
+            marker in message
+            for marker in ("too many requests", "rate limit exceeded")
+        )
+        if is_rate_limited:
+            return min(
+                cls.RATE_LIMIT_MAX_RETRY_DELAY,
+                cls.RATE_LIMIT_INITIAL_RETRY_DELAY * (2 ** (failed_attempt - 1)),
+            )
+        return cls.DEFAULT_NETWORK_RETRY_DELAY
 
     def __init__(
         self,
@@ -1028,6 +1075,34 @@ class DownloadWorker(QThread):
                 raise Exception("DOWNLOAD_CANCELLED") from e
             logger.warning(f"Lazy thumbnail download failed: {e}")
 
+    def _run_download_with_retries(self, cli_args):
+        """Run a download with bounded retries for transient network failures."""
+        for attempt in range(1, self.MAX_DOWNLOAD_ATTEMPTS + 1):
+            self._raise_if_cancelled()
+            try:
+                self._run_download_process(cli_args)
+                return
+            except Exception as error:
+                if (
+                    self._is_cancellation_error(error)
+                    or not self._is_retryable_network_error(error)
+                    or attempt >= self.MAX_DOWNLOAD_ATTEMPTS
+                ):
+                    raise
+
+                self.set_download_state(DownloadState.RETRYING)
+                self.status_signal.emit(
+                    tr("status_retrying").format(
+                        attempt=attempt,
+                        max=self.MAX_DOWNLOAD_ATTEMPTS,
+                    )
+                )
+                delay = self._retry_delay_seconds(error, attempt)
+                wait_steps = round(delay / self.RETRY_WAIT_INTERVAL)
+                for _ in range(wait_steps):
+                    self._raise_if_cancelled()
+                    time.sleep(self.RETRY_WAIT_INTERVAL)
+
     def _execute_download(self, cli_args, video_title):
         try:
             self._raise_if_cancelled()
@@ -1036,41 +1111,7 @@ class DownloadWorker(QThread):
             self.set_download_state(DownloadState.STARTING)
             self.status_signal.emit(tr("status_starting"))
 
-            max_retries = 3
-            retry_count = 0
-            success = False
-            last_error = None
-            while retry_count < max_retries and not self.is_cancelled and not success:
-                try:
-                    self._run_download_process(cli_args)
-                    success = True
-                except Exception as e:
-                    last_error = e
-                    raw_err = str(e)
-                    if self.is_cancelled or "DOWNLOAD_CANCELLED" in raw_err:
-                        raise e
-
-                    is_network = any(k in raw_err.lower() for k in self.NETWORK_ERRORS)
-                    if is_network:
-                        retry_count += 1
-                        if retry_count < max_retries:
-                            self.set_download_state(DownloadState.RETRYING)
-                            self.status_signal.emit(
-                                tr("status_retrying").format(attempt=retry_count, max=max_retries)
-                            )
-                            for _ in range(30):
-                                if self.is_cancelled:
-                                    raise Exception("DOWNLOAD_CANCELLED")
-                                time.sleep(0.1)
-                            continue
-                        else:
-                            raise e
-                    else:
-                        raise e
-
-            if not success and last_error:
-                raise last_error
-
+            self._run_download_with_retries(cli_args)
             self._finalize_download()
 
         except Exception as e:
@@ -1092,7 +1133,7 @@ class DownloadWorker(QThread):
                 base_path, _ = os.path.splitext(self.save_path)
                 fallback_args = self._build_cli_args(base_path, skip_subs=True)
                 try:
-                    self._run_download_process(fallback_args)
+                    self._run_download_with_retries(fallback_args)
                     self._finalize_download()
                 except Exception as retry_e:
                     retry_raw_err = str(retry_e)
@@ -1112,7 +1153,7 @@ class DownloadWorker(QThread):
                     "video format",
                     "audio format",
                 ]
-                is_network = any(k in err_lower for k in self.NETWORK_ERRORS)
+                is_network = self._is_retryable_network_error(err_msg)
                 is_format_err = any(k in err_lower for k in format_keywords)
                 if is_network or not is_format_err:
                     self._handle_download_error(raw_err, err_msg)
@@ -1142,7 +1183,7 @@ class DownloadWorker(QThread):
                         self.last_raw_percent = -1
                         self.progress_signal.emit(0)
                         fallback_args = self._build_cli_args(base, format_override=fallback_fmt)
-                        self._run_download_process(fallback_args)
+                        self._run_download_with_retries(fallback_args)
                         self._finalize_download()
                     except Exception as retry_e:
                         retry_raw_err = str(retry_e)
@@ -1245,13 +1286,14 @@ class DownloadWorker(QThread):
         if has_nonempty_output and is_thumbnail_error:
             self.set_download_state(DownloadState.COMPLETED)
             self.status_signal.emit(tr("status_cover_failed"))
-        elif any(k in err_lower for k in self.NETWORK_ERRORS):
+        elif self._is_retryable_network_error(err_msg):
             self.set_download_state(DownloadState.FAILED)
             self.is_connection_error = True
             self.status_signal.emit(tr("status_error_conn"))
         else:
             self.set_download_state(DownloadState.FAILED)
-            if "ffmpeg" in err_lower or "ffprobe" in err_lower:
+            missing_tool_message = str(tr("error_ffmpeg_missing") or "").strip().lower()
+            if missing_tool_message and missing_tool_message in err_lower:
                 self.status_signal.emit(tr("status_ffmpeg_missing"))
             else:
                 clean_err = err_msg.replace("ERROR:", "").replace("Error:", "").strip()
