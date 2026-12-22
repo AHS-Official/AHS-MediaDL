@@ -40,9 +40,6 @@ class DownloadWorker(QThread):
 
     MAX_DOWNLOAD_ATTEMPTS = 3
     RETRY_WAIT_INTERVAL = 0.1
-    DEFAULT_NETWORK_RETRY_DELAY = 3.0
-    RATE_LIMIT_INITIAL_RETRY_DELAY = 5.0
-    RATE_LIMIT_MAX_RETRY_DELAY = 10.0
 
     @staticmethod
     def _http_error_status(error):
