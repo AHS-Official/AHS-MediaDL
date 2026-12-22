@@ -6,9 +6,12 @@ import unittest
 
 from utils.media_urls import (
     extract_media_url,
+    get_youtube_video_playlist_ids,
     normalize_media_url,
     normalize_media_url_key,
     parse_media_urls,
+    youtube_playlist_url,
+    youtube_video_url,
 )
 
 
@@ -102,6 +105,75 @@ class TestExtractMediaUrl(unittest.TestCase):
         ):
             with self.subTest(value=value):
                 self.assertIsNone(extract_media_url(value))
+
+
+class TestYouTubeUrlHandling(unittest.TestCase):
+    def test_detects_watch_video_and_playlist_when_query_order_varies(self) -> None:
+        url = "https://www.youtube.com/watch?list=PL123&feature=share&v=video456"
+        self.assertEqual(
+            get_youtube_video_playlist_ids(url),
+            ("video456", "PL123"),
+        )
+
+    def test_detects_short_and_shorts_video_links_with_playlist_parameters(self) -> None:
+        cases = (
+            ("https://youtu.be/video123?si=abc&list=PL123", ("video123", "PL123")),
+            (
+                "https://www.youtube.com/shorts/video456?list=RD123",
+                ("video456", "RD123"),
+            ),
+            (
+                "https://music.youtube.com/watch?list=LM123&v=video789",
+                ("video789", "LM123"),
+            ),
+        )
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(get_youtube_video_playlist_ids(url), expected)
+
+    def test_video_choice_removes_only_playlist_parameters(self) -> None:
+        url = (
+            "https://www.youtube.com/watch?list=PL123&feature=share"
+            "&v=video456&t=90&list=RD123#t=90"
+        )
+        self.assertEqual(
+            youtube_video_url(url),
+            "https://www.youtube.com/watch?feature=share&v=video456&t=90#t=90",
+        )
+
+    def test_playlist_choice_builds_canonical_url_for_regular_and_auto_playlists(self) -> None:
+        cases = (
+            (
+                "https://www.youtube.com/watch?v=video456&list=PL123&index=4",
+                "https://www.youtube.com/playlist?list=PL123",
+            ),
+            (
+                "https://youtu.be/video456?list=RD123",
+                "https://www.youtube.com/playlist?list=RD123",
+            ),
+        )
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(youtube_playlist_url(url), expected)
+
+    def test_non_youtube_domains_and_playlist_only_links_do_not_look_like_video_pairs(self) -> None:
+        self.assertEqual(
+            get_youtube_video_playlist_ids(
+                "https://youtube.com.evil.test/watch?v=video&list=PL123"
+            ),
+            (None, None),
+        )
+        self.assertEqual(
+            get_youtube_video_playlist_ids(
+                "https://www.youtube.com/playlist?list=PL123"
+            ),
+            (None, "PL123"),
+        )
+
+    def test_video_url_without_playlist_keeps_its_original_query(self) -> None:
+        url = "https://youtu.be/video123?si=share&t=90"
+        self.assertEqual(youtube_video_url(url), url)
+        self.assertEqual(youtube_playlist_url(url), url)
 
 
 if __name__ == "__main__":
