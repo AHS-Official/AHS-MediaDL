@@ -26,8 +26,13 @@ class FakeResponse:
     def __exit__(self, exc_type, exc, tb):
         return False
 
-    def read(self):
-        return self.data
+    def read(self, size=-1):
+        if size < 0:
+            data, self.data = self.data, b""
+            return data
+
+        data, self.data = self.data[:size], self.data[size:]
+        return data
 
 
 class _SettingsStub:
@@ -90,7 +95,12 @@ class TestDownloadWorkerThumbnailReuse(unittest.TestCase):
         ):
             worker._execute_download([], "Video")
 
-        extract.assert_called_once_with(["--flat-playlist", worker.url], settings=worker.settings)
+        extract.assert_called_once()
+        args, kwargs = extract.call_args
+        self.assertEqual(args, (["--flat-playlist", worker.url],))
+        self.assertIs(kwargs["settings"], worker.settings)
+        self.assertTrue(callable(kwargs["cancel_check"]))
+        self.assertFalse(kwargs["cancel_check"]())
         request = open_url.call_args.args[0]
         self.assertEqual(request.full_url, "https://img.example.test/fallback.jpg")
         self.assertEqual(received, [b"fallback-bytes"])
