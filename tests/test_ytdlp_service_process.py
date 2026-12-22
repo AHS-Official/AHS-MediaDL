@@ -32,6 +32,12 @@ class TestYtDlpRetryPolicy(unittest.TestCase):
                 error = f"ERROR: HTTP Error {status}: response"
                 self.assertFalse(is_retryable_ytdlp_error(error))
 
+        self.assertFalse(
+            is_retryable_ytdlp_error(
+                "urllib.error.HTTPError: HTTP Error 403: Forbidden"
+            )
+        )
+
     def test_rate_limit_backoff_is_bounded_and_progressive(self):
         error = "HTTP Error 429: Too Many Requests"
         self.assertEqual(get_ytdlp_retry_delay(error, 1), 5.0)
