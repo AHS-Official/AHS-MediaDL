@@ -145,6 +145,7 @@ def resolve_preferred_subtitle_tracks(
         for code in dict.fromkeys(selected)
     ]
 
+
 def get_full_language_name(code: str) -> str:
     """
     Converts 2-letter language code (e.g., 'ar', 'en') to human-readable language name.
