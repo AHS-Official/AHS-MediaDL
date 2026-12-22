@@ -7,9 +7,10 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from threading import Lock
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_with_retries
+from utils.media_urls import normalize_media_url_key, parse_media_urls
 from utils.settings_protocol import SettingsProvider
 
 
@@ -30,39 +31,13 @@ class MultiURLResult:
 
 
 def normalize_url_key(url: str) -> str:
-    """Normalize harmless URL differences without changing query semantics."""
-    raw = str(url or "").strip()
-    if not raw:
-        return ""
-    try:
-        parts = urlsplit(raw)
-        if not parts.scheme or not parts.netloc:
-            return raw.rstrip("/")
-        scheme = parts.scheme.casefold()
-        host = (parts.hostname or "").casefold()
-        port = parts.port
-        if port and not ((scheme == "http" and port == 80) or (scheme == "https" and port == 443)):
-            host = f"{host}:{port}"
-        if parts.username or parts.password:
-            return raw.rstrip("/").casefold()
-        path = parts.path.rstrip("/") or "/"
-        return urlunsplit((scheme, host, path, parts.query, ""))
-    except (TypeError, ValueError):
-        return raw.rstrip("/").casefold()
+    """Return the shared normalized key used to compare media URLs."""
+    return normalize_media_url_key(url)
 
 
 def parse_multi_urls(values: str | Iterable[str]) -> tuple[str, ...]:
-    """Drop blank and duplicate URLs while preserving the first-seen order."""
-    lines = values.splitlines() if isinstance(values, str) else list(values or ())
-    unique: list[str] = []
-    seen: set[str] = set()
-    for value in lines:
-        url = str(value or "").strip()
-        key = normalize_url_key(url)
-        if key and key not in seen:
-            seen.add(key)
-            unique.append(url)
-    return tuple(unique)
+    """Normalize valid URLs and remove duplicates while preserving input order."""
+    return parse_media_urls(values)
 
 
 _HOST_ALIASES = {
