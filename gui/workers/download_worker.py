@@ -1,6 +1,5 @@
 import os
 import queue
-import re
 import subprocess
 import threading
 import time
@@ -18,6 +17,9 @@ from services.binary_manager import BinaryManager
 from services.yt_dlp_service import (
     get_custom_ytdlp_args,
     get_ytdlp_cli_args,
+    get_ytdlp_http_status,
+    get_ytdlp_retry_delay,
+    is_retryable_ytdlp_error,
     run_ytdlp_json,
 )
 from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
@@ -36,33 +38,6 @@ class DownloadWorker(QThread):
     thumb_loaded_signal = Signal(bytes)
     state_changed = Signal()
 
-    NETWORK_ERRORS = [
-        "connection broken",
-        "connection aborted",
-        "connection refused",
-        "connection reset",
-        "connreset",
-        "timeout",
-        "getaddrinfo",
-        "unreachable",
-        "temporary failure",
-        "too many requests",
-        "rate limit exceeded",
-        "handshake",
-        "remote end closed",
-        "connectionpool",
-        "connection pool",
-        "max retries",
-        "failed to establish",
-        "urllib",
-        "socket",
-        "dns",
-        "httpconnection",
-        "httpsconnection",
-        "ssl error",
-        "sslerror",
-    ]
-
     MAX_DOWNLOAD_ATTEMPTS = 3
     RETRY_WAIT_INTERVAL = 0.1
     DEFAULT_NETWORK_RETRY_DELAY = 3.0
@@ -71,41 +46,18 @@ class DownloadWorker(QThread):
 
     @staticmethod
     def _http_error_status(error):
-        """Extract an HTTP status code from a yt-dlp error message."""
-        match = re.search(
-            r"\bhttp(?:\s+error)?\s+(\d{3})\b",
-            str(error),
-            flags=re.IGNORECASE,
-        )
-        return int(match.group(1)) if match else None
+        """Extract an HTTP status code using the shared yt-dlp error parser."""
+        return get_ytdlp_http_status(error)
 
     @classmethod
     def _is_retryable_network_error(cls, error):
-        """Classify transient transport and HTTP failures without retrying permanent errors."""
-        message = cls.clean_ansi(str(error)).lower()
-        if any(marker in message for marker in cls.NETWORK_ERRORS):
-            return True
-
-        status = cls._http_error_status(error)
-        return status in {408, 425, 429} or (
-            status is not None and 500 <= status <= 599
-        )
+        """Use the shared yt-dlp transient-error classifier."""
+        return is_retryable_ytdlp_error(cls.clean_ansi(str(error)))
 
     @classmethod
     def _retry_delay_seconds(cls, error, failed_attempt):
-        """Use a longer bounded backoff for rate limits than for ordinary network errors."""
-        status = cls._http_error_status(error)
-        message = cls.clean_ansi(str(error)).lower()
-        is_rate_limited = status == 429 or any(
-            marker in message
-            for marker in ("too many requests", "rate limit exceeded")
-        )
-        if is_rate_limited:
-            return min(
-                cls.RATE_LIMIT_MAX_RETRY_DELAY,
-                cls.RATE_LIMIT_INITIAL_RETRY_DELAY * (2 ** (failed_attempt - 1)),
-            )
-        return cls.DEFAULT_NETWORK_RETRY_DELAY
+        """Use the shared bounded yt-dlp retry backoff."""
+        return get_ytdlp_retry_delay(cls.clean_ansi(str(error)), failed_attempt)
 
     def __init__(
         self,
