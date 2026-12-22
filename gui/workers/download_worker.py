@@ -861,7 +861,6 @@ class DownloadWorker(QThread):
         try:
             while True:
                 if self.is_cancelled:
-                    self._kill_proc()
                     raise Exception("DOWNLOAD_CANCELLED")
 
                 if self.is_paused:
@@ -869,7 +868,6 @@ class DownloadWorker(QThread):
                     while self.is_paused:
                         if self.is_cancelled:
                             self._resume_proc()
-                            self._kill_proc()
                             raise Exception("DOWNLOAD_CANCELLED")
                         time.sleep(0.2)
                     self._resume_proc()
