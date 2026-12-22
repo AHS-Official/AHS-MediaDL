@@ -1,18 +1,134 @@
 import json
 import os
 import queue
+import re
 import shlex
 import subprocess
 import tempfile
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
 from services.binary_manager import BinaryManager
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
+
+
+
+T = TypeVar("T")
+
+YTDLP_NETWORK_ERROR_MARKERS = (
+    "connection broken",
+    "connection aborted",
+    "connection refused",
+    "connection reset",
+    "connreset",
+    "timeout",
+    "timed out",
+    "getaddrinfo",
+    "unreachable",
+    "temporary failure",
+    "too many requests",
+    "rate limit exceeded",
+    "handshake",
+    "remote end closed",
+    "connectionpool",
+    "connection pool",
+    "max retries",
+    "failed to establish",
+    "urllib",
+    "socket",
+    "dns",
+    "httpconnection",
+    "httpsconnection",
+    "ssl error",
+    "sslerror",
+)
+
+YTDLP_MAX_ATTEMPTS = 3
+YTDLP_RETRY_WAIT_INTERVAL = 0.1
+
+
+def get_ytdlp_http_status(error: BaseException | str) -> int | None:
+    """Extract an HTTP status code from a yt-dlp error message."""
+    match = re.search(
+        r"\bhttp(?:\s+error)?\s+(\d{3})\b",
+        str(error),
+        flags=re.IGNORECASE,
+    )
+    return int(match.group(1)) if match else None
+
+
+def is_retryable_ytdlp_error(error: BaseException | str) -> bool:
+    """Return whether an error is likely to recover without changing the request."""
+    message = str(error).lower()
+    if any(marker in message for marker in YTDLP_NETWORK_ERROR_MARKERS):
+        return True
+
+    status = get_ytdlp_http_status(error)
+    return status in {408, 425, 429} or (
+        status is not None and 500 <= status <= 599
+    )
+
+
+def get_ytdlp_retry_delay(error: BaseException | str, failed_attempt: int) -> float:
+    """Return a bounded delay, using longer exponential backoff for rate limits."""
+    status = get_ytdlp_http_status(error)
+    message = str(error).lower()
+    is_rate_limited = status == 429 or any(
+        marker in message for marker in ("too many requests", "rate limit exceeded")
+    )
+    if is_rate_limited:
+        return min(10.0, 5.0 * (2 ** max(0, failed_attempt - 1)))
+    return 3.0
+
+
+def run_ytdlp_with_retries(
+    operation: Callable[[], T],
+    cancel_check: Callable[[], bool] | None = None,
+    *,
+    on_retry: Callable[[int, int, Exception], None] | None = None,
+    reset_callback: Callable[[], None] | None = None,
+    max_attempts: int = YTDLP_MAX_ATTEMPTS,
+) -> T:
+    """Retry a yt-dlp inspection operation after transient errors, honoring cancellation.
+
+    reset_callback can clear partial metadata collected during a failed streamed attempt.
+    """
+    attempts = max(1, int(max_attempts))
+    for attempt in range(1, attempts + 1):
+        if cancel_check is not None and cancel_check():
+            raise Exception("CANCELLED")
+        try:
+            return operation()
+        except Exception as error:
+            is_cancelled = "CANCELLED" in str(error).upper()
+            if cancel_check is not None:
+                is_cancelled = is_cancelled or cancel_check()
+            if (
+                is_cancelled
+                or not is_retryable_ytdlp_error(error)
+                or attempt >= attempts
+            ):
+                raise
+
+            if on_retry is not None:
+                on_retry(attempt, attempts - 1, error)
+
+            delay_steps = round(
+                get_ytdlp_retry_delay(error, attempt) / YTDLP_RETRY_WAIT_INTERVAL
+            )
+            for _ in range(delay_steps):
+                if cancel_check is not None and cancel_check():
+                    raise Exception("CANCELLED") from error
+                time.sleep(YTDLP_RETRY_WAIT_INTERVAL)
+
+            if reset_callback is not None:
+                reset_callback()
+
+    raise RuntimeError("yt-dlp retry loop exited unexpectedly")
 
 
 def _get_platform_popen_kwargs() -> dict[str, Any]:
