@@ -116,6 +116,7 @@ class TestAudioLyrics(unittest.TestCase):
                 "subtitle_tracks": [{"language": "ar", "kind": "manual"}],
             }
             with (
+                mock.patch("core.ffmpeg_handler.get_ffprobe_path", return_value=None),
                 mock.patch(
                     "core.ffmpeg_handler._convert_and_extract_audio",
                     return_value=str(audio),
@@ -143,6 +144,7 @@ class TestAudioLyrics(unittest.TestCase):
             audio = Path(tmp) / "track.mp3"
             audio.write_bytes(b"audio")
             with (
+                mock.patch("core.ffmpeg_handler.get_ffprobe_path", return_value=None),
                 mock.patch(
                     "core.ffmpeg_handler._convert_and_extract_audio",
                     return_value=str(audio),
@@ -164,6 +166,7 @@ class TestAudioLyrics(unittest.TestCase):
             audio = Path(tmp) / "track.mp3"
             audio.write_bytes(b"audio")
             with (
+                mock.patch("core.ffmpeg_handler.get_ffprobe_path", return_value=None),
                 mock.patch(
                     "core.ffmpeg_handler._convert_and_extract_audio",
                     return_value=str(audio),

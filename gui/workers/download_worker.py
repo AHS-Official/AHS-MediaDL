@@ -1113,7 +1113,18 @@ class DownloadWorker(QThread):
     def _handle_download_error(self, raw_err, err_msg):
         self.error_message = err_msg or raw_err or ""
         err_lower = err_msg.lower()
-        if os.path.exists(self.save_path):
+        try:
+            has_nonempty_output = (
+                bool(self.save_path)
+                and os.path.isfile(self.save_path)
+                and os.path.getsize(self.save_path) > 0
+            )
+        except OSError:
+            has_nonempty_output = False
+        is_thumbnail_error = any(
+            marker in err_lower for marker in ("thumbnail", "cover")
+        )
+        if has_nonempty_output and is_thumbnail_error:
             self.set_download_state(DownloadState.COMPLETED)
             self.status_signal.emit(tr("status_cover_failed"))
         elif any(k in err_lower for k in self.NETWORK_ERRORS):

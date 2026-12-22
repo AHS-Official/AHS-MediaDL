@@ -1,3 +1,4 @@
+import json
 import os
 import queue
 import re
@@ -36,6 +37,99 @@ def get_ffmpeg_path() -> str | None:
 def get_ffprobe_path() -> str | None:
     """يبحث عن مسار ملف التشغيل لـ ffprobe."""
     return get_binary_path("ffprobe")
+
+
+def validate_media_output(file_path: str, expected_kind: str) -> None:
+    """Validate the final file and, when available, inspect its container and streams."""
+    if expected_kind not in {"audio", "video"}:
+        raise ValueError(f"Unsupported media kind: {expected_kind!r}")
+    if not file_path or not os.path.isfile(file_path):
+        raise FileNotFoundError(f"Final media output does not exist: {file_path!r}")
+    if os.path.getsize(file_path) <= 0:
+        raise RuntimeError(f"Final media output is empty: {file_path}")
+
+    ffprobe_path = get_ffprobe_path()
+    if not ffprobe_path:
+        logger.debug("ffprobe is unavailable; final output validation used file checks only: %s", file_path)
+        return
+
+    command = [
+        ffprobe_path,
+        "-v", "error",
+        "-show_entries", "format=format_name:stream=codec_type",
+        "-of", "json",
+        file_path,
+    ]
+    run_kwargs: dict[str, Any] = {}
+    if sys.platform == "win32":
+        run_kwargs["creationflags"] = CREATE_NO_WINDOW
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+            check=False,
+            **run_kwargs,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        raise RuntimeError(f"Could not inspect final media output: {error}") from error
+
+    if result.returncode != 0:
+        detail = (result.stderr or "").strip()
+        raise RuntimeError(
+            f"ffprobe rejected the final media output"
+            + (f": {detail}" if detail else f" (exit code {result.returncode})")
+        )
+
+    try:
+        metadata = json.loads(result.stdout or "{}")
+    except json.JSONDecodeError as error:
+        raise RuntimeError("ffprobe returned invalid metadata for the final media output") from error
+
+    streams = metadata.get("streams")
+    stream_kinds = {
+        stream.get("codec_type")
+        for stream in streams
+        if isinstance(stream, dict)
+    } if isinstance(streams, list) else set()
+    if expected_kind not in stream_kinds:
+        raise RuntimeError(
+            f"Final media output does not contain the expected {expected_kind} stream"
+        )
+
+    format_info = metadata.get("format")
+    format_names = {
+        name.strip().lower()
+        for name in str(format_info.get("format_name", "")).split(",")
+        if name.strip()
+    } if isinstance(format_info, dict) else set()
+    extension = os.path.splitext(file_path)[1].lower()
+    expected_formats = {
+        ".mp4": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
+        ".m4v": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
+        ".mov": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
+        ".m4a": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
+        ".mkv": {"matroska", "webm"},
+        ".mka": {"matroska", "webm"},
+        ".webm": {"matroska", "webm"},
+        ".mp3": {"mp3"},
+        ".ogg": {"ogg"},
+        ".opus": {"ogg"},
+        ".wav": {"wav"},
+        ".flac": {"flac"},
+        ".aac": {"aac", "adts"},
+        ".avi": {"avi"},
+        ".flv": {"flv"},
+    }.get(extension)
+    if expected_formats and not (format_names & expected_formats):
+        actual = ", ".join(sorted(format_names)) or "unknown"
+        raise RuntimeError(
+            f"Final media container does not match {extension or 'the requested format'} "
+            f"(detected: {actual})"
+        )
 
 
 def get_media_duration_seconds(file_path: str) -> float:
@@ -498,33 +592,59 @@ def _process_audio_subtitles(
 
 
 def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_check=None):
-    if not os.path.exists(save_path):
-        for ext in [".mp4", ".mkv", ".webm", ".flv"]:
-            alt_path = base_path + ext
-            if os.path.exists(alt_path):
-                total_dur = get_media_duration_seconds(alt_path)
-                status_prefix = tr("status_processing")
-                cmd = [ffmpeg_path, "-y", "-i", alt_path, "-c", "copy", save_path]
-                try:
-                    res = run_with_cancellation(
-                        cmd,
-                        cancel_check=cancel_check,
-                        worker=worker,
-                        status_prefix=status_prefix,
-                        total_duration=total_dur,
-                    )
-                    if res.returncode == 0 and os.path.exists(save_path):
-                        os.remove(alt_path)
-                        break
-                except Exception as e:
-                    logger.error(f"Container copy conversion failed: {e}")
-                try:
-                    import shutil
+    if os.path.isfile(save_path) and os.path.getsize(save_path) > 0:
+        return save_path
 
-                    shutil.move(alt_path, save_path)
-                    break
-                except Exception as e:
-                    logger.error(f"Failed to move {alt_path} to {save_path}: {e}")
+    if os.path.exists(save_path) and os.path.isfile(save_path):
+        os.remove(save_path)
+
+    alt_path = next(
+        (
+            base_path + ext
+            for ext in [".mp4", ".mkv", ".webm", ".flv"]
+            if os.path.isfile(base_path + ext)
+        ),
+        None,
+    )
+    if alt_path is None:
+        raise FileNotFoundError(f"No downloaded video file was found for {save_path}")
+
+    total_dur = get_media_duration_seconds(alt_path)
+    status_prefix = tr("status_processing")
+    command = [ffmpeg_path, "-y", "-i", alt_path, "-c", "copy", save_path]
+    try:
+        result = run_with_cancellation(
+            command,
+            cancel_check=cancel_check,
+            worker=worker,
+            status_prefix=status_prefix,
+            total_duration=total_dur,
+        )
+    except Exception as error:
+        if "DOWNLOAD_CANCELLED" in str(error) or (cancel_check and cancel_check()):
+            raise
+        if os.path.isfile(save_path):
+            try:
+                os.remove(save_path)
+            except OSError:
+                logger.warning("Could not remove incomplete FFmpeg output: %s", save_path)
+        raise RuntimeError(f"Video container conversion failed: {error}") from error
+
+    if result.returncode != 0 or not os.path.isfile(save_path) or os.path.getsize(save_path) <= 0:
+        if os.path.isfile(save_path):
+            try:
+                os.remove(save_path)
+            except OSError:
+                logger.warning("Could not remove incomplete FFmpeg output: %s", save_path)
+        raise RuntimeError(
+            f"FFmpeg did not produce a valid converted video (exit code {result.returncode}); "
+            f"the original file was retained at {alt_path}"
+        )
+
+    try:
+        os.remove(alt_path)
+    except OSError as error:
+        logger.warning("Converted video, but could not remove its source %s: %s", alt_path, error)
     return save_path
 
 
@@ -578,9 +698,7 @@ def _embed_subtitles_to_video(
                 total_duration=total_dur,
             )
             if res.returncode == 0 and os.path.exists(temp_output):
-                if os.path.exists(save_path):
-                    os.remove(save_path)
-                os.rename(temp_output, save_path)
+                os.replace(temp_output, save_path)
                 if os.path.exists(target_sub_path):
                     os.remove(target_sub_path)
             else:
@@ -588,6 +706,11 @@ def _embed_subtitles_to_video(
                     os.remove(temp_output)
                 logger.error(f"Video subtitle embedding failed with exit code {res.returncode}")
         except Exception as e:
+            if os.path.exists(temp_output):
+                try:
+                    os.remove(temp_output)
+                except OSError:
+                    logger.warning("Could not remove temporary subtitle output: %s", temp_output)
             logger.error(f"Video subtitle embedding exception: {e}")
     else:
         if external_sub_format in ["vtt", "ass"]:
@@ -887,4 +1010,8 @@ def process_download_post_processing(
             except Exception:
                 logger.exception("Failed to embed subtitle lyrics into audio file: %s", save_path)
 
+    validate_media_output(
+        save_path,
+        "audio" if str(format_code).startswith("audio:") else "video",
+    )
     return save_path
