@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mutagen.id3 import ID3, SYLT, USLT
+from mutagen.id3 import ID3, SYLT
 
 from core.audio_lyrics import (
     ass_to_lrc,

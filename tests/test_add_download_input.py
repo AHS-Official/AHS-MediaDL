@@ -7,6 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
     from PySide6.QtWidgets import QApplication
+
     from gui.components.dialogs.add_download_input import AddDownloadInputPage
     from utils.locales import tr
 

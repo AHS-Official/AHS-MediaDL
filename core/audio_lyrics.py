@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Callable, Sequence
+from collections.abc import Callable, Sequence
 
 from mutagen.flac import FLAC
 from mutagen.id3 import ID3, SYLT, USLT, Encoding, ID3NoHeaderError

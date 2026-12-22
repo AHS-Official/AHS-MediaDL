@@ -16,7 +16,7 @@ def _mix_hex(start: str, end: str, ratio: float) -> str:
     end_rgb = tuple(int(end[index : index + 2], 16) for index in (1, 3, 5))
     mixed = tuple(
         round(start_value + (end_value - start_value) * ratio)
-        for start_value, end_value in zip(start_rgb, end_rgb)
+        for start_value, end_value in zip(start_rgb, end_rgb, strict=True)
     )
     return "#" + "".join(f"{channel:02x}" for channel in mixed)
 

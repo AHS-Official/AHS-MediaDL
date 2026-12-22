@@ -9,8 +9,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
-    QSizePolicy,
     QPushButton,
+    QSizePolicy,
     QScrollArea,
     QStackedWidget,
     QStyle,
@@ -1068,7 +1068,7 @@ class SettingsPage(QWidget):
     def update_icon_colors(self, icon_color):
         self._update_back_button_icon()
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
-        for key, (icon_label, icon_path) in self.settings_card_icons.items():
+        for _key, (icon_label, icon_path) in self.settings_card_icons.items():
             icon_label.setPixmap(
                 get_colored_icon(
                     icon_path, self.main_app.theme_manager.get_accent_hex()

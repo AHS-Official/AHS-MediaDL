@@ -8,12 +8,12 @@ from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QFrame,
+    QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
     QStackedWidget,
     QStyle,
-    QHBoxLayout,
     QVBoxLayout,
 )
 

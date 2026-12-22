@@ -79,7 +79,7 @@ def validate_media_output(file_path: str, expected_kind: str) -> None:
     if result.returncode != 0:
         detail = (result.stderr or "").strip()
         raise RuntimeError(
-            f"ffprobe rejected the final media output"
+            "ffprobe rejected the final media output"
             + (f": {detail}" if detail else f" (exit code {result.returncode})")
         )
 
