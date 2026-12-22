@@ -4,7 +4,61 @@ from __future__ import annotations
 
 import unittest
 
-from utils.media_urls import extract_media_url
+from utils.media_urls import (
+    extract_media_url,
+    normalize_media_url,
+    normalize_media_url_key,
+    parse_media_urls,
+)
+
+
+class TestNormalizeMediaUrl(unittest.TestCase):
+    def test_normalizes_bare_hosts_protocol_relative_and_dl_prefixes(self) -> None:
+        cases = {
+            "www.example.test/video": "https://www.example.test/video",
+            "//www.example.test/video": "https://www.example.test/video",
+            "dl:www.example.test/video": "https://www.example.test/video",
+            "<https://www.example.test/video>": "https://www.example.test/video",
+        }
+        for value, expected in cases.items():
+            with self.subTest(value=value):
+                self.assertEqual(normalize_media_url(value), expected)
+
+    def test_rejects_unsupported_schemes_malformed_hosts_and_credentials(self) -> None:
+        for value in (
+            "ftp://example.test/video",
+            "javascript:alert(1)",
+            "mailto:user@example.test",
+            "https:/example.test/video",
+            "https:///video",
+            "https://user:secret@example.test/video",
+            "https://example.test:99999/video",
+            "https://example.test/video with spaces",
+        ):
+            with self.subTest(value=value):
+                self.assertIsNone(normalize_media_url(value))
+
+    def test_url_comparison_ignores_host_case_default_port_trailing_slash_and_fragment(self) -> None:
+        first = normalize_media_url_key(
+            "HTTPS://Example.test:443/video/?id=1#section"
+        )
+        second = normalize_media_url_key("https://example.test/video?id=1")
+        self.assertEqual(first, second)
+        self.assertNotEqual(
+            normalize_media_url_key("https://example.test/video?id=1"),
+            normalize_media_url_key("https://example.test/video?id=2"),
+        )
+
+    def test_parse_media_urls_normalizes_and_deduplicates_in_first_seen_order(self) -> None:
+        self.assertEqual(
+            parse_media_urls(
+                "www.example.test/video/\n"
+                "https://WWW.example.test:443/video#top\n"
+                "ftp://example.test/video\n"
+                "https://vimeo.com/123"
+            ),
+            ("https://www.example.test/video/", "https://vimeo.com/123"),
+        )
 
 
 class TestExtractMediaUrl(unittest.TestCase):
