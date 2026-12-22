@@ -16,7 +16,6 @@ from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
 
 
-
 T = TypeVar("T")
 
 YTDLP_NETWORK_ERROR_MARKERS = (
@@ -116,6 +115,13 @@ def run_ytdlp_with_retries(
 
             if on_retry is not None:
                 on_retry(attempt, attempts - 1, error)
+            else:
+                logger.warning(
+                    "yt-dlp inspection failed; retrying %s/%s: %s",
+                    attempt,
+                    attempts - 1,
+                    error,
+                )
 
             delay_steps = round(
                 get_ytdlp_retry_delay(error, attempt) / YTDLP_RETRY_WAIT_INTERVAL
