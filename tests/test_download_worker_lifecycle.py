@@ -163,6 +163,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         )
         process.wait.return_value = 0
         popen.return_value = process
+        self.worker._kill_proc = Mock()
         self.worker._parse_progress_line = Mock()
 
         self.worker._run_download_process(["--newline"])
@@ -171,6 +172,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
             "download-progress:50%|1MiB/s|00:10|500B|1kB|downloading|video.mp4"
         )
         process.wait.assert_called_once_with()
+        self.worker._kill_proc.assert_called_once_with()
         self.assertIsNone(self.worker.proc)
         self.assertTrue(process.stdout.closed)
         if os.name == "posix":
@@ -183,6 +185,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         process.stdout = io.StringIO("ERROR: requested format is unavailable\n")
         process.wait.return_value = 7
         popen.return_value = process
+        self.worker._kill_proc = Mock()
 
         with self.assertRaisesRegex(Exception, "requested format is unavailable"):
             self.worker._run_download_process([])

@@ -909,6 +909,8 @@ class DownloadWorker(QThread):
 
             rc = process.wait()
             process_finished = True
+            # Reap descendants that outlived yt-dlp after closing its output stream.
+            self._kill_proc()
             if self.is_cancelled:
                 raise Exception("DOWNLOAD_CANCELLED")
             if rc != 0:
