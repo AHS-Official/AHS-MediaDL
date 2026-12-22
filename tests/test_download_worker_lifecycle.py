@@ -13,6 +13,8 @@ try:
 
     from core.downloads.state import DownloadState
     from gui.workers.download_worker import DownloadWorker
+from gui.workers.download_worker import DownloadWorker
+from utils.locales import tr
 
     PYSIDE6_AVAILABLE = True
 except ImportError:
@@ -260,6 +262,86 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertEqual(self.worker.download_state, DownloadState.RETRYING)
         self.assertEqual(sleep.call_count, 30)
 
+    def test_retryable_http_status_errors_are_retried(self):
+        for status in (408, 425, 429, 500, 503, 520):
+            with self.subTest(status=status):
+                worker = DownloadWorker(
+                    "https://example.test/video",
+                    "best",
+                    "/tmp/ahs-download-http-retry.mp4",
+                    settings=_SettingsStub(),
+                )
+                worker._run_download_process = Mock(
+                    side_effect=[
+                        Exception(f"HTTP Error {status}: temporary server response"),
+                        None,
+                    ]
+                )
+                worker._finalize_download = Mock()
+
+                with patch("gui.workers.download_worker.time.sleep") as sleep:
+                    worker._execute_download([], "Video")
+
+                self.assertEqual(worker._run_download_process.call_count, 2)
+                worker._finalize_download.assert_called_once_with()
+                expected_waits = 50 if status == 429 else 30
+                self.assertEqual(sleep.call_count, expected_waits)
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_permanent_http_403_error_is_not_retried(self, sleep):
+        self.worker._run_download_process = Mock(
+            side_effect=Exception("ERROR: HTTP Error 403: Forbidden")
+        )
+        self.worker._handle_download_error = Mock()
+
+        self.worker._execute_download([], "Video")
+
+        self.worker._run_download_process.assert_called_once_with([])
+        self.worker._handle_download_error.assert_called_once()
+        sleep.assert_not_called()
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_safe_format_fallback_uses_transient_network_retries(self, sleep):
+        self.worker._run_download_process = Mock(
+            side_effect=[
+                Exception("ERROR: requested format is not available"),
+                Exception("ERROR: HTTP Error 503: Service Unavailable"),
+                None,
+            ]
+        )
+        self.worker._build_cli_args = Mock(return_value=["--format", "fallback"])
+        self.worker._finalize_download = Mock()
+
+        self.worker._execute_download(["--format", "original"], "Video")
+
+        self.assertEqual(self.worker._run_download_process.call_count, 3)
+        self.worker._build_cli_args.assert_called_once()
+        self.worker._finalize_download.assert_called_once_with()
+        self.assertEqual(sleep.call_count, 30)
+
+    @patch("gui.workers.download_worker.time.sleep")
+    def test_subtitle_fallback_uses_transient_network_retries(self, sleep):
+        self.worker.sub_lang = "en"
+        self.worker._run_download_process = Mock(
+            side_effect=[
+                Exception("subtitle download failed"),
+                Exception("ERROR: HTTP Error 503: Service Unavailable"),
+                None,
+            ]
+        )
+        self.worker._build_cli_args = Mock(return_value=["--skip-subs"])
+        self.worker._finalize_download = Mock()
+
+        self.worker._execute_download(["--write-subs"], "Video")
+
+        self.assertIsNone(self.worker.sub_lang)
+        self.assertEqual(self.worker._run_download_process.call_count, 3)
+        self.worker._build_cli_args.assert_called_once_with(
+            "/tmp/ahs-download-worker-lifecycle", skip_subs=True
+        )
+        self.worker._finalize_download.assert_called_once_with()
+        self.assertEqual(sleep.call_count, 30)
+
     @patch("gui.workers.download_worker.time.sleep")
     def test_non_network_failure_is_not_retried(self, sleep):
         self.worker._run_download_process = Mock(side_effect=Exception("invalid media URL"))
@@ -348,6 +430,31 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
                 "FFmpeg remux failed while converting the output",
             )
 
+        self.assertEqual(self.worker.download_state, DownloadState.FAILED)
+
+    def test_ffmpeg_processing_error_is_not_reported_as_missing_tool(self):
+        statuses = []
+        self.worker.status_signal.connect(statuses.append)
+
+        self.worker._handle_download_error(
+            "FFmpeg remux failed",
+            "FFmpeg remux failed while converting the output",
+        )
+
+        self.assertEqual(
+            statuses,
+            [tr("status_error_prefix") + "FFmpeg remux failed while converting the output"],
+        )
+        self.assertEqual(self.worker.download_state, DownloadState.FAILED)
+
+    def test_missing_ffmpeg_error_uses_missing_tool_status(self):
+        statuses = []
+        self.worker.status_signal.connect(statuses.append)
+        missing_message = tr("error_ffmpeg_missing")
+
+        self.worker._handle_download_error(missing_message, missing_message)
+
+        self.assertEqual(statuses, [tr("status_ffmpeg_missing")])
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
 
     def test_thumbnail_error_can_warn_without_losing_valid_download(self):
