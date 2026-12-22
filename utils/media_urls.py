@@ -1,9 +1,10 @@
-"""Shared detection of media links copied to the system clipboard."""
+"""Shared URL normalization and detection helpers for media links."""
 
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from collections.abc import Iterable
+from urllib.parse import urlparse, urlsplit, urlunsplit
 
 KNOWN_MEDIA_HOSTS = (
     "youtube.com",
@@ -39,6 +40,98 @@ MEDIA_EXTENSIONS = (
     ".m3u8", ".mpd",
 )
 _URL_RE = re.compile(r"^https?://[^\s<>\"']+$", re.IGNORECASE)
+_HOST_PORT_PREFIX_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*):")
+
+
+def normalize_media_url(value: str | None) -> str | None:
+    """Normalize a pasted URL and reject unsupported or malformed URL forms."""
+    candidate = str(value or "").strip()
+    if not candidate:
+        return None
+
+    if candidate.startswith("<") and candidate.endswith(">"):
+        candidate = candidate[1:-1].strip()
+    if candidate.casefold().startswith("dl:"):
+        candidate = candidate[3:].strip()
+
+    if not candidate or any(character.isspace() for character in candidate):
+        return None
+    if any(character in candidate for character in '<>\\"\''):
+        return None
+
+    if candidate.startswith("//"):
+        candidate = f"https:{candidate}"
+    elif "://" in candidate:
+        scheme = candidate.split("://", 1)[0].casefold()
+        if scheme not in {"http", "https"}:
+            return None
+    else:
+        # A colon may introduce a port on a bare hostname, but not an arbitrary
+        # protocol such as ftp:, javascript:, or mailto:.
+        prefix = _HOST_PORT_PREFIX_RE.match(candidate)
+        if prefix:
+            host_prefix = prefix.group(1)
+            if "." not in host_prefix and host_prefix.casefold() != "localhost":
+                return None
+        candidate = f"https://{candidate.lstrip('/')}"
+
+    try:
+        parts = urlsplit(candidate)
+        port = parts.port
+    except ValueError:
+        return None
+
+    if parts.scheme.casefold() not in {"http", "https"}:
+        return None
+    if not parts.netloc or not parts.hostname:
+        return None
+    if parts.username is not None or parts.password is not None:
+        return None
+    if parts.netloc.endswith(":") or (port is not None and port < 1):
+        return None
+
+    return candidate
+
+
+def normalize_media_url_key(value: str) -> str:
+    """Return a comparison key without changing query-string semantics."""
+    normalized = normalize_media_url(value)
+    if not normalized:
+        return ""
+
+    try:
+        parts = urlsplit(normalized)
+        host = (parts.hostname or "").encode("idna").decode("ascii").casefold()
+        port = parts.port
+    except (UnicodeError, ValueError):
+        return ""
+
+    if ":" in host:
+        host = f"[{host}]"
+    if port and not (
+        (parts.scheme.casefold() == "http" and port == 80)
+        or (parts.scheme.casefold() == "https" and port == 443)
+    ):
+        host = f"{host}:{port}"
+
+    path = parts.path.rstrip("/") or "/"
+    return urlunsplit((parts.scheme.casefold(), host, path, parts.query, ""))
+
+
+def parse_media_urls(values: str | Iterable[str]) -> tuple[str, ...]:
+    """Normalize valid URLs and drop blanks/duplicates in first-seen order."""
+    lines = values.splitlines() if isinstance(values, str) else list(values or ())
+    unique: list[str] = []
+    seen: set[str] = set()
+    for value in lines:
+        url = normalize_media_url(value)
+        if not url:
+            continue
+        key = normalize_media_url_key(url)
+        if key and key not in seen:
+            seen.add(key)
+            unique.append(url)
+    return tuple(unique)
 
 
 def extract_media_url(text: str | None) -> str | None:
