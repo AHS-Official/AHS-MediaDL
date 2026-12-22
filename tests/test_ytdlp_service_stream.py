@@ -261,6 +261,8 @@ class TestInspectWorkerStreaming(unittest.TestCase):
                 "playlist_title": "Mix playlist",
                 "playlist_id": "RDexample",
                 "playlist_index": 1,
+                "ie_key": "Youtube",
+                "url": "one",
             }
         ]
 
@@ -273,6 +275,53 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         limit_index = stream_args.index("--playlist-end")
         self.assertEqual(stream_args[limit_index + 1], "50")
         legacy_mock.assert_not_called()
+
+
+    def test_empty_stream_playlist_fallback_resolves_each_extractor_url(self):
+        worker = InspectWorker(
+            "https://example.test/mixed-playlist",
+            settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50),
+        )
+        emitted = []
+        worker.playlist_signal.connect(lambda *args: emitted.append(args))
+        fallback = {
+            "title": "Mixed playlist",
+            "entries": [
+                {
+                    "id": "youtube123",
+                    "title": "YouTube item",
+                    "ie_key": "Youtube",
+                    "url": "youtube123",
+                },
+                {
+                    "id": "vimeo123",
+                    "title": "Vimeo item",
+                    "ie_key": "Vimeo",
+                    "url": "https://vimeo.com/123",
+                },
+                {
+                    "id": "opaque123",
+                    "title": "Unknown item",
+                    "ie_key": "UnknownExtractor",
+                    "url": "opaque123",
+                },
+            ],
+        }
+
+        stream_mock, legacy_mock = self._run_worker(worker, [], fallback=fallback)
+
+        self.assertEqual(len(emitted), 1)
+        entries = emitted[0][2]
+        self.assertEqual(
+            [entry["url"] for entry in entries],
+            [
+                "https://www.youtube.com/watch?v=youtube123",
+                "https://vimeo.com/123",
+            ],
+        )
+        self.assertEqual([entry["id"] for entry in entries], ["youtube123", "vimeo123"])
+        stream_mock.assert_called_once()
+        legacy_mock.assert_called_once()
 
     def test_single_video_still_uses_full_metadata_record(self):
         worker = InspectWorker(
