@@ -89,20 +89,30 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(lang, "ar")
         self.assertEqual(stype, "primary_manual")
 
-        # Fallback to secondary if primary missing
+        # Fallback to secondary if primary missing.
         del subs["ar"]
         lang, stype = resolve_best_subtitle(subs, primary_lang="ar", secondary_lang="en")
         self.assertEqual(lang, "en")
         self.assertEqual(stype, "secondary_manual")
 
-        # Auto original test
+        # Any manual track blocks automatic captions when fallback is disabled.
         subs_auto = {
             "ar-orig": {"type": "Auto", "code": "ar-orig"},
             "es": {"type": "Manual", "code": "es"},
         }
-        lang, stype = resolve_best_subtitle(subs_auto, primary_lang="ar", secondary_lang="en")
-        self.assertEqual(lang, "ar-orig")
-        self.assertEqual(stype, "primary_auto_orig")
+        lang, stype = resolve_best_subtitle(
+            subs_auto, primary_lang="ar", secondary_lang="en"
+        )
+        self.assertEqual((lang, stype), (None, None))
+
+        # Enabling any-language fallback selects the manual track, never the auto one.
+        lang, stype = resolve_best_subtitle(
+            subs_auto,
+            primary_lang="ar",
+            secondary_lang="en",
+            fallback_enabled=True,
+        )
+        self.assertEqual((lang, stype), ("es", "fallback_manual"))
 
 
 if __name__ == "__main__":
