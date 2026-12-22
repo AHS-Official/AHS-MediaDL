@@ -7,7 +7,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.ffmpeg_handler import _convert_video_container, validate_media_output
+from core.ffmpeg_handler import (
+    _convert_and_extract_audio,
+    _convert_video_container,
+    _embed_selected_subtitles,
+    _embed_subtitles_to_video,
+    validate_media_output,
+)
 
 
 class TestVideoContainerConversion(unittest.TestCase):
@@ -75,6 +81,7 @@ class TestVideoContainerConversion(unittest.TestCase):
 
             with (
                 patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch("core.ffmpeg_handler.validate_media_output") as validate,
                 patch("core.ffmpeg_handler.run_with_cancellation", side_effect=remux),
             ):
                 result = _convert_video_container(None, str(base), str(target), "/usr/bin/ffmpeg")
@@ -82,6 +89,164 @@ class TestVideoContainerConversion(unittest.TestCase):
             self.assertEqual(result, str(target))
             self.assertTrue(target.is_file())
             self.assertFalse(source.exists())
+            validate.assert_called_once_with(str(target), "video")
+
+
+
+class TestAudioOutputConversion(unittest.TestCase):
+    def test_failed_conversion_preserves_source_and_does_not_leave_target(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir) / "track"
+            source = Path(f"{base}.m4a")
+            target = Path(f"{base}.mp3")
+            source.write_bytes(b"original m4a")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch(
+                    "core.ffmpeg_handler.run_with_cancellation",
+                    return_value=subprocess.CompletedProcess([], 1, "", "conversion failed"),
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "original audio was retained"):
+                    _convert_and_extract_audio(
+                        None, str(base), str(target), "mp3", "/usr/bin/ffmpeg"
+                    )
+
+            self.assertTrue(source.is_file())
+            self.assertEqual(source.read_bytes(), b"original m4a")
+            self.assertFalse(target.exists())
+            self.assertFalse(Path(f"{base}.ahs-tmp.mp3").exists())
+
+    def test_successful_conversion_validates_temporary_file_before_removing_source(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir) / "track"
+            source = Path(f"{base}.m4a")
+            target = Path(f"{base}.mp3")
+            temporary = Path(f"{base}.ahs-tmp.mp3")
+            source.write_bytes(b"original m4a")
+
+            def convert(command, **_kwargs):
+                Path(command[-1]).write_bytes(b"converted mp3")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            def validate(path, expected_kind):
+                self.assertEqual(path, str(temporary))
+                self.assertEqual(expected_kind, "audio")
+                self.assertTrue(source.exists())
+                self.assertFalse(target.exists())
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=convert),
+                patch("core.ffmpeg_handler.validate_media_output", side_effect=validate) as check,
+            ):
+                result = _convert_and_extract_audio(
+                    None, str(base), str(target), "mp3", "/usr/bin/ffmpeg"
+                )
+
+            self.assertEqual(result, str(target))
+            self.assertTrue(target.exists())
+            self.assertFalse(source.exists())
+            check.assert_called_once_with(str(temporary), "audio")
+
+    def test_invalid_converted_audio_preserves_original_source(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir) / "track"
+            source = Path(f"{base}.m4a")
+            target = Path(f"{base}.mp3")
+            source.write_bytes(b"original m4a")
+
+            def convert(command, **_kwargs):
+                Path(command[-1]).write_bytes(b"wrong codec output")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=convert),
+                patch(
+                    "core.ffmpeg_handler.validate_media_output",
+                    side_effect=RuntimeError("audio codec mismatch"),
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "audio codec mismatch"):
+                    _convert_and_extract_audio(
+                        None, str(base), str(target), "mp3", "/usr/bin/ffmpeg"
+                    )
+
+            self.assertTrue(source.exists())
+            self.assertFalse(target.exists())
+            self.assertFalse(Path(f"{base}.ahs-tmp.mp3").exists())
+
+
+class TestSubtitleEmbeddingSafety(unittest.TestCase):
+    def test_single_subtitle_embedding_keeps_original_when_temp_is_invalid(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            video = Path(temp_dir) / "clip.mp4"
+            subtitle = Path(temp_dir) / "clip.srt"
+            temporary = Path(f"{video}.temp.mp4")
+            video.write_bytes(b"original valid video")
+            subtitle.write_text("1\\n00:00:01,000 --> 00:00:02,000\\nText\\n", encoding="utf-8")
+
+            def embed(command, **_kwargs):
+                Path(command[-1]).write_bytes(b"corrupt embedded video")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=embed),
+                patch(
+                    "core.ffmpeg_handler.validate_media_output",
+                    side_effect=RuntimeError("invalid embedded video"),
+                ),
+            ):
+                result = _embed_subtitles_to_video(
+                    None,
+                    str(video.with_suffix("")),
+                    str(video),
+                    str(subtitle),
+                    True,
+                    False,
+                    "srt",
+                    "/usr/bin/ffmpeg",
+                )
+
+            self.assertEqual(result, str(video))
+            self.assertEqual(video.read_bytes(), b"original valid video")
+            self.assertTrue(subtitle.exists())
+            self.assertFalse(temporary.exists())
+
+    def test_multiple_subtitle_embedding_keeps_original_when_temp_is_invalid(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            video = Path(temp_dir) / "clip.mp4"
+            subtitle = Path(temp_dir) / "clip.ar.srt"
+            temporary = Path(f"{video}.temp.mp4")
+            video.write_bytes(b"original valid video")
+            subtitle.write_text("subtitle", encoding="utf-8")
+
+            def embed(command, **_kwargs):
+                Path(command[-1]).write_bytes(b"corrupt embedded video")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=embed),
+                patch(
+                    "core.ffmpeg_handler.validate_media_output",
+                    side_effect=RuntimeError("invalid embedded video"),
+                ),
+            ):
+                result = _embed_selected_subtitles(
+                    None,
+                    str(video),
+                    [str(subtitle)],
+                    "/usr/bin/ffmpeg",
+                )
+
+            self.assertEqual(result, str(video))
+            self.assertEqual(video.read_bytes(), b"original valid video")
+            self.assertTrue(subtitle.exists())
+            self.assertFalse(temporary.exists())
 
 
 class TestFinalMediaOutputValidation(unittest.TestCase):

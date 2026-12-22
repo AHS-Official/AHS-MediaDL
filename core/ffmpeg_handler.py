@@ -150,6 +150,25 @@ def validate_media_output(file_path: str, expected_kind: str) -> None:
         )
 
 
+def _remove_incomplete_output(file_path: str) -> None:
+    """Remove a partial output without masking the original processing error."""
+    try:
+        if os.path.isfile(file_path):
+            os.remove(file_path)
+    except OSError as error:
+        logger.warning("Could not remove incomplete media output %s: %s", file_path, error)
+
+
+def _replace_validated_output(
+    temporary_path: str,
+    final_path: str,
+    expected_kind: str,
+) -> None:
+    """Validate a temporary media file before atomically replacing the destination."""
+    validate_media_output(temporary_path, expected_kind)
+    os.replace(temporary_path, final_path)
+
+
 def get_media_duration_seconds(file_path: str) -> float:
     """استخراج مدة الملف بالثواني باستخدام ffprobe."""
     ffprobe = get_ffprobe_path()
@@ -431,147 +450,130 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
 def _convert_and_extract_audio(
     worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check=None
 ):
-    actual_downloaded_file = None
-    for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus"]:
-        p_double = base_path + ext + ext
-        if os.path.exists(p_double):
-            actual_downloaded_file = p_double
-            break
-    if not actual_downloaded_file:
-        if not os.path.exists(save_path):
-            for ext in [".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus"]:
-                p = base_path + ext
-                if os.path.exists(p):
-                    actual_downloaded_file = p
-                    break
-        else:
+    candidate_extensions = (".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus")
+    actual_downloaded_file = next(
+        (
+            base_path + ext + ext
+            for ext in candidate_extensions
+            if os.path.isfile(base_path + ext + ext)
+        ),
+        None,
+    )
+
+    if actual_downloaded_file is None:
+        if os.path.isfile(save_path):
             actual_downloaded_file = save_path
-    if actual_downloaded_file:
-        target_ext = f".{audio_container}"
-        final_audio_path = base_path + target_ext
-        actual_ext = os.path.splitext(actual_downloaded_file)[1].lower()
-        is_same_format = actual_ext == target_ext or actual_downloaded_file.lower().endswith(
-            target_ext.lower() + target_ext.lower()
+        else:
+            actual_downloaded_file = next(
+                (
+                    base_path + ext
+                    for ext in candidate_extensions
+                    if os.path.isfile(base_path + ext)
+                ),
+                None,
+            )
+
+    if actual_downloaded_file is None:
+        raise FileNotFoundError(f"No downloaded audio file was found for {save_path}")
+
+    target_ext = f".{audio_container}"
+    final_audio_path = base_path + target_ext
+    actual_ext = os.path.splitext(actual_downloaded_file)[1].lower()
+    is_same_format = actual_ext == target_ext or actual_downloaded_file.lower().endswith(
+        target_ext.lower() + target_ext.lower()
+    )
+
+    if actual_downloaded_file == final_audio_path:
+        validate_media_output(actual_downloaded_file, "audio")
+        return final_audio_path
+
+    if is_same_format:
+        validate_media_output(actual_downloaded_file, "audio")
+        os.replace(actual_downloaded_file, final_audio_path)
+        return final_audio_path
+
+    temporary_audio_path = f"{base_path}.ahs-tmp{target_ext}"
+    _remove_incomplete_output(temporary_audio_path)
+
+    if worker:
+        worker.status_signal.emit(tr("status_processing"))
+
+    if audio_container == "mp3":
+        primary_command = [
+            ffmpeg_path, "-y", "-i", actual_downloaded_file,
+            "-c:a", "libmp3lame", "-q:a", "2", temporary_audio_path,
+        ]
+    elif audio_container == "m4a":
+        primary_command = [
+            ffmpeg_path, "-y", "-i", actual_downloaded_file,
+            "-c:a", "aac", temporary_audio_path,
+        ]
+    elif audio_container == "opus":
+        primary_command = [
+            ffmpeg_path, "-y", "-i", actual_downloaded_file,
+            "-c:a", "libopus", "-b:a", "128k", temporary_audio_path,
+        ]
+    else:
+        primary_command = [
+            ffmpeg_path, "-y", "-i", actual_downloaded_file,
+            "-c:a", "copy", temporary_audio_path,
+        ]
+
+    total_duration = get_media_duration_seconds(actual_downloaded_file)
+    status_prefix = tr("status_processing")
+
+    def run_conversion(command: list[str]) -> bool:
+        _remove_incomplete_output(temporary_audio_path)
+        result = run_with_cancellation(
+            command,
+            cancel_check=cancel_check,
+            worker=worker,
+            status_prefix=status_prefix,
+            total_duration=total_duration,
         )
-        if actual_downloaded_file != final_audio_path:
-            if is_same_format:
-                try:
-                    if os.path.exists(final_audio_path):
-                        os.remove(final_audio_path)
-                    shutil.move(actual_downloaded_file, final_audio_path)
-                    save_path = final_audio_path
-                except Exception as e:
-                    logger.error(f"Direct move failed, falling back to FFmpeg copy: {e}")
-                    cmd = [
-                        ffmpeg_path,
-                        "-y",
-                        "-i",
-                        actual_downloaded_file,
-                        "-c:a",
-                        "copy",
-                        final_audio_path,
-                    ]
-                    try:
-                        total_dur = get_media_duration_seconds(actual_downloaded_file)
-                        status_prefix = tr("status_processing")
-                        res = run_with_cancellation(
-                            cmd,
-                            cancel_check=cancel_check,
-                            worker=worker,
-                            status_prefix=status_prefix,
-                            total_duration=total_dur,
-                        )
-                        if res.returncode == 0 and os.path.exists(final_audio_path):
-                            if os.path.exists(actual_downloaded_file):
-                                os.remove(actual_downloaded_file)
-                            save_path = final_audio_path
-                    except Exception as ex:
-                        logger.error(f"Fallback FFmpeg copy failed: {ex}")
-            else:
-                total_dur = get_media_duration_seconds(actual_downloaded_file)
-                status_prefix = tr("status_processing")
-                if worker:
-                    worker.status_signal.emit(status_prefix)
-                if audio_container == "mp3":
-                    cmd = [
-                        ffmpeg_path,
-                        "-y",
-                        "-i",
-                        actual_downloaded_file,
-                        "-c:a",
-                        "libmp3lame",
-                        "-q:a",
-                        "2",
-                        final_audio_path,
-                    ]
-                elif audio_container == "m4a":
-                    cmd = [
-                        ffmpeg_path,
-                        "-y",
-                        "-i",
-                        actual_downloaded_file,
-                        "-c:a",
-                        "aac",
-                        final_audio_path,
-                    ]
-                elif audio_container == "opus":
-                    cmd = [
-                        ffmpeg_path,
-                        "-y",
-                        "-i",
-                        actual_downloaded_file,
-                        "-c:a",
-                        "libopus",
-                        "-b:a",
-                        "128k",
-                        final_audio_path,
-                    ]
-                else:
-                    cmd = [
-                        ffmpeg_path,
-                        "-y",
-                        "-i",
-                        actual_downloaded_file,
-                        "-c:a",
-                        "copy",
-                        final_audio_path,
-                    ]
-                try:
-                    res = run_with_cancellation(
-                        cmd,
-                        cancel_check=cancel_check,
-                        worker=worker,
-                        status_prefix=status_prefix,
-                        total_duration=total_dur,
-                    )
-                    if res.returncode == 0 and os.path.exists(final_audio_path):
-                        if os.path.exists(actual_downloaded_file):
-                            os.remove(actual_downloaded_file)
-                        save_path = final_audio_path
-                    else:
-                        cmd = [
-                            ffmpeg_path,
-                            "-y",
-                            "-i",
-                            actual_downloaded_file,
-                            "-c:a",
-                            "copy",
-                            final_audio_path,
-                        ]
-                        res = run_with_cancellation(
-                            cmd,
-                            cancel_check=cancel_check,
-                            worker=worker,
-                            status_prefix=status_prefix,
-                            total_duration=total_dur,
-                        )
-                        if res.returncode == 0 and os.path.exists(final_audio_path):
-                            if os.path.exists(actual_downloaded_file):
-                                os.remove(actual_downloaded_file)
-                            save_path = final_audio_path
-                except Exception as e:
-                    logger.error(f"Audio container wrapping failed: {e}")
-    return save_path
+        if (
+            result.returncode != 0
+            or not os.path.isfile(temporary_audio_path)
+            or os.path.getsize(temporary_audio_path) <= 0
+        ):
+            _remove_incomplete_output(temporary_audio_path)
+            return False
+
+        try:
+            _replace_validated_output(temporary_audio_path, final_audio_path, "audio")
+        except Exception:
+            _remove_incomplete_output(temporary_audio_path)
+            raise
+
+        try:
+            if os.path.isfile(actual_downloaded_file):
+                os.remove(actual_downloaded_file)
+        except OSError as error:
+            logger.warning(
+                "Converted audio successfully, but could not remove its source %s: %s",
+                actual_downloaded_file,
+                error,
+            )
+        return True
+
+    try:
+        if run_conversion(primary_command):
+            return final_audio_path
+
+        fallback_command = [
+            ffmpeg_path, "-y", "-i", actual_downloaded_file,
+            "-c:a", "copy", temporary_audio_path,
+        ]
+        if run_conversion(fallback_command):
+            return final_audio_path
+    except Exception:
+        _remove_incomplete_output(temporary_audio_path)
+        raise
+
+    raise RuntimeError(
+        f"FFmpeg could not create a valid {audio_container} output; "
+        f"the original audio was retained at {actual_downloaded_file}"
+    )
 
 
 def _process_audio_subtitles(
@@ -649,15 +651,19 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
         raise RuntimeError(f"Video container conversion failed: {error}") from error
 
     if result.returncode != 0 or not os.path.isfile(save_path) or os.path.getsize(save_path) <= 0:
-        if os.path.isfile(save_path):
-            try:
-                os.remove(save_path)
-            except OSError:
-                logger.warning("Could not remove incomplete FFmpeg output: %s", save_path)
+        _remove_incomplete_output(save_path)
         raise RuntimeError(
             f"FFmpeg did not produce a valid converted video (exit code {result.returncode}); "
             f"the original file was retained at {alt_path}"
         )
+
+    try:
+        validate_media_output(save_path, "video")
+    except Exception as error:
+        _remove_incomplete_output(save_path)
+        raise RuntimeError(
+            f"Converted video failed validation; the original file was retained at {alt_path}: {error}"
+        ) from error
 
     try:
         os.remove(alt_path)
@@ -715,8 +721,8 @@ def _embed_subtitles_to_video(
                 status_prefix=status_prefix,
                 total_duration=total_dur,
             )
-            if res.returncode == 0 and os.path.exists(temp_output):
-                os.replace(temp_output, save_path)
+            if res.returncode == 0 and os.path.isfile(temp_output) and os.path.getsize(temp_output) > 0:
+                _replace_validated_output(temp_output, save_path, "video")
                 if os.path.exists(target_sub_path):
                     os.remove(target_sub_path)
             else:
@@ -835,8 +841,12 @@ def _embed_selected_subtitles(
             status_prefix=tr("status_processing"),
             total_duration=duration,
         )
-        if result.returncode == 0 and os.path.exists(temporary_path):
-            os.replace(temporary_path, save_path)
+        if (
+            result.returncode == 0
+            and os.path.isfile(temporary_path)
+            and os.path.getsize(temporary_path) > 0
+        ):
+            _replace_validated_output(temporary_path, save_path, "video")
             for subtitle_path in subtitle_paths:
                 if os.path.exists(subtitle_path):
                     os.remove(subtitle_path)
@@ -844,8 +854,7 @@ def _embed_selected_subtitles(
             os.remove(temporary_path)
     except Exception as error:
         logger.warning("Could not embed selected subtitles: %s", error)
-        if os.path.exists(temporary_path):
-            os.remove(temporary_path)
+        _remove_incomplete_output(temporary_path)
     return save_path
 
 
