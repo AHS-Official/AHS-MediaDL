@@ -132,13 +132,29 @@ class TestFinalMediaOutputValidation(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "expected audio stream"):
                     validate_media_output(str(output), "audio")
 
+    def test_audio_codec_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "track.mp3"
+            output.write_bytes(b"fake audio bytes")
+            probe = {
+                "format": {"format_name": "mp3"},
+                "streams": [{"codec_type": "audio", "codec_name": "aac"}],
+            }
+            completed = subprocess.CompletedProcess([], 0, json.dumps(probe), "")
+            with (
+                patch("core.ffmpeg_handler.get_ffprobe_path", return_value="/usr/bin/ffprobe"),
+                patch("core.ffmpeg_handler.subprocess.run", return_value=completed),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "audio codec does not match"):
+                    validate_media_output(str(output), "audio")
+
     def test_valid_mp3_audio_output_passes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "track.mp3"
             output.write_bytes(b"fake audio bytes")
             probe = {
                 "format": {"format_name": "mp3"},
-                "streams": [{"codec_type": "audio"}],
+                "streams": [{"codec_type": "audio", "codec_name": "mp3"}],
             }
             completed = subprocess.CompletedProcess([], 0, json.dumps(probe), "")
             with (

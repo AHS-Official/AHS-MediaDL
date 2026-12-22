@@ -56,7 +56,7 @@ def validate_media_output(file_path: str, expected_kind: str) -> None:
     command = [
         ffprobe_path,
         "-v", "error",
-        "-show_entries", "format=format_name:stream=codec_type",
+        "-show_entries", "format=format_name:stream=codec_type,codec_name",
         "-of", "json",
         file_path,
     ]
@@ -90,15 +90,34 @@ def validate_media_output(file_path: str, expected_kind: str) -> None:
         raise RuntimeError("ffprobe returned invalid metadata for the final media output") from error
 
     streams = metadata.get("streams")
-    stream_kinds = {
-        stream.get("codec_type")
-        for stream in streams
-        if isinstance(stream, dict)
-    } if isinstance(streams, list) else set()
+    usable_streams = [
+        stream for stream in streams if isinstance(stream, dict)
+    ] if isinstance(streams, list) else []
+    stream_kinds = {stream.get("codec_type") for stream in usable_streams}
     if expected_kind not in stream_kinds:
         raise RuntimeError(
             f"Final media output does not contain the expected {expected_kind} stream"
         )
+
+    extension = os.path.splitext(file_path)[1].lower()
+    if expected_kind == "audio":
+        expected_audio_codecs = {
+            ".mp3": {"mp3"},
+            ".m4a": {"aac", "alac"},
+            ".opus": {"opus"},
+        }.get(extension)
+        actual_audio_codecs = {
+            str(stream.get("codec_name", "")).lower()
+            for stream in usable_streams
+            if stream.get("codec_type") == "audio" and stream.get("codec_name")
+        }
+        if expected_audio_codecs and not (actual_audio_codecs & expected_audio_codecs):
+            actual = ", ".join(sorted(actual_audio_codecs)) or "unknown"
+            expected = ", ".join(sorted(expected_audio_codecs))
+            raise RuntimeError(
+                f"Final audio codec does not match {extension} "
+                f"(expected: {expected}; detected: {actual})"
+            )
 
     format_info = metadata.get("format")
     format_names = {
@@ -106,7 +125,6 @@ def validate_media_output(file_path: str, expected_kind: str) -> None:
         for name in str(format_info.get("format_name", "")).split(",")
         if name.strip()
     } if isinstance(format_info, dict) else set()
-    extension = os.path.splitext(file_path)[1].lower()
     expected_formats = {
         ".mp4": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
         ".m4v": {"mov", "mp4", "m4a", "3gp", "3g2", "mj2"},
