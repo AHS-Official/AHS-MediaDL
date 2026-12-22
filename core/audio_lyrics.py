@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from collections.abc import Callable, Sequence
+from pathlib import Path
 
 from mutagen.flac import FLAC
 from mutagen.id3 import ID3, SYLT, USLT, Encoding, ID3NoHeaderError
