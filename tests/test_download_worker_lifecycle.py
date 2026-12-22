@@ -2,6 +2,7 @@
 
 import io
 import os
+import threading
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
@@ -185,6 +186,38 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
 
         with self.assertRaisesRegex(Exception, "requested format is unavailable"):
             self.worker._run_download_process([])
+
+    def test_process_exit_with_open_stdout_pipe_triggers_tree_cleanup(self):
+        class BlockingStdout:
+            def __init__(self):
+                self.release = threading.Event()
+                self.closed = False
+
+            def readline(self):
+                self.release.wait(timeout=5)
+                return ""
+
+            def close(self):
+                self.closed = True
+                self.release.set()
+
+        process = Mock()
+        process.pid = 54321
+        process.stdout = BlockingStdout()
+        process.poll.return_value = 0
+        process.wait.return_value = 0
+        self.worker._kill_proc = Mock()
+
+        with (
+            patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp"),
+            patch("gui.workers.download_worker.subprocess.Popen", return_value=process),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "output stream did not close"):
+                self.worker._run_download_process([])
+
+        self.worker._kill_proc.assert_called_once_with()
+        self.assertTrue(process.stdout.closed)
+        self.assertIsNone(self.worker.proc)
 
     @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value=None)
     @patch("gui.workers.download_worker.subprocess.Popen")

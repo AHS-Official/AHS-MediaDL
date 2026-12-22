@@ -286,27 +286,28 @@ class DownloadWorker(QThread):
 
         pid = self.proc.pid
         if os.name == "nt":
-            if self.proc.poll() is not None:
-                return
             try:
-                # Force kill process tree to avoid orphaned ffmpeg processes
+                # Try to stop descendants even when the original yt-dlp process exited.
                 subprocess.run(
                     ["taskkill", "/F", "/T", "/PID", str(pid)],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     creationflags=0x08000000 if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
                     check=False,
+                    timeout=2,
                 )
-            except Exception:
-                pass
-            try:
-                self.proc.terminate()
-                self.proc.wait(timeout=1)
-            except Exception:
+            except Exception as error:
+                logger.warning(f"Failed to stop yt-dlp process tree: {error}")
+
+            if self.proc.poll() is None:
                 try:
-                    self.proc.kill()
+                    self.proc.terminate()
+                    self.proc.wait(timeout=1)
                 except Exception:
-                    pass
+                    try:
+                        self.proc.kill()
+                    except Exception:
+                        pass
             return
 
         if os.name == "posix":
@@ -856,6 +857,7 @@ class DownloadWorker(QThread):
 
         error_lines = []
         process_finished = False
+        process_exit_time = None
         try:
             while True:
                 if self.is_cancelled:
@@ -875,6 +877,15 @@ class DownloadWorker(QThread):
                 try:
                     line = line_queue.get(timeout=0.5)
                 except queue.Empty:
+                    if process.poll() is not None:
+                        if process_exit_time is None:
+                            process_exit_time = time.monotonic()
+                        elif time.monotonic() - process_exit_time > 2.0:
+                            raise RuntimeError(
+                                "yt-dlp exited but its output stream did not close"
+                            )
+                    else:
+                        process_exit_time = None
                     continue
 
                 if line is None:
@@ -908,7 +919,8 @@ class DownloadWorker(QThread):
                 )
                 raise Exception(err_summary)
         finally:
-            if not process_finished and process.poll() is None:
+            if not process_finished:
+                # The process-group leader may have exited while a child still owns stdout.
                 self._kill_proc()
 
             reader.join(timeout=1.0)
