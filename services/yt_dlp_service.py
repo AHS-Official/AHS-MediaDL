@@ -8,7 +8,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, TypeVar, cast
+from typing import Any, cast, TypeVar
 
 from services.binary_manager import BinaryManager
 from utils.locales import tr
