@@ -301,6 +301,22 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         sleep.assert_not_called()
 
     @patch("gui.workers.download_worker.time.sleep")
+    def test_exhausted_http_429_is_reported_as_a_connection_error(self, sleep):
+        statuses = []
+        self.worker.status_signal.connect(statuses.append)
+        self.worker._run_download_process = Mock(
+            side_effect=Exception("ERROR: HTTP Error 429: Too Many Requests")
+        )
+
+        self.worker._execute_download([], "Video")
+
+        self.assertEqual(self.worker._run_download_process.call_count, 3)
+        self.assertEqual(sleep.call_count, 150)
+        self.assertTrue(self.worker.is_connection_error)
+        self.assertEqual(self.worker.download_state, DownloadState.FAILED)
+        self.assertEqual(statuses[-1], tr("status_error_conn"))
+
+    @patch("gui.workers.download_worker.time.sleep")
     def test_safe_format_fallback_uses_transient_network_retries(self, sleep):
         self.worker._run_download_process = Mock(
             side_effect=[
