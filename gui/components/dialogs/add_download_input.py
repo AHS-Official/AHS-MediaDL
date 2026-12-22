@@ -1,7 +1,5 @@
 """Dedicated single/multiple URL input page for the add-download dialog."""
 
-import re
-
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from gui.icons import get_colored_icon
 from utils.locales import tr
+from utils.media_urls import normalize_media_url, parse_media_urls
 
 
 class AddDownloadInputPage(QWidget):
@@ -273,29 +272,11 @@ class AddDownloadInputPage(QWidget):
 
     @staticmethod
     def _normalize_url(value):
-        url = str(value or "").strip().strip("<>").strip()
-        if not url:
-            return ""
-        if url.lower().startswith("dl:"):
-            url = url[3:].strip()
-        if not url.lower().startswith(("http://", "https://")):
-            url = "https://" + url.lstrip("/")
-        return url
+        return normalize_media_url(value) or ""
 
     def _collect_urls(self):
         source = self.url_entry.text() if self.input_mode == "single" else self.multi_text.toPlainText()
-        urls = []
-        seen = set()
-        for raw_line in str(source or "").splitlines():
-            url = self._normalize_url(raw_line)
-            if not url or re.search(r"\s", url):
-                continue
-            key = url.casefold()
-            if key in seen:
-                continue
-            seen.add(key)
-            urls.append(url)
-        return urls
+        return list(parse_media_urls(source))
 
     def current_options(self):
         if self.video_switch.isChecked():
