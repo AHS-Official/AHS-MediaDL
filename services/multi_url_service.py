@@ -9,7 +9,7 @@ from threading import Lock
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from services.yt_dlp_service import run_ytdlp_json
+from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_with_retries
 from utils.settings_protocol import SettingsProvider
 
 
@@ -175,10 +175,13 @@ class MultiURLScanService:
                 if cancel_check is not None and cancel_check():
                     return
                 try:
-                    info = run_ytdlp_json(
-                        ["--no-playlist", url],
+                    info = run_ytdlp_with_retries(
+                        lambda: run_ytdlp_json(
+                            ["--no-playlist", url],
+                            cancel_check=cancel_check,
+                            settings=self.settings,
+                        ),
                         cancel_check=cancel_check,
-                        settings=self.settings,
                     )
                     if cancel_check is not None and cancel_check():
                         return
