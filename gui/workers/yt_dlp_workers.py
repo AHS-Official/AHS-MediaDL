@@ -13,6 +13,7 @@ from services.yt_dlp_service import (
 from utils.formatting import format_bytes, get_video_resolution_label
 from utils.locales import tr
 from utils.logger import logger
+from utils.media_urls import resolve_media_entry_url
 from utils.settings_protocol import SettingsProvider
 
 
@@ -220,7 +221,7 @@ class InspectWorker(QThread):
                     {
                         "id": info.get("id"),
                         "title": str(info.get("title") or result.url),
-                        "url": str(info.get("webpage_url") or result.url),
+                        "url": resolve_media_entry_url(info) or result.url,
                         "original_index": result.index + 1,
                         "thumbnail": thumbnail,
                         "duration": info.get("duration"),
@@ -314,6 +315,7 @@ class InspectWorker(QThread):
                     )
 
             def append_playlist_entry(item):
+                media_url = resolve_media_entry_url(item)
                 video_title = item.get("title") or ""
                 if not isinstance(video_title, str) or not video_title:
                     return
@@ -324,13 +326,18 @@ class InspectWorker(QThread):
                     "is_upcoming",
                 ):
                     return
+                if not media_url:
+                    logger.warning(
+                        "Skipping playlist entry without a resolvable webpage URL: %s",
+                        item.get("id") or video_title,
+                    )
+                    return
 
                 stream_state["entries"].append(
                     {
                         "id": item.get("id"),
                         "title": video_title,
-                        "url": item.get("url")
-                        or f"https://www.youtube.com/watch?v={item.get('id')}",
+                        "url": media_url,
                         "original_index": item.get("playlist_index")
                         or item.get("playlist_autonumber")
                         or len(stream_state["entries"]) + 1,
@@ -441,12 +448,18 @@ class InspectWorker(QThread):
                             entry.get("live_status", "")
                         ).lower() in ("is_live", "is_upcoming"):
                             continue
+                        media_url = resolve_media_entry_url(entry)
+                        if not media_url:
+                            logger.warning(
+                                "Skipping playlist entry without a resolvable webpage URL: %s",
+                                entry.get("id") or video_title,
+                            )
+                            continue
                         entries.append(
                             {
                                 "id": entry.get("id"),
                                 "title": video_title,
-                                "url": entry.get("url")
-                                or f"https://www.youtube.com/watch?v={entry.get('id')}",
+                                "url": media_url,
                                 "original_index": entry.get("playlist_index") or entry_index,
                                 "thumbnail": entry.get("thumbnail"),
                                 "duration": entry.get("duration"),
