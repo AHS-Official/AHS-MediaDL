@@ -4,12 +4,84 @@ import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
-from services.yt_dlp_service import get_ytdlp_cli_args, run_ytdlp_json
+from services.yt_dlp_service import (
+    get_ytdlp_cli_args,
+    get_ytdlp_http_status,
+    get_ytdlp_retry_delay,
+    is_retryable_ytdlp_error,
+    run_ytdlp_json,
+    run_ytdlp_with_retries,
+)
 
 
 class _SettingsStub:
     def get(self, _key, default=None):
         return default
+
+
+class TestYtDlpRetryPolicy(unittest.TestCase):
+    def test_http_status_classification_only_retries_transient_statuses(self):
+        for status in (408, 425, 429, 500, 503, 599):
+            with self.subTest(status=status):
+                error = f"ERROR: HTTP Error {status}: response"
+                self.assertEqual(get_ytdlp_http_status(error), status)
+                self.assertTrue(is_retryable_ytdlp_error(error))
+
+        for status in (400, 401, 403, 404):
+            with self.subTest(status=status):
+                error = f"ERROR: HTTP Error {status}: response"
+                self.assertFalse(is_retryable_ytdlp_error(error))
+
+    def test_rate_limit_backoff_is_bounded_and_progressive(self):
+        error = "HTTP Error 429: Too Many Requests"
+        self.assertEqual(get_ytdlp_retry_delay(error, 1), 5.0)
+        self.assertEqual(get_ytdlp_retry_delay(error, 2), 10.0)
+        self.assertEqual(get_ytdlp_retry_delay(error, 3), 10.0)
+        self.assertEqual(get_ytdlp_retry_delay("connection reset", 1), 3.0)
+
+    def test_transient_operation_retries_then_returns_success(self):
+        operation = Mock(
+            side_effect=[
+                RuntimeError("HTTP Error 503: Service Unavailable"),
+                {"id": "recovered"},
+            ]
+        )
+
+        with patch("services.yt_dlp_service.time.sleep") as sleep:
+            result = run_ytdlp_with_retries(operation)
+
+        self.assertEqual(result, {"id": "recovered"})
+        self.assertEqual(operation.call_count, 2)
+        self.assertEqual(sleep.call_count, 30)
+
+    def test_permanent_http_error_is_not_retried(self):
+        operation = Mock(side_effect=RuntimeError("HTTP Error 403: Forbidden"))
+
+        with patch("services.yt_dlp_service.time.sleep") as sleep:
+            with self.assertRaisesRegex(RuntimeError, "403"):
+                run_ytdlp_with_retries(operation)
+
+        operation.assert_called_once_with()
+        sleep.assert_not_called()
+
+    def test_cancellation_during_backoff_prevents_another_attempt(self):
+        state = {"cancelled": False}
+        operation = Mock(side_effect=RuntimeError("HTTP Error 503: Service Unavailable"))
+
+        def cancel_after_first_wait(_duration):
+            state["cancelled"] = True
+
+        with (
+            patch(
+                "services.yt_dlp_service.time.sleep",
+                side_effect=cancel_after_first_wait,
+            ) as sleep,
+            self.assertRaisesRegex(Exception, "CANCELLED"),
+        ):
+            run_ytdlp_with_retries(operation, cancel_check=lambda: state["cancelled"])
+
+        operation.assert_called_once_with()
+        sleep.assert_called_once()
 
 
 class TestYtDlpRuntimeArguments(unittest.TestCase):
