@@ -1140,6 +1140,8 @@ class DownloadWorker(QThread):
                     validation_error,
                 )
                 self.error_message = str(validation_error)
+                err_msg = self.error_message
+                err_lower = err_msg.lower()
                 has_nonempty_output = False
 
         if has_nonempty_output and is_thumbnail_error:

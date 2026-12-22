@@ -148,6 +148,32 @@ class TestFinalMediaOutputValidation(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "audio codec does not match"):
                     validate_media_output(str(output), "audio")
 
+    def test_valid_m4a_and_opus_outputs_pass(self):
+        fixtures = (
+            ("track.m4a", "mov,mp4,m4a,3gp,3g2,mj2", "aac"),
+            ("track.opus", "ogg", "opus"),
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            for filename, format_name, codec_name in fixtures:
+                with self.subTest(filename=filename):
+                    output = Path(temp_dir) / filename
+                    output.write_bytes(b"fake audio bytes")
+                    probe = {
+                        "format": {"format_name": format_name},
+                        "streams": [
+                            {"codec_type": "audio", "codec_name": codec_name}
+                        ],
+                    }
+                    completed = subprocess.CompletedProcess([], 0, json.dumps(probe), "")
+                    with (
+                        patch(
+                            "core.ffmpeg_handler.get_ffprobe_path",
+                            return_value="/usr/bin/ffprobe",
+                        ),
+                        patch("core.ffmpeg_handler.subprocess.run", return_value=completed),
+                    ):
+                        validate_media_output(str(output), "audio")
+
     def test_valid_mp3_audio_output_passes(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             output = Path(temp_dir) / "track.mp3"
