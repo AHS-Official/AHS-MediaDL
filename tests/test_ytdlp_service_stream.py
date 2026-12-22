@@ -344,7 +344,6 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         self.assertEqual(emitted[0][0], "Recovered result")
         self.assertEqual(emitted[0][1], 42)
 
-
     def test_empty_playlist_uses_legacy_empty_result_fallback(self):
         worker = InspectWorker(
             "https://example.test/empty-playlist",
