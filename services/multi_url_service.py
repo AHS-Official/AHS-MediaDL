@@ -176,7 +176,7 @@ class MultiURLScanService:
                     return
                 try:
                     info = run_ytdlp_with_retries(
-                        lambda: run_ytdlp_json(
+                        lambda url=url: run_ytdlp_json(
                             ["--no-playlist", url],
                             cancel_check=cancel_check,
                             settings=self.settings,
