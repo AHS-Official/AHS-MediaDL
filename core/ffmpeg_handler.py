@@ -195,6 +195,22 @@ def get_media_duration_seconds(file_path: str) -> float:
     return 0.0
 
 
+def _cancellation_requested(cancel_check) -> bool:
+    """Return whether an optional cancellation callback requests cancellation."""
+    return bool(cancel_check is not None and cancel_check())
+
+
+def _raise_if_cancelled(cancel_check) -> None:
+    """Raise the shared worker cancellation marker when cancellation is requested."""
+    if _cancellation_requested(cancel_check):
+        raise RuntimeError("DOWNLOAD_CANCELLED")
+
+
+def _is_cancellation_error(error: Exception, cancel_check=None) -> bool:
+    """Identify cancellation errors even when a helper wrapped the original exception."""
+    return "CANCELLED" in str(error).upper() or _cancellation_requested(cancel_check)
+
+
 def _process_group_exists(pgid: int) -> bool:
     """Return whether a POSIX process group still has members."""
     try:
@@ -299,6 +315,8 @@ def run_with_cancellation(
     """
     Runs a subprocess command in a non-blocking way, checking for cancellation and tracking FFmpeg progress.
     """
+    _raise_if_cancelled(cancel_check)
+
     if "stdout" not in kwargs:
         kwargs["stdout"] = subprocess.DEVNULL
 
@@ -374,6 +392,8 @@ def run_with_cancellation(
                     pass
 
             time.sleep(0.05)
+
+        _raise_if_cancelled(cancel_check)
     finally:
         # Also clean up on unexpected exceptions (for example, a failing
         # cancellation callback or a deleted Qt signal receiver).
@@ -443,6 +463,9 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
                     if res.returncode == 0 and os.path.exists(target_sub_path):
                         os.remove(found_sub)
         except Exception as e:
+            if _is_cancellation_error(e, cancel_check):
+                _remove_incomplete_output(target_sub_path)
+                raise
             logger.error(f"Subtitle renaming/converting failed: {e}")
 
 
@@ -606,6 +629,9 @@ def _process_audio_subtitles(
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
             except Exception as e:
+                if _is_cancellation_error(e, cancel_check):
+                    _remove_incomplete_output(preferred_sub_path)
+                    raise
                 logger.error(f"Audio subtitle conversion failed: {e}")
     return save_path
 
@@ -729,11 +755,9 @@ def _embed_subtitles_to_video(
                     os.remove(temp_output)
                 logger.error(f"Video subtitle embedding failed with exit code {res.returncode}")
         except Exception as e:
-            if os.path.exists(temp_output):
-                try:
-                    os.remove(temp_output)
-                except OSError:
-                    logger.warning("Could not remove temporary subtitle output: %s", temp_output)
+            _remove_incomplete_output(temp_output)
+            if _is_cancellation_error(e, cancel_check):
+                raise
             logger.error(f"Video subtitle embedding exception: {e}")
     else:
         if external_sub_format in ["vtt", "ass"]:
@@ -753,6 +777,9 @@ def _embed_subtitles_to_video(
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
             except Exception as e:
+                if _is_cancellation_error(e, cancel_check):
+                    _remove_incomplete_output(preferred_sub_path)
+                    raise
                 logger.error(f"Video subtitle conversion failed: {e}")
     return save_path
 
@@ -803,6 +830,9 @@ def _convert_subtitle_files(paths, target_format, ffmpeg_path, worker=None, canc
             if result.returncode == 0 and os.path.exists(target_path):
                 os.remove(source_path)
         except Exception as error:
+            _remove_incomplete_output(target_path)
+            if _is_cancellation_error(error, cancel_check):
+                raise
             logger.warning("Subtitle conversion failed for %s: %s", source_path, error)
 
 
@@ -852,8 +882,10 @@ def _embed_selected_subtitles(
         elif os.path.exists(temporary_path):
             os.remove(temporary_path)
     except Exception as error:
-        logger.warning("Could not embed selected subtitles: %s", error)
         _remove_incomplete_output(temporary_path)
+        if _is_cancellation_error(error, cancel_check):
+            raise
+        logger.warning("Could not embed selected subtitles: %s", error)
     return save_path
 
 
@@ -864,9 +896,11 @@ def _process_selected_audio_subtitles(
     target_format = str(target_format or "lrc").lower()
     if target_format == "lrc":
         for source_path in subtitle_paths:
+            _raise_if_cancelled(cancel_check)
             language_suffix = os.path.basename(source_path)[len(os.path.basename(base_path)):]
             target_path = base_path + language_suffix.rsplit(".", 1)[0] + ".lrc"
             if convert_to_lrc(source_path, target_path) and os.path.exists(source_path):
+                _raise_if_cancelled(cancel_check)
                 os.remove(source_path)
         return
     _convert_subtitle_files(
@@ -888,6 +922,7 @@ def process_download_post_processing(
     يقوم بمعالجة ودمج ملفات الترجمة وتحويل الصيغ للصوت والفيديو باستخدام FFmpeg بعد اكتمال التنزيل.
     يقوم بتحديث واجهة المستخدم عبر إرسال إشارات الحالة من خلال الـ worker الممرر.
     """
+    _raise_if_cancelled(cancel_check)
     if worker:
         if hasattr(worker, "set_download_state"):
             worker.set_download_state("processing")
@@ -899,6 +934,7 @@ def process_download_post_processing(
 
     if sub_lang:
         _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_check)
+        _raise_if_cancelled(cancel_check)
         if worker:
             if os.path.exists(target_sub_path):
                 worker.subtitle_status = "downloaded"
@@ -997,6 +1033,7 @@ def process_download_post_processing(
                 cancel_check,
             )
 
+    _raise_if_cancelled(cancel_check)
     if format_code.startswith("audio:") and embed_audio_lyrics:
         from pathlib import Path
 
@@ -1036,6 +1073,7 @@ def process_download_post_processing(
             except Exception:
                 logger.exception("Failed to embed subtitle lyrics into audio file: %s", save_path)
 
+    _raise_if_cancelled(cancel_check)
     validate_media_output(
         save_path,
         "audio" if str(format_code).startswith("audio:") else "video",

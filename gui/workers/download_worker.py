@@ -405,7 +405,11 @@ class DownloadWorker(QThread):
             self.status_signal.emit(tr("status_inspecting_subs"))
             subtitles_dict = {}
             try:
-                info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
+                info = run_ytdlp_json(
+                    ["--flat-playlist", self.url],
+                    cancel_check=lambda: self.is_cancelled,
+                    settings=self.settings,
+                )
                 if info.get("_type") == "playlist":
                     entries = info.get("entries")
                     if entries:
@@ -421,6 +425,8 @@ class DownloadWorker(QThread):
                     ):
                         subtitles_dict[language] = {"type": "Auto", "code": language}
             except Exception as error:
+                if self._is_cancellation_error(error):
+                    raise Exception("DOWNLOAD_CANCELLED") from error
                 logger.warning("Could not inspect playlist subtitles for %s: %s", self.url, error)
 
             from utils.subtitles import resolve_preferred_subtitle_tracks
@@ -477,7 +483,11 @@ class DownloadWorker(QThread):
         subtitles_dict = {}
 
         try:
-            info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
+            info = run_ytdlp_json(
+                    ["--flat-playlist", self.url],
+                    cancel_check=lambda: self.is_cancelled,
+                    settings=self.settings,
+                )
             if info.get("_type") == "playlist":
                 entries = info.get("entries")
                 if entries and len(entries) > 0:
@@ -493,8 +503,9 @@ class DownloadWorker(QThread):
                     if "live_chat" not in lang.lower() and "chat" not in lang.lower():
                         if lang not in subtitles_dict:
                             subtitles_dict[lang] = {"type": "Auto", "code": lang}
-        except Exception:
-            pass
+        except Exception as error:
+            if self._is_cancellation_error(error):
+                raise Exception("DOWNLOAD_CANCELLED") from error
 
         chosen_sub_lang, chosen_sub_type = resolve_best_subtitle(
             subtitles_dict, primary_sub_lang, secondary_sub_lang, fallback_enabled
@@ -812,7 +823,7 @@ class DownloadWorker(QThread):
             startupinfo.wShowWindow = subprocess.SW_HIDE
             creationflags = subprocess.CREATE_NO_WINDOW
 
-        self.proc = subprocess.Popen(
+        process = subprocess.Popen(
             full_cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -823,16 +834,18 @@ class DownloadWorker(QThread):
             creationflags=creationflags,
             start_new_session=(os.name == "posix"),
         )
+        self.proc = process
 
         line_queue = queue.Queue()
 
         def _reader_thread():
             try:
-                for line in iter(self.proc.stdout.readline, ""):
-                    if line:
-                        line_queue.put(line)
-                    else:
-                        break
+                if process.stdout is not None:
+                    for line in iter(process.stdout.readline, ""):
+                        if line:
+                            line_queue.put(line)
+                        else:
+                            break
             except Exception:
                 pass
             finally:
@@ -842,54 +855,74 @@ class DownloadWorker(QThread):
         reader.start()
 
         error_lines = []
+        process_finished = False
+        try:
+            while True:
+                if self.is_cancelled:
+                    self._kill_proc()
+                    raise Exception("DOWNLOAD_CANCELLED")
 
-        while True:
+                if self.is_paused:
+                    self._suspend_proc()
+                    while self.is_paused:
+                        if self.is_cancelled:
+                            self._resume_proc()
+                            self._kill_proc()
+                            raise Exception("DOWNLOAD_CANCELLED")
+                        time.sleep(0.2)
+                    self._resume_proc()
+
+                try:
+                    line = line_queue.get(timeout=0.5)
+                except queue.Empty:
+                    continue
+
+                if line is None:
+                    break
+
+                line_str = line.strip()
+                if not line_str:
+                    continue
+
+                if line_str.startswith("__AHS_FILEPATH__"):
+                    final_path = line_str[len("__AHS_FILEPATH__"):].strip()
+                    if final_path:
+                        self.save_path = final_path
+                    continue
+
+                if "ERROR:" in line_str or "Error:" in line_str:
+                    error_lines.append(line_str)
+
+                if line_str.startswith("download-progress:"):
+                    self._parse_progress_line(line_str)
+
+            rc = process.wait()
+            process_finished = True
             if self.is_cancelled:
-                self._kill_proc()
                 raise Exception("DOWNLOAD_CANCELLED")
+            if rc != 0:
+                err_summary = (
+                    "\n".join(error_lines)
+                    if error_lines
+                    else f"Download failed with exit code {rc}"
+                )
+                raise Exception(err_summary)
+        finally:
+            if not process_finished and process.poll() is None:
+                self._kill_proc()
 
-            if self.is_paused:
-                self._suspend_proc()
-                while self.is_paused:
-                    if self.is_cancelled:
-                        self._resume_proc()
-                        self._kill_proc()
-                        raise Exception("DOWNLOAD_CANCELLED")
-                    time.sleep(0.2)
-                self._resume_proc()
+            reader.join(timeout=1.0)
+            if reader.is_alive() and process.stdout is not None:
+                try:
+                    process.stdout.close()
+                except Exception:
+                    pass
+                reader.join(timeout=0.5)
 
-            try:
-                line = line_queue.get(timeout=0.5)
-            except queue.Empty:
-                continue
-
-            if line is None:
-                break
-
-            line_str = line.strip()
-            if not line_str:
-                continue
-
-            if line_str.startswith("__AHS_FILEPATH__"):
-                final_path = line_str[len("__AHS_FILEPATH__"):].strip()
-                if final_path:
-                    self.save_path = final_path
-                continue
-
-            if "ERROR:" in line_str or "Error:" in line_str:
-                error_lines.append(line_str)
-
-            if line_str.startswith("download-progress:"):
-                self._parse_progress_line(line_str)
-
-        rc = self.proc.wait()
-        if self.is_cancelled:
-            raise Exception("DOWNLOAD_CANCELLED")
-        if rc != 0:
-            err_summary = (
-                "\n".join(error_lines) if error_lines else f"Download failed with exit code {rc}"
-            )
-            raise Exception(err_summary)
+            if process.stdout is not None and not process.stdout.closed:
+                process.stdout.close()
+            if self.proc is process:
+                self.proc = None
 
     def _finalize_download(self):
         """Post-process the downloaded file (subtitles, merging) and emit completion signals."""
@@ -919,19 +952,40 @@ class DownloadWorker(QThread):
             return
         self.cleanup_files()
 
+    def _is_cancellation_error(self, error):
+        """Return whether an exception represents this worker's cancellation."""
+        return self.is_cancelled or "CANCELLED" in str(error).upper()
+
+    def _raise_if_cancelled(self):
+        """Abort the current worker operation as soon as cancellation is requested."""
+        if self.is_cancelled:
+            raise Exception("DOWNLOAD_CANCELLED")
+
+    def _finish_cancellation(self):
+        """Publish cancellation and apply the configured partial-file policy."""
+        self.set_download_state(DownloadState.CANCELLED)
+        self.status_signal.emit(tr("status_cancelled"))
+        self._cleanup_after_cancellation()
+
     def _load_thumbnail_if_needed(self):
         """Load a card thumbnail from known metadata, extracting it only as a fallback."""
         if not getattr(self, "needs_thumbnail", False):
             return
 
         try:
+            self._raise_if_cancelled()
             thumbnail_url = (self.thumbnail_url or "").strip()
             info = None
             if not thumbnail_url:
                 # Older call sites and restored downloads may not have retained metadata.
-                info = run_ytdlp_json(["--flat-playlist", self.url], settings=self.settings)
+                info = run_ytdlp_json(
+                    ["--flat-playlist", self.url],
+                    cancel_check=lambda: self.is_cancelled,
+                    settings=self.settings,
+                )
                 thumbnail_url = (info.get("thumbnail") or "").strip()
 
+            self._raise_if_cancelled()
             if not thumbnail_url:
                 return
 
@@ -944,16 +998,29 @@ class DownloadWorker(QThread):
                 thumbnail_url = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
 
             req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
+            image_chunks = []
             with urllib.request.urlopen(req, timeout=5) as response:
-                image_data = response.read()
+                while True:
+                    self._raise_if_cancelled()
+                    chunk = response.read(64 * 1024)
+                    if not chunk:
+                        break
+                    image_chunks.append(chunk)
+
+            self._raise_if_cancelled()
+            image_data = b"".join(image_chunks)
             if image_data:
                 self.thumb_loaded_signal.emit(image_data)
         except Exception as e:
+            if self._is_cancellation_error(e):
+                raise Exception("DOWNLOAD_CANCELLED") from e
             logger.warning(f"Lazy thumbnail download failed: {e}")
 
     def _execute_download(self, cli_args, video_title):
         try:
+            self._raise_if_cancelled()
             self._load_thumbnail_if_needed()
+            self._raise_if_cancelled()
             self.set_download_state(DownloadState.STARTING)
             self.status_signal.emit(tr("status_starting"))
 
@@ -997,10 +1064,8 @@ class DownloadWorker(QThread):
         except Exception as e:
             raw_err = str(e)
             err_msg = self.clean_ansi(raw_err)
-            if raw_err == "DOWNLOAD_CANCELLED" or err_msg == "DOWNLOAD_CANCELLED":
-                self.set_download_state(DownloadState.CANCELLED)
-                self.status_signal.emit(tr("status_cancelled"))
-                self._cleanup_after_cancellation()
+            if self._is_cancellation_error(e):
+                self._finish_cancellation()
             elif self.sub_lang and (
                 "subtitle" in err_msg.lower() or "subtitles" in err_msg.lower()
             ):
@@ -1020,7 +1085,10 @@ class DownloadWorker(QThread):
                 except Exception as retry_e:
                     retry_raw_err = str(retry_e)
                     retry_err_msg = self.clean_ansi(retry_raw_err)
-                    self._handle_download_error(retry_raw_err, retry_err_msg)
+                    if self._is_cancellation_error(retry_e):
+                        self._finish_cancellation()
+                    else:
+                        self._handle_download_error(retry_raw_err, retry_err_msg)
 
             elif not getattr(self, "already_tried_fallback", False):
                 err_lower = err_msg.lower()
@@ -1067,20 +1135,28 @@ class DownloadWorker(QThread):
                     except Exception as retry_e:
                         retry_raw_err = str(retry_e)
                         retry_err_msg = self.clean_ansi(retry_raw_err)
-                        self._handle_download_error(retry_raw_err, retry_err_msg)
+                        if self._is_cancellation_error(retry_e):
+                            self._finish_cancellation()
+                        else:
+                            self._handle_download_error(retry_raw_err, retry_err_msg)
             else:
                 self._handle_download_error(raw_err, err_msg)
 
     def run(self):
         video_title = os.path.splitext(os.path.basename(self.save_path))[0]
         try:
+            self._raise_if_cancelled()
             self._resolve_subtitles(video_title)
+            self._raise_if_cancelled()
             base_path, _ = os.path.splitext(self.save_path)
             cli_args = self._build_cli_args(base_path)
         except Exception as e:
             raw_err = str(e)
             err_msg = self.clean_ansi(raw_err)
-            self._handle_download_error(raw_err, err_msg)
+            if self._is_cancellation_error(e):
+                self._finish_cancellation()
+            else:
+                self._handle_download_error(raw_err, err_msg)
             return
         self._execute_download(cli_args, video_title)
 

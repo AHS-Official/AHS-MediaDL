@@ -1,12 +1,18 @@
 import io
 import os
 import signal
+import tempfile
 import threading
 import unittest
 from unittest.mock import Mock, call, patch
 
 try:
     from core.ffmpeg_handler import (
+        _convert_subtitle_files,
+        _embed_selected_subtitles,
+        _embed_subtitles_to_video,
+        _handle_subtitles_rename,
+        _process_audio_subtitles,
         _terminate_process_tree,
         run_with_cancellation,
     )
@@ -127,6 +133,140 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
 
         self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.process.wait.assert_called()
+
+
+@unittest.skipUnless(FFMPEG_HANDLER_AVAILABLE, "The FFmpeg handler is required")
+class TestFFmpegCancellationPropagation(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.base_path = os.path.join(self.directory.name, "sample")
+        self.video_path = self.base_path + ".mp4"
+        self.subtitle_path = self.base_path + ".srt"
+        with open(self.video_path, "wb") as video:
+            video.write(b"video")
+        with open(self.subtitle_path, "w", encoding="utf-8") as subtitle:
+            subtitle.write("1\\n00:00:01,000 --> 00:00:02,000\\nText\\n")
+
+    def tearDown(self):
+        self.directory.cleanup()
+
+    @staticmethod
+    def _raise_cancelled(*_args, **_kwargs):
+        raise RuntimeError("DOWNLOAD_CANCELLED")
+
+    def test_run_with_cancellation_does_not_spawn_when_already_cancelled(self):
+        with patch("core.ffmpeg_handler.subprocess.Popen") as popen:
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                run_with_cancellation(
+                    ["/usr/bin/ffmpeg", "-version"],
+                    cancel_check=lambda: True,
+                )
+
+        popen.assert_not_called()
+
+    def test_subtitle_rename_does_not_swallow_cancellation(self):
+        source_path = self.base_path + ".fr.vtt"
+        with open(source_path, "w", encoding="utf-8") as source:
+            source.write("WEBVTT\\n")
+
+        with patch(
+            "core.ffmpeg_handler.run_with_cancellation",
+            side_effect=self._raise_cancelled,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                _handle_subtitles_rename(
+                    self.base_path,
+                    self.base_path + ".srt",
+                    "ffmpeg",
+                    cancel_check=lambda: True,
+                )
+
+        self.assertTrue(os.path.isfile(source_path))
+        self.assertFalse(os.path.exists(self.base_path + ".srt"))
+
+    def test_audio_subtitle_conversion_does_not_swallow_cancellation(self):
+        with patch(
+            "core.ffmpeg_handler.get_media_duration_seconds",
+            return_value=10.0,
+        ), patch(
+            "core.ffmpeg_handler.run_with_cancellation",
+            side_effect=self._raise_cancelled,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                _process_audio_subtitles(
+                    None,
+                    self.base_path,
+                    self.base_path + ".mp3",
+                    self.subtitle_path,
+                    "vtt",
+                    "ffmpeg",
+                    cancel_check=lambda: True,
+                )
+
+        self.assertTrue(os.path.isfile(self.subtitle_path))
+        self.assertFalse(os.path.exists(self.base_path + ".vtt"))
+
+    def test_video_subtitle_embedding_does_not_swallow_cancellation(self):
+        with patch(
+            "core.ffmpeg_handler.get_media_duration_seconds",
+            return_value=10.0,
+        ), patch(
+            "core.ffmpeg_handler.run_with_cancellation",
+            side_effect=self._raise_cancelled,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                _embed_subtitles_to_video(
+                    None,
+                    self.base_path,
+                    self.video_path,
+                    self.subtitle_path,
+                    True,
+                    False,
+                    "srt",
+                    "ffmpeg",
+                    cancel_check=lambda: True,
+                )
+
+        self.assertTrue(os.path.isfile(self.video_path))
+        self.assertTrue(os.path.isfile(self.subtitle_path))
+        self.assertFalse(os.path.exists(self.video_path + ".temp.mp4"))
+
+    def test_external_subtitle_conversion_does_not_swallow_cancellation(self):
+        with patch(
+            "core.ffmpeg_handler.run_with_cancellation",
+            side_effect=self._raise_cancelled,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                _convert_subtitle_files(
+                    [self.subtitle_path],
+                    "vtt",
+                    "ffmpeg",
+                    cancel_check=lambda: True,
+                )
+
+        self.assertTrue(os.path.isfile(self.subtitle_path))
+        self.assertFalse(os.path.exists(self.base_path + ".vtt"))
+
+    def test_selected_subtitle_embedding_does_not_swallow_cancellation(self):
+        with patch(
+            "core.ffmpeg_handler.get_media_duration_seconds",
+            return_value=10.0,
+        ), patch(
+            "core.ffmpeg_handler.run_with_cancellation",
+            side_effect=self._raise_cancelled,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "DOWNLOAD_CANCELLED"):
+                _embed_selected_subtitles(
+                    None,
+                    self.video_path,
+                    [self.subtitle_path],
+                    "ffmpeg",
+                    cancel_check=lambda: True,
+                )
+
+        self.assertTrue(os.path.isfile(self.video_path))
+        self.assertTrue(os.path.isfile(self.subtitle_path))
+        self.assertFalse(os.path.exists(self.video_path + ".temp.mp4"))
 
 
 if __name__ == "__main__":

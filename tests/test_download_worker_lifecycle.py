@@ -70,6 +70,70 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported download state"):
             self.worker.set_download_state("not-a-real-state")
 
+    def test_playlist_subtitle_inspection_passes_cancel_check_and_stops_worker(self):
+        self.worker.is_playlist_sub = True
+        self.worker.download_options = {
+            "playlist_subtitle_policy": {"enabled": True},
+        }
+        self.worker._cleanup_after_cancellation = Mock()
+        execute_download = Mock()
+        self.worker._execute_download = execute_download
+
+        def cancel_during_inspection(*_args, cancel_check=None, **_kwargs):
+            self.assertIsNotNone(cancel_check)
+            self.assertFalse(cancel_check())
+            self.worker.is_cancelled = True
+            self.assertTrue(cancel_check())
+            raise Exception("CANCELLED")
+
+        with patch(
+            "gui.workers.download_worker.run_ytdlp_json",
+            side_effect=cancel_during_inspection,
+        ) as run_json:
+            self.worker.run()
+
+        self.assertTrue(callable(run_json.call_args.kwargs["cancel_check"]))
+        execute_download.assert_not_called()
+        self.worker._cleanup_after_cancellation.assert_called_once_with()
+        self.assertEqual(self.worker.download_state, DownloadState.CANCELLED)
+
+    def test_legacy_playlist_subtitle_inspection_propagates_cancellation(self):
+        self.worker.is_playlist_sub = True
+        self.worker._cleanup_after_cancellation = Mock()
+
+        def cancel_during_inspection(*_args, cancel_check=None, **_kwargs):
+            self.worker.is_cancelled = True
+            self.assertTrue(cancel_check())
+            raise Exception("CANCELLED")
+
+        with patch(
+            "gui.workers.download_worker.run_ytdlp_json",
+            side_effect=cancel_during_inspection,
+        ):
+            with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
+                self.worker._resolve_subtitles("Example")
+
+    def test_thumbnail_metadata_lookup_propagates_cancellation(self):
+        self.worker.needs_thumbnail = True
+        self.worker.thumbnail_url = None
+
+        def cancel_metadata_lookup(*_args, cancel_check=None, **_kwargs):
+            self.worker.is_cancelled = True
+            self.assertTrue(cancel_check())
+            raise Exception("CANCELLED")
+
+        with patch(
+            "gui.workers.download_worker.run_ytdlp_json",
+            side_effect=cancel_metadata_lookup,
+        ) as run_json, patch(
+            "gui.workers.download_worker.urllib.request.urlopen"
+        ) as urlopen:
+            with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
+                self.worker._load_thumbnail_if_needed()
+
+        self.assertTrue(callable(run_json.call_args.kwargs["cancel_check"]))
+        urlopen.assert_not_called()
+
     @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
     @patch("gui.workers.download_worker.subprocess.Popen")
     def test_process_streams_progress_and_uses_an_isolated_posix_session(self, popen, _get_binary):
