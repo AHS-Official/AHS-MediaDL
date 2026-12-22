@@ -15,7 +15,6 @@ from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
 
-
 T = TypeVar("T")
 
 YTDLP_NETWORK_ERROR_MARKERS = (
