@@ -41,6 +41,39 @@ class TestSingleInspectRunnableCancellation(unittest.TestCase):
         )
         callback.assert_called_once_with(3, "video-1", "Example", "https://example.test/video", 42)
 
+    def test_single_inspection_retries_transient_network_failure(self):
+        callback = Mock()
+        settings = _SettingsStub()
+        info = {"id": "recovered", "title": "Recovered video", "duration": 42}
+
+        with (
+            patch(
+                "gui.workers.yt_dlp_workers.run_ytdlp_json",
+                side_effect=[
+                    RuntimeError("HTTP Error 503: Service Unavailable"),
+                    info,
+                ],
+            ) as run_json,
+            patch("services.yt_dlp_service.time.sleep"),
+        ):
+            runnable = SingleInspectRunnable(
+                4,
+                "https://example.test/video",
+                callback,
+                lambda: False,
+                settings=settings,
+            )
+            runnable.run()
+
+        self.assertEqual(run_json.call_count, 2)
+        callback.assert_called_once_with(
+            4,
+            "recovered",
+            "Recovered video",
+            "https://example.test/video",
+            42,
+        )
+
     def test_pre_cancelled_runnable_does_not_start_ytdlp(self):
         callback = Mock()
         with patch("gui.workers.yt_dlp_workers.run_ytdlp_json") as run_json:
