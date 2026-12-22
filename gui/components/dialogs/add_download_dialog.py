@@ -1,7 +1,5 @@
 """Standalone workflow for inspecting URLs and preparing media downloads."""
 
-import re
-
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
@@ -25,6 +23,11 @@ from gui.components.dialogs.advanced_download_dialogs import (
 from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
+from utils.media_urls import (
+    get_youtube_video_playlist_ids,
+    youtube_playlist_url,
+    youtube_video_url,
+)
 
 
 class AddDownloadDialog(QDialog):
@@ -152,9 +155,10 @@ class AddDownloadDialog(QDialog):
 
     @staticmethod
     def _prepare_single_url(url, parent):
-        """Normalize the single-video/playlist choice before handing it to yt-dlp."""
+        """Resolve a YouTube video-plus-playlist URL before passing it to yt-dlp."""
         url = str(url or "").strip()
-        if "watch?v=" in url and "list=" in url:
+        video_id, playlist_id = get_youtube_video_playlist_ids(url)
+        if video_id and playlist_id:
             box = QMessageBox(parent)
             box.setWindowTitle(tr("playlist_detected_title"))
             box.setText(tr("playlist_detected_msg"))
@@ -167,17 +171,10 @@ class AddDownloadDialog(QDialog):
             box.addButton(tr("msg_cancel"), QMessageBox.ButtonRole.RejectRole)
             box.exec()
             if box.clickedButton() == video_button:
-                url = re.sub(r"&list=[^&]+", "", url).split("&")[0]
-            elif box.clickedButton() == playlist_button:
-                match = re.search(r"list=([^&]+)", url)
-                if match and match.group(1).startswith(("PL", "OL", "UL", "UU")):
-                    url = f"https://www.youtube.com/playlist?list={match.group(1)}"
-            else:
-                return None
-        elif "youtu.be" in url or "shorts" in url:
-            url = url.split("?")[0]
-        elif "watch?v=" in url:
-            url = url.split("&")[0]
+                return youtube_video_url(url)
+            if box.clickedButton() == playlist_button:
+                return youtube_playlist_url(url)
+            return None
         return url
 
     def _on_submit(self, urls, options):
