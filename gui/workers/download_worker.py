@@ -484,10 +484,10 @@ class DownloadWorker(QThread):
 
         try:
             info = run_ytdlp_json(
-                    ["--flat-playlist", self.url],
-                    cancel_check=lambda: self.is_cancelled,
-                    settings=self.settings,
-                )
+                ["--flat-playlist", self.url],
+                cancel_check=lambda: self.is_cancelled,
+                settings=self.settings,
+            )
             if info.get("_type") == "playlist":
                 entries = info.get("entries")
                 if entries and len(entries) > 0:

@@ -433,6 +433,7 @@ def is_ffmpeg_available():
 
 
 def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_check=None):
+    _raise_if_cancelled(cancel_check)
     found_sub = None
     folder, base_name = os.path.split(base_path)
     target_prefix = base_name + "."
@@ -451,6 +452,7 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
             logger.error(f"Error listing directory for subtitles: {e}")
 
     if found_sub:
+        _raise_if_cancelled(cancel_check)
         try:
             if found_sub != target_sub_path:
                 if os.path.exists(target_sub_path):
@@ -472,6 +474,7 @@ def _handle_subtitles_rename(base_path, target_sub_path, ffmpeg_path, cancel_che
 def _convert_and_extract_audio(
     worker, base_path, save_path, audio_container, ffmpeg_path, cancel_check=None
 ):
+    _raise_if_cancelled(cancel_check)
     candidate_extensions = (".m4a", ".mp3", ".mka", ".aac", ".webm", ".ogg", ".wav", ".opus")
     actual_downloaded_file = next(
         (
@@ -511,6 +514,7 @@ def _convert_and_extract_audio(
 
     if is_same_format:
         validate_media_output(actual_downloaded_file, "audio")
+        _raise_if_cancelled(cancel_check)
         os.replace(actual_downloaded_file, final_audio_path)
         return final_audio_path
 
@@ -561,6 +565,7 @@ def _convert_and_extract_audio(
             _remove_incomplete_output(temporary_audio_path)
             return False
 
+        _raise_if_cancelled(cancel_check)
         try:
             _replace_validated_output(temporary_audio_path, final_audio_path, "audio")
         except Exception:
@@ -601,6 +606,7 @@ def _convert_and_extract_audio(
 def _process_audio_subtitles(
     worker, base_path, save_path, target_sub_path, audio_sub_format, ffmpeg_path, cancel_check=None
 ):
+    _raise_if_cancelled(cancel_check)
     total_dur = get_media_duration_seconds(save_path)
     status_prefix = tr("status_processing")
 
@@ -610,6 +616,7 @@ def _process_audio_subtitles(
                 worker.status_signal.emit(status_prefix)
             lrc_path = base_path + ".lrc"
             if convert_to_lrc(target_sub_path, lrc_path):
+                _raise_if_cancelled(cancel_check)
                 if os.path.exists(target_sub_path):
                     os.remove(target_sub_path)
         elif audio_sub_format in ["vtt", "ass"]:
@@ -626,6 +633,7 @@ def _process_audio_subtitles(
                     total_duration=total_dur,
                 )
                 if res.returncode == 0 and os.path.exists(preferred_sub_path):
+                    _raise_if_cancelled(cancel_check)
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
             except Exception as e:
@@ -637,6 +645,7 @@ def _process_audio_subtitles(
 
 
 def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_check=None):
+    _raise_if_cancelled(cancel_check)
     if os.path.isfile(save_path) and os.path.getsize(save_path) > 0:
         return save_path
 
@@ -675,6 +684,7 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
             raise
         raise RuntimeError(f"Video container conversion failed: {error}") from error
 
+    _raise_if_cancelled(cancel_check)
     if result.returncode != 0 or not os.path.isfile(save_path) or os.path.getsize(save_path) <= 0:
         _remove_incomplete_output(save_path)
         raise RuntimeError(
@@ -708,6 +718,7 @@ def _embed_subtitles_to_video(
     ffmpeg_path,
     cancel_check=None,
 ):
+    _raise_if_cancelled(cancel_check)
     total_dur = get_media_duration_seconds(save_path)
     status_prefix = tr("status_processing")
     if embed_subtitles:
@@ -747,6 +758,7 @@ def _embed_subtitles_to_video(
                 total_duration=total_dur,
             )
             if res.returncode == 0 and os.path.isfile(temp_output) and os.path.getsize(temp_output) > 0:
+                _raise_if_cancelled(cancel_check)
                 _replace_validated_output(temp_output, save_path, "video")
                 if os.path.exists(target_sub_path):
                     os.remove(target_sub_path)
@@ -774,6 +786,7 @@ def _embed_subtitles_to_video(
                     total_duration=total_dur,
                 )
                 if res.returncode == 0 and os.path.exists(preferred_sub_path):
+                    _raise_if_cancelled(cancel_check)
                     if os.path.exists(target_sub_path):
                         os.remove(target_sub_path)
             except Exception as e:
@@ -816,6 +829,7 @@ def _convert_subtitle_files(paths, target_format, ffmpeg_path, worker=None, canc
     if target_format not in {"srt", "vtt", "ass"}:
         target_format = "srt"
     for source_path in paths:
+        _raise_if_cancelled(cancel_check)
         source_ext = os.path.splitext(source_path)[1].lower().lstrip(".")
         if source_ext == target_format:
             continue
@@ -828,6 +842,7 @@ def _convert_subtitle_files(paths, target_format, ffmpeg_path, worker=None, canc
                 cancel_check=cancel_check,
             )
             if result.returncode == 0 and os.path.exists(target_path):
+                _raise_if_cancelled(cancel_check)
                 os.remove(source_path)
         except Exception as error:
             _remove_incomplete_output(target_path)
@@ -840,6 +855,7 @@ def _embed_selected_subtitles(
     worker, save_path, subtitle_paths, ffmpeg_path, autoplay_subtitles=False, cancel_check=None
 ):
     """Embed all selected subtitle files into one video container."""
+    _raise_if_cancelled(cancel_check)
     if not subtitle_paths or not os.path.exists(save_path):
         return save_path
 
@@ -875,7 +891,9 @@ def _embed_selected_subtitles(
             and os.path.isfile(temporary_path)
             and os.path.getsize(temporary_path) > 0
         ):
+            _raise_if_cancelled(cancel_check)
             _replace_validated_output(temporary_path, save_path, "video")
+            _raise_if_cancelled(cancel_check)
             for subtitle_path in subtitle_paths:
                 if os.path.exists(subtitle_path):
                     os.remove(subtitle_path)

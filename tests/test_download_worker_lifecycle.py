@@ -3,7 +3,7 @@
 import io
 import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -134,6 +134,25 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertTrue(callable(run_json.call_args.kwargs["cancel_check"]))
         urlopen.assert_not_called()
 
+    def test_thumbnail_response_read_stops_before_emitting_after_cancellation(self):
+        self.worker.needs_thumbnail = True
+        self.worker.thumbnail_url = "https://example.test/thumbnail.jpg"
+        response = MagicMock()
+
+        def cancel_after_chunk(_size):
+            self.worker.is_cancelled = True
+            return b"image-data"
+
+        response.read.side_effect = cancel_after_chunk
+        with patch(
+            "gui.workers.download_worker.urllib.request.urlopen",
+            return_value=response,
+        ), patch.object(self.worker.thumb_loaded_signal, "emit") as emit:
+            with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
+                self.worker._load_thumbnail_if_needed()
+
+        emit.assert_not_called()
+
     @patch("gui.workers.download_worker.BinaryManager.get_binary_path", return_value="/fake/yt-dlp")
     @patch("gui.workers.download_worker.subprocess.Popen")
     def test_process_streams_progress_and_uses_an_isolated_posix_session(self, popen, _get_binary):
@@ -151,6 +170,8 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
             "download-progress:50%|1MiB/s|00:10|500B|1kB|downloading|video.mp4"
         )
         process.wait.assert_called_once_with()
+        self.assertIsNone(self.worker.proc)
+        self.assertTrue(process.stdout.closed)
         if os.name == "posix":
             self.assertTrue(popen.call_args.kwargs["start_new_session"])
 

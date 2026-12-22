@@ -178,7 +178,7 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
                     self.base_path,
                     self.base_path + ".srt",
                     "ffmpeg",
-                    cancel_check=lambda: True,
+                    cancel_check=lambda: False,
                 )
 
         self.assertTrue(os.path.isfile(source_path))
@@ -200,7 +200,7 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
                     self.subtitle_path,
                     "vtt",
                     "ffmpeg",
-                    cancel_check=lambda: True,
+                    cancel_check=lambda: False,
                 )
 
         self.assertTrue(os.path.isfile(self.subtitle_path))
@@ -224,7 +224,7 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
                     False,
                     "srt",
                     "ffmpeg",
-                    cancel_check=lambda: True,
+                    cancel_check=lambda: False,
                 )
 
         self.assertTrue(os.path.isfile(self.video_path))
@@ -241,7 +241,7 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
                     [self.subtitle_path],
                     "vtt",
                     "ffmpeg",
-                    cancel_check=lambda: True,
+                    cancel_check=lambda: False,
                 )
 
         self.assertTrue(os.path.isfile(self.subtitle_path))
@@ -261,7 +261,7 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
                     self.video_path,
                     [self.subtitle_path],
                     "ffmpeg",
-                    cancel_check=lambda: True,
+                    cancel_check=lambda: False,
                 )
 
         self.assertTrue(os.path.isfile(self.video_path))
