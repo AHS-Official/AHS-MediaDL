@@ -1,6 +1,6 @@
 """Tests for independent multi-URL inspection and platform grouping."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from services.multi_url_service import (
     MultiURLScanService,
@@ -72,6 +72,53 @@ def test_scan_many_fetches_full_metadata_and_preserves_input_order():
     assert [item.platform_key for item in results] == ["youtube", "vimeo", "youtube"]
     assert all(call.args[0][0] == "--no-playlist" for call in scan.call_args_list)
     assert len(scan.call_args_list) == 3
+
+
+def test_scan_many_retries_transient_failure_for_only_the_affected_url():
+    urls = [
+        "https://youtube.com/watch?v=first",
+        "https://youtube.com/watch?v=flaky",
+    ]
+    attempts = {}
+
+    def fake_scan(args, cancel_check=None, *, settings):
+        url = args[-1]
+        attempts[url] = attempts.get(url, 0) + 1
+        if url.endswith("flaky") and attempts[url] == 1:
+            raise RuntimeError("HTTP Error 503: Service Unavailable")
+        return {
+            "id": url.rsplit("=", 1)[-1],
+            "title": url,
+            "formats": [{"format_id": "18"}],
+        }
+
+    with (
+        patch("services.multi_url_service.run_ytdlp_json", side_effect=fake_scan),
+        patch("services.yt_dlp_service.time.sleep"),
+    ):
+        results = MultiURLScanService(SettingsStub()).scan_many(urls)
+
+    assert [item.success for item in results] == [True, True]
+    assert attempts[urls[0]] == 1
+    assert attempts[urls[1]] == 2
+    assert [item.index for item in results] == [0, 1]
+
+
+def test_scan_many_does_not_retry_permanent_http_errors():
+    url = "https://youtube.com/watch?v=forbidden"
+    scan = Mock(side_effect=RuntimeError("HTTP Error 403: Forbidden"))
+
+    with (
+        patch("services.multi_url_service.run_ytdlp_json", scan),
+        patch("services.yt_dlp_service.time.sleep") as sleep,
+    ):
+        results = MultiURLScanService(SettingsStub()).scan_many([url])
+
+    assert len(results) == 1
+    assert results[0].success is False
+    assert "403" in results[0].error
+    scan.assert_called_once()
+    sleep.assert_not_called()
 
 
 def test_scan_many_keeps_per_url_errors_without_failing_the_batch():
