@@ -68,6 +68,38 @@ class TestVideoContainerConversion(unittest.TestCase):
             self.assertTrue(source.is_file())
             self.assertFalse(target.exists())
 
+    def test_invalid_remux_output_is_removed_and_original_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            base = Path(temp_dir) / "clip"
+            source = Path(f"{base}.webm")
+            target = Path(f"{base}.mp4")
+            source.write_bytes(b"original webm")
+
+            def remux(*_args, **_kwargs):
+                target.write_bytes(b"invalid mp4 output")
+                return subprocess.CompletedProcess([], 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=10.0),
+                patch(
+                    "core.ffmpeg_handler.run_with_cancellation",
+                    side_effect=remux,
+                ),
+                patch(
+                    "core.ffmpeg_handler.validate_media_output",
+                    side_effect=RuntimeError("invalid container"),
+                ),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "failed validation"):
+                    _convert_video_container(
+                        None, str(base), str(target), "/usr/bin/ffmpeg"
+                    )
+
+            self.assertTrue(source.exists())
+            self.assertEqual(source.read_bytes(), b"original webm")
+            self.assertFalse(target.exists())
+
+
     def test_successful_remux_removes_source_only_after_output_exists(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             base = Path(temp_dir) / "clip"
@@ -186,7 +218,7 @@ class TestSubtitleEmbeddingSafety(unittest.TestCase):
             subtitle = Path(temp_dir) / "clip.srt"
             temporary = Path(f"{video}.temp.mp4")
             video.write_bytes(b"original valid video")
-            subtitle.write_text("1\\n00:00:01,000 --> 00:00:02,000\\nText\\n", encoding="utf-8")
+            subtitle.write_text("1\n00:00:01,000 --> 00:00:02,000\nText\n", encoding="utf-8")
 
             def embed(command, **_kwargs):
                 Path(command[-1]).write_bytes(b"corrupt embedded video")
