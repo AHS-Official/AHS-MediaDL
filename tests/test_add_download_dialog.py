@@ -2,7 +2,7 @@
 
 import os
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -91,6 +91,81 @@ class TestAddDownloadDialog(unittest.TestCase):
         )
 
         dialog.inspection_workflow_controller.start_inspection.assert_called_once_with(urls)
+
+
+    def test_prepare_single_url_asks_before_separating_video_and_playlist(self):
+        video_button = object()
+        playlist_button = object()
+        cancel_button = object()
+        url = (
+            "https://www.youtube.com/watch?list=PL123&feature=share"
+            "&v=video456&t=90"
+        )
+
+        with patch(
+            "gui.components.dialogs.add_download_dialog.QMessageBox"
+        ) as message_box_class:
+            message_box = message_box_class.return_value
+            message_box.addButton.side_effect = [
+                playlist_button,
+                video_button,
+                cancel_button,
+            ]
+            message_box.clickedButton.return_value = video_button
+
+            result = AddDownloadDialog._prepare_single_url(url, self.host)
+
+        self.assertEqual(
+            result,
+            "https://www.youtube.com/watch?feature=share&v=video456&t=90",
+        )
+        message_box.exec.assert_called_once_with()
+
+    def test_prepare_single_url_canonicalizes_playlist_selection(self):
+        video_button = object()
+        playlist_button = object()
+        cancel_button = object()
+        url = "https://youtu.be/video456?list=RD123"
+
+        with patch(
+            "gui.components.dialogs.add_download_dialog.QMessageBox"
+        ) as message_box_class:
+            message_box = message_box_class.return_value
+            message_box.addButton.side_effect = [
+                playlist_button,
+                video_button,
+                cancel_button,
+            ]
+            message_box.clickedButton.return_value = playlist_button
+
+            result = AddDownloadDialog._prepare_single_url(url, self.host)
+
+        self.assertEqual(result, "https://www.youtube.com/playlist?list=RD123")
+
+    def test_prepare_single_url_cancel_keeps_the_user_on_input_page(self):
+        video_button = object()
+        playlist_button = object()
+        cancel_button = object()
+        url = "https://www.youtube.com/watch?v=video456&list=PL123"
+
+        with patch(
+            "gui.components.dialogs.add_download_dialog.QMessageBox"
+        ) as message_box_class:
+            message_box = message_box_class.return_value
+            message_box.addButton.side_effect = [
+                playlist_button,
+                video_button,
+                cancel_button,
+            ]
+            message_box.clickedButton.return_value = cancel_button
+
+            result = AddDownloadDialog._prepare_single_url(url, self.host)
+
+        self.assertIsNone(result)
+
+    def test_prepare_single_url_preserves_short_link_parameters_without_playlist(self):
+        url = "https://youtu.be/video456?si=share&t=90"
+        self.assertEqual(AddDownloadDialog._prepare_single_url(url, self.host), url)
 
     def test_quick_video_quality_selects_the_best_available_stream_under_limit(self):
         class Combo:
