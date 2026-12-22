@@ -190,6 +190,8 @@ class TestInspectWorkerStreaming(unittest.TestCase):
                 "playlist_title": "Example playlist",
                 "playlist_id": "list-id",
                 "playlist_index": 1,
+                "ie_key": "Youtube",
+                "url": "one",
                 "playlist_uploader": "Playlist owner",
                 "thumbnail": "https://img.example/one.jpg",
                 "duration": 12,
@@ -210,12 +212,21 @@ class TestInspectWorkerStreaming(unittest.TestCase):
             {
                 "id": "four",
                 "title": "Fourth video",
+                "ie_key": "Vimeo",
                 "playlist_title": "Example playlist",
                 "playlist_index": 4,
                 "url": "https://video.example/four",
                 "uploader": "Video creator",
                 "view_count": 123,
                 "release_date": "20260101",
+            },
+            {
+                "id": "opaque",
+                "title": "Unresolvable item",
+                "ie_key": "UnknownExtractor",
+                "url": "opaque-id",
+                "playlist_title": "Example playlist",
+                "playlist_index": 5,
             },
         ]
 
@@ -227,6 +238,7 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         self.assertEqual(image_data, b"")
         self.assertEqual([entry["id"] for entry in entries], ["one", "four"])
         self.assertEqual(entries[0]["url"], "https://www.youtube.com/watch?v=one")
+        self.assertEqual(entries[1]["url"], "https://video.example/four")
         self.assertEqual(entries[0]["uploader"], "Playlist owner")
         self.assertEqual(entries[1]["uploader"], "Video creator")
         self.assertEqual(entries[1]["upload_date"], "20260101")
