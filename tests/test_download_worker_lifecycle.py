@@ -6,6 +6,8 @@ import threading
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
+from utils.locales import tr
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
@@ -13,8 +15,6 @@ try:
 
     from core.downloads.state import DownloadState
     from gui.workers.download_worker import DownloadWorker
-from gui.workers.download_worker import DownloadWorker
-from utils.locales import tr
 
     PYSIDE6_AVAILABLE = True
 except ImportError:
