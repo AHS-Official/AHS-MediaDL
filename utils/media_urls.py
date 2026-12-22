@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from urllib.parse import unquote, unquote_plus, urlparse, urlsplit, urlunsplit, urlencode
+from urllib.parse import (
+    unquote,
+    unquote_plus,
+    urlencode,
+    urlparse,
+    urlsplit,
+    urlunsplit,
+)
 
 KNOWN_MEDIA_HOSTS = (
     "youtube.com",
@@ -210,7 +217,7 @@ def get_youtube_video_playlist_ids(url: str) -> tuple[str | None, str | None]:
 
 def youtube_video_url(url: str) -> str:
     """Remove playlist parameters while preserving the selected video URL."""
-    video_id, playlist_id = get_youtube_video_playlist_ids(url)
+    video_id, _ = get_youtube_video_playlist_ids(url)
     if not video_id:
         return url
 
@@ -229,7 +236,7 @@ def youtube_video_url(url: str) -> str:
 
 def youtube_playlist_url(url: str) -> str:
     """Build a canonical playlist URL from a YouTube URL containing a list ID."""
-    video_id, playlist_id = get_youtube_video_playlist_ids(url)
+    _, playlist_id = get_youtube_video_playlist_ids(url)
     if not playlist_id:
         return url
     return f"https://www.youtube.com/playlist?{urlencode({'list': playlist_id})}"
