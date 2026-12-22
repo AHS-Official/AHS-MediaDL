@@ -41,6 +41,19 @@ def test_normalize_url_key_preserves_query_parameters():
     )
 
 
+def test_parse_multi_urls_rejects_invalid_urls_and_deduplicates_normalized_forms():
+    urls = parse_multi_urls(
+        [
+            "www.example.com/video",
+            "https://WWW.example.com:443/video/#top",
+            "ftp://example.com/video",
+            "https://vimeo.com/123",
+        ]
+    )
+
+    assert urls == ("https://www.example.com/video", "https://vimeo.com/123")
+
+
 def test_platform_detection_groups_known_aliases():
     assert platform_for_url("https://youtu.be/abc")[0] == "youtube"
     assert platform_for_url("https://www.youtube.com/watch?v=abc")[0] == "youtube"
