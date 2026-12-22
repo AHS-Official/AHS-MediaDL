@@ -10,6 +10,7 @@ from utils.media_urls import (
     normalize_media_url,
     normalize_media_url_key,
     parse_media_urls,
+    resolve_media_entry_url,
     youtube_playlist_url,
     youtube_video_url,
 )
@@ -186,6 +187,55 @@ class TestYouTubeUrlHandling(unittest.TestCase):
         url = "https://youtu.be/video123?si=share&t=90"
         self.assertEqual(youtube_video_url(url), url)
         self.assertEqual(youtube_playlist_url(url), url)
+
+
+class TestResolveMediaEntryUrl(unittest.TestCase):
+    def test_prefers_webpage_url_over_extractor_internal_url(self) -> None:
+        entry = {
+            "id": "video123",
+            "url": "video123",
+            "ie_key": "Youtube",
+            "webpage_url": "https://www.youtube.com/watch?v=video123",
+        }
+        self.assertEqual(
+            resolve_media_entry_url(entry),
+            "https://www.youtube.com/watch?v=video123",
+        )
+
+    def test_uses_original_or_absolute_url_for_non_youtube_extractors(self) -> None:
+        cases = (
+            {
+                "id": "vimeo123",
+                "url": "vimeo123",
+                "original_url": "https://vimeo.com/123",
+                "ie_key": "Vimeo",
+            },
+            {
+                "id": "media123",
+                "url": "https://media.example.test/watch/media123",
+                "ie_key": "Generic",
+            },
+        )
+        for entry in cases:
+            with self.subTest(entry=entry):
+                expected = entry.get("original_url") or entry["url"]
+                self.assertEqual(resolve_media_entry_url(entry), expected)
+
+    def test_builds_youtube_watch_url_only_for_youtube_extractor_ids(self) -> None:
+        self.assertEqual(
+            resolve_media_entry_url({"id": "video123", "ie_key": "YoutubeTab"}),
+            "https://www.youtube.com/watch?v=video123",
+        )
+        self.assertIsNone(
+            resolve_media_entry_url({"id": "opaque123", "ie_key": "UnknownExtractor"})
+        )
+
+    def test_rejects_malformed_or_credentialed_extracted_urls(self) -> None:
+        self.assertIsNone(
+            resolve_media_entry_url(
+                {"id": "video123", "ie_key": "Vimeo", "webpage_url": "https://user:pass@example.test/video"}
+            )
+        )
 
 
 if __name__ == "__main__":
