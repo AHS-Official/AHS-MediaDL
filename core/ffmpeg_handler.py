@@ -393,7 +393,11 @@ def run_with_cancellation(
 
             time.sleep(0.05)
 
-        _raise_if_cancelled(cancel_check)
+        try:
+            _raise_if_cancelled(cancel_check)
+        except Exception:
+            cancellation_requested = True
+            raise
     finally:
         # Also clean up on unexpected exceptions (for example, a failing
         # cancellation callback or a deleted Qt signal receiver).

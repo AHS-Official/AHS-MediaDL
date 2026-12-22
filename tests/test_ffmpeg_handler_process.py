@@ -81,15 +81,33 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         popen.return_value = self.process
         killpg.side_effect = [None, ProcessLookupError()]
 
+        cancel_checks = iter((False, True))
         with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
             run_with_cancellation(
                 ["/usr/bin/ffmpeg", "-i", "input.mp4", "output.mp4"],
-                cancel_check=lambda: True,
+                cancel_check=lambda: next(cancel_checks),
             )
 
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
         self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.process.wait.assert_called()
+
+    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("core.ffmpeg_handler.subprocess.Popen")
+    def test_cancellation_after_process_exit_still_cleans_up_descendants(self, popen, killpg):
+        self.process.poll.return_value = 0
+        popen.return_value = self.process
+        killpg.side_effect = [None, ProcessLookupError()]
+        cancel_checks = iter((False, True))
+
+        with self.assertRaisesRegex(Exception, "DOWNLOAD_CANCELLED"):
+            run_with_cancellation(
+                ["/usr/bin/ffmpeg", "-i", "input.mp4", "output.mp4"],
+                cancel_check=lambda: next(cancel_checks),
+            )
+
+        self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
+        self.process.wait.assert_called_with(timeout=1.0)
 
     @patch("core.ffmpeg_handler.subprocess.Popen")
     def test_binary_stderr_reader_stops_at_eof(self, popen):
@@ -122,8 +140,14 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         popen.return_value = self.process
         killpg.side_effect = [None, ProcessLookupError()]
 
+        callback_count = 0
+
         def broken_cancel_check():
-            raise RuntimeError("cancel callback failed")
+            nonlocal callback_count
+            callback_count += 1
+            if callback_count > 1:
+                raise RuntimeError("cancel callback failed")
+            return False
 
         with self.assertRaisesRegex(RuntimeError, "cancel callback failed"):
             run_with_cancellation(
