@@ -8,6 +8,7 @@ from urllib.parse import (
     unquote,
     unquote_plus,
     urlencode,
+    quote,
     urlparse,
     urlsplit,
     urlunsplit,
@@ -244,3 +245,32 @@ def youtube_playlist_url(url: str) -> str:
     if not playlist_id:
         return url
     return f"https://www.youtube.com/playlist?{urlencode({'list': playlist_id})}"
+
+
+
+def resolve_media_entry_url(entry: dict[str, object]) -> str | None:
+    """Resolve a playlist entry to a usable webpage URL without guessing its host."""
+    for field in ("webpage_url", "original_url", "url"):
+        value = str(entry.get(field) or "").strip()
+        if not value:
+            continue
+        if not value.casefold().startswith(("http://", "https://", "//")):
+            continue
+        normalized = normalize_media_url(value)
+        if normalized:
+            return normalized
+
+    extractor_names = (
+        entry.get("ie_key"),
+        entry.get("extractor_key"),
+        entry.get("extractor"),
+    )
+    is_youtube = any(
+        str(name or "").casefold().replace("_", "").startswith("youtube")
+        for name in extractor_names
+    )
+    video_id = str(entry.get("id") or "").strip()
+    if is_youtube and video_id:
+        return f"https://www.youtube.com/watch?v={quote(video_id, safe='')}"
+
+    return None
