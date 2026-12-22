@@ -37,13 +37,17 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
     @patch("gui.workers.download_worker.subprocess.Popen")
     def test_download_process_starts_in_a_new_session(self, popen, _get_binary):
         process = Mock()
+        process.pid = 12345
         process.stdout = io.StringIO("")
         process.wait.return_value = 0
         popen.return_value = process
+        kill_process_group = Mock()
+        self.worker._kill_proc = kill_process_group
 
         self.worker._run_download_process([])
 
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
+        kill_process_group.assert_called_once_with()
 
     @patch("gui.workers.download_worker.os.killpg")
     def test_cancel_signals_group_even_if_group_leader_already_exited(self, killpg):
