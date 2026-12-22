@@ -298,6 +298,53 @@ class TestInspectWorkerStreaming(unittest.TestCase):
         stream_mock.assert_called_once()
         legacy_mock.assert_not_called()
 
+    def test_streaming_inspection_retries_without_duplicate_partial_metadata(self):
+        worker = InspectWorker(
+            "https://example.test/video",
+            settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50),
+        )
+        emitted = []
+        worker.result_signal.connect(lambda *args: emitted.append(args))
+        attempts = []
+
+        def fail_once_then_succeed(_args, callback, cancel_check=None, *, settings):
+            attempts.append(True)
+            if len(attempts) == 1:
+                callback({"id": "partial", "title": "Partial result"})
+                raise RuntimeError("HTTP Error 503: Service Unavailable")
+
+            callback(
+                {
+                    "id": "recovered",
+                    "title": "Recovered result",
+                    "duration": 42,
+                    "formats": [
+                        {
+                            "format_id": "18",
+                            "height": 720,
+                            "vcodec": "avc1",
+                            "acodec": "mp4a",
+                        }
+                    ],
+                }
+            )
+            return 1
+
+        with (
+            patch(
+                "gui.workers.yt_dlp_workers.run_ytdlp_json_stream",
+                side_effect=fail_once_then_succeed,
+            ) as stream,
+            patch("services.yt_dlp_service.time.sleep"),
+        ):
+            worker.run()
+
+        self.assertEqual(stream.call_count, 2)
+        self.assertEqual(len(emitted), 1)
+        self.assertEqual(emitted[0][0], "Recovered result")
+        self.assertEqual(emitted[0][1], 42)
+
+
     def test_empty_playlist_uses_legacy_empty_result_fallback(self):
         worker = InspectWorker(
             "https://example.test/empty-playlist",
