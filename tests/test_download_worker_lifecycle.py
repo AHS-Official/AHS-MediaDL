@@ -256,6 +256,32 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
         self.assertEqual(self.worker.error_message, "invalid media container")
 
+    @patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
+    @patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[])
+    def test_legacy_manual_subtitle_mode_does_not_request_automatic_captions(
+        self, _get_args, _get_ffmpeg
+    ):
+        self.worker.sub_lang = "fr"
+        self.worker.subtitle_kind = "manual"
+
+        args = self.worker._build_cli_args("/tmp/ahs-manual-subtitle-test")
+
+        self.assertIn("--write-sub", args)
+        self.assertNotIn("--write-auto-sub", args)
+
+    @patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
+    @patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[])
+    def test_legacy_automatic_subtitle_mode_does_not_request_manual_captions(
+        self, _get_args, _get_ffmpeg
+    ):
+        self.worker.sub_lang = "ar-orig"
+        self.worker.subtitle_kind = "auto"
+
+        args = self.worker._build_cli_args("/tmp/ahs-auto-subtitle-test")
+
+        self.assertIn("--write-auto-sub", args)
+        self.assertNotIn("--write-sub", args)
+
 
 if __name__ == "__main__":
     unittest.main()

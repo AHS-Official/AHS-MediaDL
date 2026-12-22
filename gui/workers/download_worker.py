@@ -81,6 +81,7 @@ class DownloadWorker(QThread):
         self.format_code = format_code
         self.save_path = save_path
         self.sub_lang = sub_lang
+        self.subtitle_kind = "manual" if sub_lang else None
         self.is_playlist_sub = is_playlist_sub
         self.is_paused = False
         self.pause_reason = None
@@ -395,6 +396,7 @@ class DownloadWorker(QThread):
             if not playlist_policy.get("enabled", True):
                 self.download_options["subtitle_tracks"] = []
                 self.sub_lang = None
+                self.subtitle_kind = None
                 self.subtitle_status = None
                 return
 
@@ -500,11 +502,15 @@ class DownloadWorker(QThread):
 
         if chosen_sub_lang:
             self.sub_lang = chosen_sub_lang
+            self.subtitle_kind = (
+                "auto" if "auto" in (chosen_sub_type or "") else "manual"
+            )
             lang_name = get_full_language_name(chosen_sub_lang)
             self.subtitle_status = "downloaded"
             self.downloaded_sub_lang = lang_name
         else:
             self.sub_lang = None
+            self.subtitle_kind = None
 
     def _build_cli_args(self, base_path, format_override=None, skip_subs=False):
         args = get_ytdlp_cli_args(self.settings)
@@ -606,9 +612,13 @@ class DownloadWorker(QThread):
                     str(self.download_options.get("subtitle_format", "srt")),
                 ]
         elif self.sub_lang and not skip_subs:
+            subtitle_flag = (
+                "--write-auto-sub"
+                if self.subtitle_kind == "auto"
+                else "--write-sub"
+            )
             args += [
-                "--write-sub",
-                "--write-auto-sub",
+                subtitle_flag,
                 "--sub-langs",
                 self.sub_lang,
                 "--sub-format",

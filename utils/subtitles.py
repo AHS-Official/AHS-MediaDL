@@ -4,6 +4,18 @@ import os
 import re
 
 
+def _base_language_code(language: str) -> str:
+    """Return the base language code from a regional or tagged language code."""
+    return str(language or "").split("-")[0].lower()
+
+
+def _is_original_auto_track(language: str, info: dict[str, str]) -> bool:
+    """Return whether a track is an original automatic caption track."""
+    lowered = str(language or "").lower()
+    is_original = "-orig" in lowered or "-original" in lowered
+    return str(info.get("type", "")).lower() == "auto" and is_original
+
+
 def resolve_best_subtitle(
     subtitles_dict: dict[str, dict[str, str]],
     primary_lang: str = "ar",
@@ -11,55 +23,53 @@ def resolve_best_subtitle(
     fallback_enabled: bool = False,
 ) -> tuple[str | None, str | None]:
     """
-    Selects the optimal subtitle language and type according to user preferences.
-    Priority order:
-    1. Primary manual
-    2. Secondary manual
-    3. Primary auto-original
-    4. Secondary auto-original
-    5. Fallback manual (if fallback enabled)
-    6. Fallback auto-original (if fallback enabled)
+    Select one subtitle track without allowing automatic captions to outrank manual tracks.
 
-    Returns:
-        tuple (chosen_lang_code, chosen_type) or (None, None)
+    Manual tracks are always considered first: primary, secondary, then any manual
+    language only when fallback is enabled. Automatic original tracks are considered
+    only when no manual tracks exist at all.
     """
     if not subtitles_dict:
         return None, None
 
-    def match_code(target: str, candidate: str) -> bool:
-        return candidate.split("-")[0].lower() == target.lower()
+    manual_languages = [
+        language
+        for language, info in subtitles_dict.items()
+        if str(info.get("type", "")).lower() == "manual"
+    ]
 
-    # 1. Primary Manual
-    for lang, s_info in subtitles_dict.items():
-        if s_info.get("type") == "Manual" and match_code(primary_lang, lang):
-            return lang, "primary_manual"
+    preferred_languages = [
+        (primary_lang, "primary"),
+        (secondary_lang, "secondary"),
+    ]
+    for target, priority in preferred_languages:
+        if not target:
+            continue
+        target_code = _base_language_code(target)
+        for language in manual_languages:
+            if _base_language_code(language) == target_code:
+                return language, f"{priority}_manual"
 
-    # 2. Secondary Manual
-    for lang, s_info in subtitles_dict.items():
-        if s_info.get("type") == "Manual" and match_code(secondary_lang, lang):
-            return lang, "secondary_manual"
+    if manual_languages:
+        if fallback_enabled:
+            return manual_languages[0], "fallback_manual"
+        return None, None
 
-    # 3. Primary Auto Original
-    for lang, s_info in subtitles_dict.items():
-        is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
-        if s_info.get("type") == "Auto" and is_orig and match_code(primary_lang, lang):
-            return lang, "primary_auto_orig"
+    automatic_languages = [
+        language
+        for language, info in subtitles_dict.items()
+        if _is_original_auto_track(language, info)
+    ]
+    for target, priority in preferred_languages:
+        if not target:
+            continue
+        target_code = _base_language_code(target)
+        for language in automatic_languages:
+            if _base_language_code(language) == target_code:
+                return language, f"{priority}_auto_orig"
 
-    # 4. Secondary Auto Original
-    for lang, s_info in subtitles_dict.items():
-        is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
-        if s_info.get("type") == "Auto" and is_orig and match_code(secondary_lang, lang):
-            return lang, "secondary_auto_orig"
-
-    # 5. Fallback
-    if fallback_enabled:
-        for lang, s_info in subtitles_dict.items():
-            if s_info.get("type") == "Manual":
-                return lang, "fallback_manual"
-        for lang, s_info in subtitles_dict.items():
-            is_orig = "-orig" in lang.lower() or "-original" in lang.lower()
-            if s_info.get("type") == "Auto" and is_orig:
-                return lang, "fallback_auto_orig"
+    if fallback_enabled and automatic_languages:
+        return automatic_languages[0], "fallback_auto_orig"
 
     return None, None
 
@@ -71,68 +81,69 @@ def resolve_preferred_subtitle_tracks(
     download_both: bool = False,
     fallback_enabled: bool = False,
 ) -> list[dict[str, str]]:
-    """Resolve playlist subtitle tracks using the configured language priority."""
+    """Resolve subtitle tracks while keeping manual and automatic selection exclusive."""
     if not subtitles_dict:
         return []
 
-    def matching(language: str, kind: str, original_only: bool = False) -> list[str]:
-        matches = []
-        for code, info in subtitles_dict.items():
-            if code.split("-")[0].lower() != language.lower():
-                continue
-            if info.get("type") != kind:
-                continue
-            is_original = "-orig" in code.lower() or "-original" in code.lower()
-            if original_only and not is_original:
-                continue
-            if kind == "Auto" and not is_original:
-                continue
-            matches.append(code)
-        return matches
+    manual_languages = [
+        code
+        for code, info in subtitles_dict.items()
+        if str(info.get("type", "")).lower() == "manual"
+    ]
 
-    languages = [primary_lang]
-    if secondary_lang and secondary_lang.lower() != primary_lang.lower():
+    languages = [primary_lang] if primary_lang else []
+    if (
+        secondary_lang
+        and _base_language_code(secondary_lang) != _base_language_code(primary_lang)
+    ):
         languages.append(secondary_lang)
 
-    selected = []
-    selected_kind = None
+    selected: list[str] = []
     for language in languages:
-        matches = matching(language, "Manual")
+        target_code = _base_language_code(language)
+        matches = [
+            code
+            for code in manual_languages
+            if _base_language_code(code) == target_code
+        ]
         if matches:
             selected.extend(matches)
-            selected_kind = "manual"
             if not download_both:
                 break
 
-    if not selected:
+    selected_kind = "manual"
+    if not selected and manual_languages:
+        if fallback_enabled:
+            selected = manual_languages[:2] if download_both else manual_languages[:1]
+        else:
+            return []
+
+    if not manual_languages:
+        automatic_languages = [
+            code
+            for code, info in subtitles_dict.items()
+            if _is_original_auto_track(code, info)
+        ]
         for language in languages:
-            matches = matching(language, "Auto", original_only=True)
+            target_code = _base_language_code(language)
+            matches = [
+                code
+                for code in automatic_languages
+                if _base_language_code(code) == target_code
+            ]
             if matches:
                 selected.extend(matches)
-                selected_kind = "auto"
                 if not download_both:
                     break
 
-    if not selected and fallback_enabled:
-        manual = [
-            code for code, info in subtitles_dict.items()
-            if info.get("type") == "Manual"
-        ]
-        if manual:
-            selected = manual[:2] if download_both else manual[:1]
-            selected_kind = "manual"
-        else:
-            automatic = [
-                code for code, info in subtitles_dict.items()
-                if info.get("type") == "Auto"
-                and ("-orig" in code.lower() or "-original" in code.lower())
-            ]
-            selected = automatic[:2] if download_both else automatic[:1]
-            selected_kind = "auto"
+        selected_kind = "auto"
+        if not selected and fallback_enabled:
+            selected = automatic_languages[:2] if download_both else automatic_languages[:1]
 
-    kind_value = "auto" if selected_kind == "auto" else "manual"
-    return [{"language": code, "kind": kind_value} for code in dict.fromkeys(selected)]
-
+    return [
+        {"language": code, "kind": selected_kind}
+        for code in dict.fromkeys(selected)
+    ]
 
 def get_full_language_name(code: str) -> str:
     """

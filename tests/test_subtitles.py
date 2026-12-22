@@ -9,6 +9,7 @@ from utils.subtitles import (
     convert_to_lrc,
     get_full_language_name,
     resolve_best_subtitle,
+    resolve_preferred_subtitle_tracks,
 )
 
 
@@ -36,11 +37,37 @@ class TestResolveBestSubtitle(unittest.TestCase):
             ("EN-us", "secondary_manual"),
         )
 
-    def test_primary_auto_original_is_selected_after_manual_options(self):
+    def test_other_manual_language_blocks_preferred_automatic_track(self):
+        subtitles = {
+            "ar-original": {"type": "Auto"},
+            "fr": {"type": "Manual"},
+        }
+
+        self.assertEqual(
+            resolve_best_subtitle(subtitles, primary_lang="ar", secondary_lang="en"),
+            (None, None),
+        )
+
+    def test_fallback_manual_beats_preferred_automatic_track(self):
+        subtitles = {
+            "ar-orig": {"type": "Auto"},
+            "fr": {"type": "Manual"},
+        }
+
+        self.assertEqual(
+            resolve_best_subtitle(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                fallback_enabled=True,
+            ),
+            ("fr", "fallback_manual"),
+        )
+
+    def test_primary_auto_original_is_selected_when_no_manual_tracks_exist(self):
         subtitles = {
             "en-orig": {"type": "Auto"},
             "ar-original": {"type": "Auto"},
-            "fr": {"type": "Manual"},
         }
 
         self.assertEqual(
@@ -49,18 +76,23 @@ class TestResolveBestSubtitle(unittest.TestCase):
         )
 
     def test_secondary_auto_original_is_selected_when_primary_is_missing(self):
-        subtitles = {"en-orig": {"type": "Auto"}, "fr": {"type": "Manual"}}
+        subtitles = {"en-orig": {"type": "Auto"}}
 
         self.assertEqual(
             resolve_best_subtitle(subtitles, primary_lang="ar", secondary_lang="en"),
             ("en-orig", "secondary_auto_orig"),
         )
 
-    def test_auto_track_without_original_marker_is_not_selected(self):
+    def test_non_original_automatic_tracks_are_never_selected(self):
         subtitles = {"ar": {"type": "Auto"}, "en": {"type": "Auto"}}
 
         self.assertEqual(
-            resolve_best_subtitle(subtitles, primary_lang="ar", secondary_lang="en"),
+            resolve_best_subtitle(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                fallback_enabled=True,
+            ),
             (None, None),
         )
 
@@ -81,7 +113,7 @@ class TestResolveBestSubtitle(unittest.TestCase):
             ("fr", "fallback_manual"),
         )
 
-    def test_fallback_uses_auto_original_when_no_manual_track_exists(self):
+    def test_fallback_uses_auto_original_only_when_no_manual_track_exists(self):
         subtitles = {"fr-original": {"type": "Auto"}, "de": {"type": "Auto"}}
 
         self.assertEqual(
@@ -105,6 +137,140 @@ class TestResolveBestSubtitle(unittest.TestCase):
                 fallback_enabled=True,
             ),
             (None, None),
+        )
+
+
+class TestResolvePreferredSubtitleTracks(unittest.TestCase):
+    def test_primary_manual_is_selected_before_secondary(self):
+        subtitles = {
+            "en": {"type": "Manual"},
+            "ar-EG": {"type": "Manual"},
+            "ar-orig": {"type": "Auto"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles, primary_lang="ar", secondary_lang="en"
+            ),
+            [{"language": "ar-EG", "kind": "manual"}],
+        )
+
+    def test_download_both_selects_both_preferred_manual_languages(self):
+        subtitles = {
+            "en-US": {"type": "Manual"},
+            "ar": {"type": "Manual"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                download_both=True,
+            ),
+            [
+                {"language": "ar", "kind": "manual"},
+                {"language": "en-US", "kind": "manual"},
+            ],
+        )
+
+    def test_other_manual_language_blocks_preferred_automatic_track(self):
+        subtitles = {
+            "ar-original": {"type": "Auto"},
+            "fr": {"type": "Manual"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles, primary_lang="ar", secondary_lang="en"
+            ),
+            [],
+        )
+
+    def test_allow_any_falls_back_to_manual_before_automatic(self):
+        subtitles = {
+            "ar-orig": {"type": "Auto"},
+            "fr": {"type": "Manual"},
+            "de": {"type": "Manual"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                fallback_enabled=True,
+            ),
+            [{"language": "fr", "kind": "manual"}],
+        )
+
+    def test_allow_any_and_download_both_select_two_manual_fallback_tracks(self):
+        subtitles = {
+            "fr": {"type": "Manual"},
+            "de": {"type": "Manual"},
+            "ar-orig": {"type": "Auto"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                download_both=True,
+                fallback_enabled=True,
+            ),
+            [
+                {"language": "fr", "kind": "manual"},
+                {"language": "de", "kind": "manual"},
+            ],
+        )
+
+    def test_preferred_automatic_original_is_selected_only_when_no_manual_exists(self):
+        subtitles = {
+            "en-orig": {"type": "Auto"},
+            "ar-original": {"type": "Auto"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles, primary_lang="ar", secondary_lang="en"
+            ),
+            [{"language": "ar-original", "kind": "auto"}],
+        )
+
+    def test_automatic_non_original_tracks_are_ignored_even_with_fallback(self):
+        subtitles = {
+            "ar": {"type": "Auto"},
+            "fr": {"type": "Auto"},
+        }
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                fallback_enabled=True,
+            ),
+            [],
+        )
+
+    def test_auto_original_fallback_requires_allow_any(self):
+        subtitles = {"fr-original": {"type": "Auto"}}
+
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles, primary_lang="ar", secondary_lang="en"
+            ),
+            [],
+        )
+        self.assertEqual(
+            resolve_preferred_subtitle_tracks(
+                subtitles,
+                primary_lang="ar",
+                secondary_lang="en",
+                fallback_enabled=True,
+            ),
+            [{"language": "fr-original", "kind": "auto"}],
         )
 
 
