@@ -548,7 +548,5 @@ class InspectWorker(QThread):
         except Exception as e:
             if self._is_cancelled:
                 return
-            import traceback
-
-            traceback.print_exc()
+            logger.exception("URL inspection failed")
             self.error_signal.emit(tr("status_error_prefix") + str(e))
