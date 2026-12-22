@@ -5,7 +5,11 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QRunnable, QThread, Signal
 
-from services.yt_dlp_service import run_ytdlp_json, run_ytdlp_json_stream
+from services.yt_dlp_service import (
+    run_ytdlp_json,
+    run_ytdlp_json_stream,
+    run_ytdlp_with_retries,
+)
 from utils.formatting import format_bytes, get_video_resolution_label
 from utils.locales import tr
 from utils.logger import logger
@@ -73,10 +77,13 @@ class SingleInspectRunnable(QRunnable):
         if clean_url.lower().startswith("dl:"):
             clean_url = clean_url[3:].strip()
         try:
-            info = run_ytdlp_json(
-                ["--flat-playlist", clean_url],
+            info = run_ytdlp_with_retries(
+                lambda: run_ytdlp_json(
+                    ["--flat-playlist", clean_url],
+                    cancel_check=self.cancel_check,
+                    settings=self.settings,
+                ),
                 cancel_check=self.cancel_check,
-                settings=self.settings,
             )
             if self._is_cancelled():
                 return
@@ -266,6 +273,19 @@ class InspectWorker(QThread):
                 "thumbnail_url": None,
                 "entries": [],
             }
+            def reset_stream_state():
+                stream_state.update(
+                    {
+                        "first_info": None,
+                        "is_playlist": False,
+                        "title": None,
+                        "playlist_id": None,
+                        "uploader": "",
+                        "thumbnail_url": None,
+                        "entries": [],
+                    }
+                )
+
             bad_titles = {"[private video]", "[deleted video]", "[unavailable video]"}
 
             def update_playlist_metadata(item):
@@ -358,11 +378,15 @@ class InspectWorker(QThread):
                 update_playlist_metadata(item)
                 append_playlist_entry(item)
 
-            run_ytdlp_json_stream(
-                extra_args,
-                collect_json_item,
+            run_ytdlp_with_retries(
+                lambda: run_ytdlp_json_stream(
+                    extra_args,
+                    collect_json_item,
+                    cancel_check=lambda: self._is_cancelled,
+                    settings=self.settings,
+                ),
                 cancel_check=lambda: self._is_cancelled,
-                settings=self.settings,
+                reset_callback=reset_stream_state,
             )
             if self._is_cancelled:
                 return
@@ -390,10 +414,13 @@ class InspectWorker(QThread):
             if info is None:
                 # Empty playlists produce no --dump-json records. Preserve the
                 # previous empty-playlist behavior with a small single-JSON fallback.
-                info = run_ytdlp_json(
-                    extra_args,
+                info = run_ytdlp_with_retries(
+                    lambda: run_ytdlp_json(
+                        extra_args,
+                        cancel_check=lambda: self._is_cancelled,
+                        settings=self.settings,
+                    ),
                     cancel_check=lambda: self._is_cancelled,
-                    settings=self.settings,
                 )
                 if self._is_cancelled:
                     return
