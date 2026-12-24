@@ -7,6 +7,7 @@ import unittest
 from utils.media_urls import (
     extract_media_url,
     get_youtube_video_playlist_ids,
+    is_youtube_auto_playlist_url,
     normalize_media_url,
     normalize_media_url_key,
     parse_media_urls,
@@ -131,6 +132,20 @@ class TestYouTubeUrlHandling(unittest.TestCase):
         for url, expected in cases:
             with self.subTest(url=url):
                 self.assertEqual(get_youtube_video_playlist_ids(url), expected)
+
+    def test_detects_auto_playlists_from_decoded_list_parameter_only(self) -> None:
+        cases = (
+            ("https://www.youtube.com/watch?v=video&list=RD123", True),
+            ("https://www.youtube.com/watch?v=video&%6cist=%52%44123", True),
+            ("https://www.youtube.com/watch?v=video&list=rd123", True),
+            ("https://www.youtube.com/watch?v=video&list=PL123", False),
+            ("https://www.youtube.com/watch?v=video&feature=LIST=RD123", False),
+            ("https://www.youtube.com/watch?v=video#list=RD123", False),
+            ("https://example.test/watch?v=video&list=RD123", False),
+        )
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(is_youtube_auto_playlist_url(url), expected)
 
     def test_video_choice_removes_only_playlist_parameters(self) -> None:
         url = (

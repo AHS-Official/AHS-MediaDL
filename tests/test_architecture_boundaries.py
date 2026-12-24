@@ -268,17 +268,20 @@ class TestArchitectureBoundaries(unittest.TestCase):
 
     def test_qt_workers_are_owned_by_gui_workers_layer(self):
         download_worker = ROOT / "gui/workers/download_worker.py"
+        thumbnail_worker = ROOT / "gui/workers/thumbnail_worker.py"
         ytdlp_workers = ROOT / "gui/workers/yt_dlp_workers.py"
         self.assertTrue(download_worker.is_file())
+        self.assertTrue(thumbnail_worker.is_file())
         self.assertTrue(ytdlp_workers.is_file())
         self.assertFalse((ROOT / "core/downloader.py").exists())
 
+        thumbnail_source = thumbnail_worker.read_text(encoding="utf-8")
+        self.assertIn("class ThumbnailRunnable", thumbnail_source)
+        self.assertIn("class ThumbnailRunnableSignals", thumbnail_source)
+
         worker_source = ytdlp_workers.read_text(encoding="utf-8")
-        for class_name in (
-            "ThumbnailRunnable",
-            "SingleInspectRunnable",
-            "InspectWorker",
-        ):
+        self.assertNotIn("class ThumbnailRunnable", worker_source)
+        for class_name in ("SingleInspectRunnable", "InspectWorker"):
             self.assertIn(f"class {class_name}", worker_source)
 
         for path in (ROOT / "core").rglob("*.py"):

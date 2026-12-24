@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from services.platform_integration import update_startup_shortcut
 from utils.locales import tr
-from utils.media_urls import extract_media_url
+from utils.media_urls import extract_media_url, normalize_media_url
 
 
 class SystemController:
@@ -48,19 +48,12 @@ class SystemController:
         if not text or getattr(self.mw, "last_monitored_url", None) == text:
             return
 
-        normalized_text = text
-        is_dl_prefix = False
-        if text.startswith("dl"):
-            is_dl_prefix = True
-            normalized_text = text[2:].strip()
-            if normalized_text.startswith(":"):
-                normalized_text = normalized_text[1:].strip()
-            if not normalized_text.startswith("http") and (
-                "youtube.com" in normalized_text or "youtu.be" in normalized_text
-            ):
-                normalized_text = "https://" + normalized_text
-
-        media_url = extract_media_url(normalized_text)
+        is_dl_prefix = text.casefold().startswith("dl:")
+        media_url = (
+            normalize_media_url(text)
+            if is_dl_prefix
+            else extract_media_url(text)
+        )
         if not media_url:
             return
         normalized_text = media_url

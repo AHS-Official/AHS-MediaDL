@@ -72,8 +72,8 @@ def test_worker_builds_separate_manual_and_automatic_subtitle_arguments():
     )
 
     with (
-        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
-        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
+        patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[]),
+        patch("gui.workers.download_command_builder.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
     ):
         args = worker._build_cli_args("/tmp/video")
 
@@ -94,8 +94,8 @@ def test_worker_uses_per_job_audio_format_instead_of_global_setting():
     )
 
     with (
-        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
-        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
+        patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[]),
+        patch("gui.workers.download_command_builder.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
     ):
         args = worker._build_cli_args("/tmp/audio")
 
@@ -122,8 +122,8 @@ def test_worker_applies_fragment_limit_and_custom_filename_template(tmp_path):
     )
 
     with (
-        patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]),
-        patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
+        patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[]),
+        patch("gui.workers.download_command_builder.get_ffmpeg_path", return_value="/usr/bin/ffmpeg"),
     ):
         args = worker._build_cli_args(str(tmp_path / "inspected-name"))
 
@@ -145,7 +145,7 @@ def test_worker_rejects_filename_template_parent_directory_escape(tmp_path):
 
     import pytest
 
-    with patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[]):
+    with patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[]):
         with pytest.raises(ValueError):
             worker._build_cli_args(str(tmp_path / "video"))
 

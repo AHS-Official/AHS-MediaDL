@@ -3,7 +3,7 @@
 import urllib.request
 from collections.abc import Callable
 
-from PySide6.QtCore import QObject, QRunnable, QThread, Signal
+from PySide6.QtCore import QRunnable, QThread, Signal
 
 from services.yt_dlp_service import (
     run_ytdlp_json,
@@ -13,41 +13,8 @@ from services.yt_dlp_service import (
 from utils.formatting import format_bytes, get_video_resolution_label
 from utils.locales import tr
 from utils.logger import logger
-from utils.media_urls import resolve_media_entry_url
+from utils.media_urls import is_youtube_auto_playlist_url, resolve_media_entry_url
 from utils.settings_protocol import SettingsProvider
-
-
-class ThumbnailRunnableSignals(QObject):
-    thumb_loaded = Signal(int, bytes)
-    thumb_finished = Signal(int)
-
-
-class ThumbnailRunnable(QRunnable):
-    def __init__(self, index, thumbnail_url):
-        super().__init__()
-        self.setAutoDelete(False)
-        self.index = index
-        self.thumbnail_url = thumbnail_url
-        self.signals = ThumbnailRunnableSignals()
-
-    def run(self):
-        try:
-            if not self.thumbnail_url:
-                return
-            url = self.thumbnail_url
-            if url.startswith("//"):
-                url = f"https:{url}"
-            elif not url.startswith("http"):
-                url = f"https://img.youtube.com/vi/{self.thumbnail_url}/hqdefault.jpg"
-            headers = {"User-Agent": "Mozilla/5.0"}
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=10) as response:
-                data = response.read()
-                self.signals.thumb_loaded.emit(self.index, data)
-        except Exception as e:
-            logger.warning(f"Thumbnail error for {self.thumbnail_url}: {e}")
-        finally:
-            self.signals.thumb_finished.emit(self.index)
 
 
 class SingleInspectRunnable(QRunnable):
@@ -243,17 +210,7 @@ class InspectWorker(QThread):
             return
 
         limit = self.settings.get("mix_playlist_limit", 50)
-        is_auto_playlist = False
-        if isinstance(self.url, str):
-            url_upper = self.url.upper()
-            if (
-                "LIST=RD" in url_upper
-                or "LIST=UL" in url_upper
-                or "LIST=LL" in url_upper
-                or "LIST=LM" in url_upper
-                or "LIST=WL" in url_upper
-            ):
-                is_auto_playlist = True
+        is_auto_playlist = is_youtube_auto_playlist_url(self.url)
 
         extra_args = ["--flat-playlist", "--lazy-playlist"]
         if is_auto_playlist and limit > 0:

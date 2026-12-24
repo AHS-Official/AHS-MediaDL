@@ -249,7 +249,7 @@ class TestInspectWorkerStreaming(unittest.TestCase):
 
     def test_auto_playlist_limit_is_preserved_with_lazy_extraction(self):
         worker = InspectWorker(
-            "https://www.youtube.com/watch?v=seed&list=RDexample",
+            "https://www.youtube.com/watch?v=seed&%6cist=%52%44example",
             settings=_SettingsStub(show_thumbnails=False, mix_playlist_limit=50),
         )
         emitted = []

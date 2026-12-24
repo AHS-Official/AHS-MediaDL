@@ -924,7 +924,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
             self._start_next_playlist_thumbnails()
 
     def _start_next_playlist_thumbnails(self):
-        from gui.workers.yt_dlp_workers import ThumbnailRunnable
+        from gui.workers.thumbnail_worker import ThumbnailRunnable
 
         while self._thumbnail_queue and len(self._thumbnail_runnables) < self._thumbnail_limit:
             index = self._thumbnail_queue.pop(0)

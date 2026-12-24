@@ -173,6 +173,7 @@ def extract_media_url(text: str | None) -> str | None:
 _YOUTUBE_DOMAINS = ("youtube.com", "youtube-nocookie.com")
 _YOUTUBE_SHORT_DOMAINS = ("youtu.be",)
 _YOUTUBE_VIDEO_PATHS = {"shorts", "embed", "live", "v"}
+_YOUTUBE_AUTO_PLAYLIST_PREFIXES = ("RD", "UL", "LL", "LM", "WL")
 
 
 def _host_matches_domain(host: str, domains: tuple[str, ...]) -> bool:
@@ -218,6 +219,15 @@ def get_youtube_video_playlist_ids(url: str) -> tuple[str | None, str | None]:
 
     playlist_id = query_values.get("list")
     return video_id or None, playlist_id or None
+
+
+def is_youtube_auto_playlist_url(url: str) -> bool:
+    """Return whether a YouTube URL contains a supported auto-playlist ID."""
+    _, playlist_id = get_youtube_video_playlist_ids(url)
+    return bool(
+        playlist_id
+        and playlist_id.upper().startswith(_YOUTUBE_AUTO_PLAYLIST_PREFIXES)
+    )
 
 
 def youtube_video_url(url: str) -> str:

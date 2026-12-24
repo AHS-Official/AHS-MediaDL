@@ -503,8 +503,8 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
         self.assertEqual(self.worker.error_message, "invalid media container")
 
-    @patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
-    @patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[])
+    @patch("gui.workers.download_command_builder.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
+    @patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[])
     def test_legacy_manual_subtitle_mode_does_not_request_automatic_captions(
         self, _get_args, _get_ffmpeg
     ):
@@ -516,8 +516,8 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertIn("--write-sub", args)
         self.assertNotIn("--write-auto-sub", args)
 
-    @patch("gui.workers.download_worker.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
-    @patch("gui.workers.download_worker.get_ytdlp_cli_args", return_value=[])
+    @patch("gui.workers.download_command_builder.get_ffmpeg_path", return_value="/usr/bin/ffmpeg")
+    @patch("gui.workers.download_command_builder.get_ytdlp_cli_args", return_value=[])
     def test_legacy_automatic_subtitle_mode_does_not_request_manual_captions(
         self, _get_args, _get_ffmpeg
     ):
