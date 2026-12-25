@@ -281,8 +281,8 @@ class TestArchitectureBoundaries(unittest.TestCase):
 
         worker_source = ytdlp_workers.read_text(encoding="utf-8")
         self.assertNotIn("class ThumbnailRunnable", worker_source)
-        for class_name in ("SingleInspectRunnable", "InspectWorker"):
-            self.assertIn(f"class {class_name}", worker_source)
+        self.assertNotIn("class SingleInspectRunnable", worker_source)
+        self.assertIn("class InspectWorker", worker_source)
 
         for path in (ROOT / "core").rglob("*.py"):
             source = path.read_text(encoding="utf-8")
@@ -290,7 +290,6 @@ class TestArchitectureBoundaries(unittest.TestCase):
         service_source = (ROOT / "services/yt_dlp_service.py").read_text(encoding="utf-8")
         for class_name in (
             "ThumbnailRunnable",
-            "SingleInspectRunnable",
             "InspectWorker",
         ):
             self.assertNotIn(f"class {class_name}", service_source)

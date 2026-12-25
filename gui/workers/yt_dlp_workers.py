@@ -1,9 +1,8 @@
 """Qt workers that run yt-dlp operations outside the GUI thread."""
 
 import urllib.request
-from collections.abc import Callable
 
-from PySide6.QtCore import QRunnable, QThread, Signal
+from PySide6.QtCore import QThread, Signal
 
 from services.yt_dlp_service import (
     run_ytdlp_json,
@@ -15,58 +14,6 @@ from utils.locales import tr
 from utils.logger import logger
 from utils.media_urls import is_youtube_auto_playlist_url, resolve_media_entry_url
 from utils.settings_protocol import SettingsProvider
-
-
-class SingleInspectRunnable(QRunnable):
-    def __init__(
-        self,
-        index,
-        url,
-        callback,
-        cancel_check: Callable[[], bool] | None = None,
-        *,
-        settings: SettingsProvider,
-    ):
-        super().__init__()
-        self.settings = settings
-        self.index = index
-        self.url = url
-        self.callback = callback
-        self.cancel_check = cancel_check
-
-    def _is_cancelled(self) -> bool:
-        return bool(self.cancel_check and self.cancel_check())
-
-    def run(self):
-        if self._is_cancelled():
-            return
-
-        clean_url = self.url.strip()
-        if clean_url.lower().startswith("dl:"):
-            clean_url = clean_url[3:].strip()
-        try:
-            info = run_ytdlp_with_retries(
-                lambda: run_ytdlp_json(
-                    ["--flat-playlist", clean_url],
-                    cancel_check=self.cancel_check,
-                    settings=self.settings,
-                ),
-                cancel_check=self.cancel_check,
-            )
-            if self._is_cancelled():
-                return
-
-            video_title = info.get("title", clean_url)
-            video_id = info.get("id")
-            duration = info.get("duration")
-            self.callback(self.index, video_id, video_title, clean_url, duration)
-        except Exception as e:
-            # Cancellation is expected during batch inspection. Do not report it
-            # as a failed URL or invoke a callback after the parent was cancelled.
-            if self._is_cancelled():
-                return
-            logger.warning(f"Error inspecting url {clean_url}: {e}")
-            self.callback(self.index, None, clean_url, clean_url, None)
 
 
 class InspectWorker(QThread):

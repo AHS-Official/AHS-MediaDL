@@ -7,6 +7,7 @@ import urllib.request
 
 from PySide6.QtCore import QThread, Signal
 
+from core.downloads.file_cleanup import cleanup_incomplete_download_files
 from core.downloads.state import DownloadState
 from core.ffmpeg_handler import (
     process_download_post_processing,
@@ -174,29 +175,8 @@ class DownloadWorker(QThread):
         return parse_speed_to_bps(speed_str)
 
     def cleanup_files(self) -> None:
-        """Cleans up incomplete .part and .ytdl download fragments."""
-        time.sleep(0.3)
-        base_path = os.path.splitext(self.save_path)[0]
-        folder, base_name = os.path.split(base_path)
-        target_prefix = base_name + "."
-        if not os.path.exists(folder):
-            return
-
-        try:
-            for entry in os.listdir(folder):
-                if entry == os.path.basename(self.save_path) or entry.startswith(target_prefix):
-                    f = os.path.join(folder, entry)
-                    if f.endswith((".part", ".ytdl")) or f == self.save_path:
-                        # Retry removal up to 3 times to allow Windows locks to release
-                        for _ in range(3):
-                            try:
-                                if os.path.exists(f):
-                                    os.remove(f)
-                                break
-                            except OSError:
-                                time.sleep(0.1)
-        except Exception as e:
-            logger.warning(f"Error during file cleanup for {self.save_path}: {e}")
+        """Clean up incomplete output files owned by this download."""
+        cleanup_incomplete_download_files(self.save_path)
 
     def _suspend_proc(self):
         if not self.proc:
