@@ -150,12 +150,15 @@ class MultiURLScanService:
                 if cancel_check is not None and cancel_check():
                     return
                 try:
-                    info = run_ytdlp_with_retries(
-                        lambda url=url: run_ytdlp_json(
-                            ["--no-playlist", url],
+                    def _fetch_info(target_url: str = url) -> dict[str, Any]:
+                        return run_ytdlp_json(
+                            ["--no-playlist", target_url],
                             cancel_check=cancel_check,
                             settings=self.settings,
-                        ),
+                        )
+
+                    info = run_ytdlp_with_retries(
+                        _fetch_info,
                         cancel_check=cancel_check,
                     )
                     if cancel_check is not None and cancel_check():

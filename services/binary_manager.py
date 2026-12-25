@@ -18,7 +18,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
+import zipfile
 from typing import Any, cast
 
 from utils.locales import tr
@@ -560,9 +562,8 @@ class BinaryManager:
         try:
             headers = {"User-Agent": "Mozilla/5.0"}
             req = urllib.request.Request(download_url, headers=headers)
-            with urllib.request.urlopen(req, timeout=30) as resp, open(bin_ytdlp_path, "wb") as f:
-                shutil.copyfileobj(resp, f)
-            cls.ensure_executable(bin_ytdlp_path)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                cls._write_extracted_binary(resp, bin_ytdlp_path)
             new_ver = cls.get_local_version("yt-dlp")
             return (True, new_ver)
         except Exception as e:
@@ -638,3 +639,72 @@ class BinaryManager:
                         logger.error(f"Failed copying {src} to {dest}: {e}")
 
         return (len(copied) > 0, copied)
+
+    @classmethod
+    def _write_extracted_binary(cls, source: Any, target_dest: str) -> None:
+        """Write an extracted executable to a temp file before replacing target_dest."""
+        temp_dest = f"{target_dest}.tmp"
+        try:
+            with open(temp_dest, "wb") as target:
+                shutil.copyfileobj(source, target)
+            cls.ensure_executable(temp_dest)
+            os.replace(temp_dest, target_dest)
+        except Exception:
+            if os.path.exists(temp_dest):
+                try:
+                    os.remove(temp_dest)
+                except OSError:
+                    pass
+            raise
+
+    @classmethod
+    def extract_ffmpeg_archive(
+        cls,
+        archive_path: str,
+        archive_type: str,
+        target_dir: str,
+    ) -> set[str]:
+        """Extract both ffmpeg and ffprobe from a zip or tar.xz archive safely."""
+        os.makedirs(target_dir, exist_ok=True)
+        expected = {
+            cls.get_executable_name("ffmpeg").lower(),
+            cls.get_executable_name("ffprobe").lower(),
+        }
+        extracted: set[str] = set()
+
+        if archive_type == "tar.xz":
+            with tarfile.open(archive_path, "r:xz") as tf:
+                for member in tf.getmembers():
+                    if not member.isfile():
+                        continue
+                    base_name = os.path.basename(member.name).lower()
+                    if base_name in expected:
+                        source = tf.extractfile(member)
+                        if source is None:
+                            continue
+                        with source:
+                            cls._write_extracted_binary(
+                                source,
+                                os.path.join(target_dir, base_name),
+                            )
+                        extracted.add(base_name)
+        elif archive_type == "zip":
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                for entry_name in zf.namelist():
+                    base_name = os.path.basename(entry_name).lower()
+                    if base_name in expected:
+                        with zf.open(entry_name) as source:
+                            cls._write_extracted_binary(
+                                source,
+                                os.path.join(target_dir, base_name),
+                            )
+                        extracted.add(base_name)
+        else:
+            raise ValueError(f"Unsupported FFmpeg archive type: {archive_type}")
+
+        missing = sorted(expected - extracted)
+        if missing:
+            raise RuntimeError(
+                f"FFmpeg binaries missing from archive: {', '.join(missing)}"
+            )
+        return extracted

@@ -16,6 +16,36 @@ def _is_original_auto_track(language: str, info: dict[str, str]) -> bool:
     return str(info.get("type", "")).lower() == "auto" and is_original
 
 
+def build_subtitle_catalog(info: dict | None) -> dict[str, dict[str, str]]:
+    """
+    Build a normalized subtitle catalog from yt-dlp metadata.
+
+    Manual tracks are added first so automatic captions never overwrite a manual
+    track with the same language code. Live-chat tracks and invalid inputs are
+    ignored while preserving source order.
+    """
+    if not isinstance(info, dict):
+        return {}
+
+    catalog: dict[str, dict[str, str]] = {}
+    for field_name, track_type in (
+        ("subtitles", "Manual"),
+        ("automatic_captions", "Auto"),
+    ):
+        tracks = info.get(field_name)
+        if not isinstance(tracks, dict):
+            continue
+        for language in tracks:
+            if not isinstance(language, str):
+                continue
+            lowered = language.lower()
+            if "live_chat" in lowered or "chat" in lowered:
+                continue
+            if language not in catalog:
+                catalog[language] = {"type": track_type, "code": language}
+    return catalog
+
+
 def resolve_best_subtitle(
     subtitles_dict: dict[str, dict[str, str]],
     primary_lang: str = "ar",

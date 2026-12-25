@@ -4,6 +4,7 @@ import urllib.request
 
 from PySide6.QtCore import QObject, QRunnable, Signal
 
+from services.thumbnail_service import fetch_thumbnail_bytes, normalize_thumbnail_url
 from utils.logger import logger
 
 
@@ -24,18 +25,18 @@ class ThumbnailRunnable(QRunnable):
 
     def run(self):
         try:
-            if not self.thumbnail_url:
+            url = normalize_thumbnail_url(
+                self.thumbnail_url,
+                fallback_video_id=self.thumbnail_url,
+            )
+            if not url:
                 return
-            url = self.thumbnail_url
-            if url.startswith("//"):
-                url = f"https:{url}"
-            elif not url.startswith("http"):
-                url = f"https://img.youtube.com/vi/{self.thumbnail_url}/hqdefault.jpg"
-            headers = {"User-Agent": "Mozilla/5.0"}
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=10) as response:
-                data = response.read()
-                self.signals.thumb_loaded.emit(self.index, data)
+            data = fetch_thumbnail_bytes(
+                url,
+                timeout=10,
+                opener=urllib.request.urlopen,
+            )
+            self.signals.thumb_loaded.emit(self.index, data)
         except Exception as error:
             logger.warning("Thumbnail error for %s: %s", self.thumbnail_url, error)
         finally:

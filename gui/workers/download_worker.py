@@ -8,20 +8,31 @@ import urllib.request
 from PySide6.QtCore import QThread, Signal
 
 from core.downloads.file_cleanup import cleanup_incomplete_download_files
+from core.downloads.progress import parse_download_progress_line
 from core.downloads.state import DownloadState
+from core.downloads.subtitle_resolution import (
+    extract_subtitle_track_languages,
+    resolve_playlist_subtitle_tracks,
+    select_subtitle_catalog_from_info,
+)
 from core.ffmpeg_handler import (
     process_download_post_processing,
     validate_media_output,
 )
 from gui.workers.download_command_builder import build_download_cli_args
 from services.binary_manager import BinaryManager
+from services.thumbnail_service import (
+    THUMBNAIL_CHUNK_SIZE,
+    fetch_thumbnail_bytes,
+    normalize_thumbnail_url,
+)
 from services.yt_dlp_service import (
     get_ytdlp_http_status,
     get_ytdlp_retry_delay,
     is_retryable_ytdlp_error,
     run_ytdlp_json,
 )
-from utils.formatting import clean_ansi, parse_eta_seconds, parse_speed_to_bps
+from utils.formatting import clean_ansi, parse_speed_to_bps
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
@@ -361,6 +372,24 @@ class DownloadWorker(QThread):
             except Exception as e:
                 logger.warning(f"Failed to stop yt-dlp process: {e}")
 
+    def _inspect_subtitle_catalog(self, *, log_errors: bool = False):
+        self.subtitle_status = "unavailable"
+        self.set_download_state(DownloadState.INSPECTING)
+        self.status_signal.emit(tr("status_inspecting_subs"))
+        try:
+            info = run_ytdlp_json(
+                ["--flat-playlist", self.url],
+                cancel_check=lambda: self.is_cancelled,
+                settings=self.settings,
+            )
+            return select_subtitle_catalog_from_info(info)
+        except Exception as error:
+            if self._is_cancellation_error(error):
+                raise Exception("DOWNLOAD_CANCELLED") from error
+            if log_errors:
+                logger.warning("Could not inspect playlist subtitles for %s: %s", self.url, error)
+            return {}
+
     def _resolve_subtitles(self, video_title):
         playlist_policy = (
             self.download_options.get("playlist_subtitle_policy")
@@ -375,49 +404,13 @@ class DownloadWorker(QThread):
                 self.subtitle_status = None
                 return
 
-            self.subtitle_status = "unavailable"
-            self.set_download_state(DownloadState.INSPECTING)
-            self.status_signal.emit(tr("status_inspecting_subs"))
-            subtitles_dict = {}
-            try:
-                info = run_ytdlp_json(
-                    ["--flat-playlist", self.url],
-                    cancel_check=lambda: self.is_cancelled,
-                    settings=self.settings,
-                )
-                if info.get("_type") == "playlist":
-                    entries = info.get("entries")
-                    if entries:
-                        info = entries[0]
-                for language in (info.get("subtitles") or {}):
-                    if "live_chat" not in language.lower() and "chat" not in language.lower():
-                        subtitles_dict[language] = {"type": "Manual", "code": language}
-                for language in (info.get("automatic_captions") or {}):
-                    if (
-                        language not in subtitles_dict
-                        and "live_chat" not in language.lower()
-                        and "chat" not in language.lower()
-                    ):
-                        subtitles_dict[language] = {"type": "Auto", "code": language}
-            except Exception as error:
-                if self._is_cancellation_error(error):
-                    raise Exception("DOWNLOAD_CANCELLED") from error
-                logger.warning("Could not inspect playlist subtitles for %s: %s", self.url, error)
-
-            from utils.subtitles import resolve_preferred_subtitle_tracks
-
-            selected_tracks = resolve_preferred_subtitle_tracks(
+            subtitles_dict = self._inspect_subtitle_catalog(log_errors=True)
+            selected_tracks = resolve_playlist_subtitle_tracks(
                 subtitles_dict,
-                primary_lang=playlist_policy.get(
-                    "primary_language", self.settings.get("primary_sub_lang", "ar")
-                ),
-                secondary_lang=playlist_policy.get(
-                    "secondary_language", self.settings.get("secondary_sub_lang", "en")
-                ),
-                download_both=playlist_policy.get("download_both", False),
-                fallback_enabled=playlist_policy.get(
-                    "allow_any_language", self.settings.get("download_any_sub_fallback", False)
-                ),
+                policy=playlist_policy,
+                default_primary=self.settings.get("primary_sub_lang", "ar"),
+                default_secondary=self.settings.get("secondary_sub_lang", "en"),
+                default_fallback=self.settings.get("download_any_sub_fallback", False),
             )
             self.download_options["subtitle_tracks"] = selected_tracks
             selected_languages = [track["language"] for track in selected_tracks]
@@ -430,13 +423,8 @@ class DownloadWorker(QThread):
             return
 
         if self.download_options is not None and "subtitle_tracks" in self.download_options:
-            tracks = self.download_options.get("subtitle_tracks") or []
-            languages = list(
-                dict.fromkeys(
-                    str(track.get("language", "")).strip()
-                    for track in tracks
-                    if isinstance(track, dict) and track.get("language")
-                )
+            languages = extract_subtitle_track_languages(
+                self.download_options.get("subtitle_tracks")
             )
             self.sub_lang = languages[0] if languages else None
             self.subtitle_status = "pending" if languages else "unavailable"
@@ -449,38 +437,10 @@ class DownloadWorker(QThread):
         if not getattr(self, "is_playlist_sub", False):
             return
 
-        self.subtitle_status = "unavailable"
-        self.set_download_state(DownloadState.INSPECTING)
-        self.status_signal.emit(tr("status_inspecting_subs"))
         primary_sub_lang = self.settings.get("primary_sub_lang", "ar")
         secondary_sub_lang = self.settings.get("secondary_sub_lang", "en")
         fallback_enabled = self.settings.get("download_any_sub_fallback", False)
-        subtitles_dict = {}
-
-        try:
-            info = run_ytdlp_json(
-                ["--flat-playlist", self.url],
-                cancel_check=lambda: self.is_cancelled,
-                settings=self.settings,
-            )
-            if info.get("_type") == "playlist":
-                entries = info.get("entries")
-                if entries and len(entries) > 0:
-                    info = entries[0]
-            subs = info.get("subtitles")
-            if isinstance(subs, dict):
-                for lang in subs.keys():
-                    if "live_chat" not in lang.lower() and "chat" not in lang.lower():
-                        subtitles_dict[lang] = {"type": "Manual", "code": lang}
-            auto_subs = info.get("automatic_captions")
-            if isinstance(auto_subs, dict):
-                for lang in auto_subs.keys():
-                    if "live_chat" not in lang.lower() and "chat" not in lang.lower():
-                        if lang not in subtitles_dict:
-                            subtitles_dict[lang] = {"type": "Auto", "code": lang}
-        except Exception as error:
-            if self._is_cancellation_error(error):
-                raise Exception("DOWNLOAD_CANCELLED") from error
+        subtitles_dict = self._inspect_subtitle_catalog(log_errors=False)
 
         chosen_sub_lang, chosen_sub_type = resolve_best_subtitle(
             subtitles_dict, primary_sub_lang, secondary_sub_lang, fallback_enabled
@@ -515,99 +475,49 @@ class DownloadWorker(QThread):
         )
 
     def _parse_progress_line(self, line_str):
-        raw = line_str[len("download-progress:") :].strip()
-        parts = raw.split("|")
-        if len(parts) < 6:
-            return
-
-        percent_str = parts[0]
-        speed_clean = self.clean_ansi(parts[1]) if parts[1] != "NA" else "N/A"
-        eta_clean = self.clean_ansi(parts[2]) if parts[2] != "NA" else "N/A"
-        downloaded_clean = self.clean_ansi(parts[3]) if parts[3] != "NA" else "0B"
-        total_clean = self.clean_ansi(parts[4]) if parts[4] != "NA" else "Unknown"
-        status_clean = parts[5]
-
-        p_clean = self.clean_ansi(percent_str).replace("%", "")
-        try:
-            percent_raw = float(p_clean)
-        except ValueError:
-            percent_raw = 0.0
-        percent_raw = max(0.0, min(100.0, percent_raw))
-
-        filename_clean = parts[6] if len(parts) > 6 else ""
-        fn_lower = filename_clean.lower()
-        is_sub = any(ext in fn_lower for ext in [".srt", ".vtt", ".ass", ".lrc"])
-
-        if is_sub:
-            sub_percent = min(1, max(0, int(percent_raw * 0.01)))
-            if sub_percent > self.last_percent:
-                self.last_percent = sub_percent
-                self.progress_signal.emit(sub_percent)
-            self.set_download_state(DownloadState.DOWNLOADING)
-            self.status_signal.emit(tr("status_downloading_subs"))
-            return
-
-        if status_clean == "finished":
-            self.current_speed_bps = 0.0  # تصفير السرعة
-            expected_files = getattr(self, "expected_files_count", 1)
-            if expected_files >= 2:
-                self.finished_files_count += 1
-                if self.finished_files_count < expected_files:
-                    self.download_phase = 2
-                    self.last_percent = max(self.last_percent, 85)
-                    self.progress_signal.emit(self.last_percent)
-                    return
-            self.last_percent = 99
-            self.progress_signal.emit(99)
-            self.set_download_state(DownloadState.PROCESSING)
-            self.status_signal.emit(tr("status_processing"))
-            return
-
-        format_code_str = str(getattr(self, "format_code", ""))
-        is_audio = format_code_str.startswith("audio:")
-        is_two_parts = not is_audio and (
-            getattr(self, "expected_files_count", 1) >= 2
-            or ("+" in format_code_str)
+        update = parse_download_progress_line(
+            line_str,
+            format_code=getattr(self, "format_code", ""),
+            expected_files_count=getattr(self, "expected_files_count", 1),
+            finished_files_count=getattr(self, "finished_files_count", 0),
+            download_phase=getattr(self, "download_phase", 1),
+            last_percent=getattr(self, "last_percent", 0),
+            last_raw_percent=getattr(self, "last_raw_percent", -1),
+            last_update_time=getattr(self, "last_update_time", 0.0),
+            now=time.time(),
+            ansi_cleaner=self.clean_ansi,
+            speed_parser=self._parse_speed_to_bps,
         )
+        if update is None:
+            return
 
-        if is_two_parts:
-            if getattr(self, "finished_files_count", 0) >= 1:
-                self.download_phase = 2
-            elif (
-                self.download_phase == 1
-                and getattr(self, "last_raw_percent", -1) > 70
-                and percent_raw < 30
-            ):
-                self.download_phase = 2
+        self.download_phase = update.download_phase
+        self.finished_files_count = update.finished_files_count
+        self.last_percent = update.last_percent
+        self.last_raw_percent = update.last_raw_percent
+        self.last_update_time = update.last_update_time
 
-        if is_audio:
-            display_percent = 1 + int((percent_raw / 100.0) * 98.0)
-        elif is_two_parts:
-            if self.download_phase == 1:
-                display_percent = 1 + int((percent_raw / 100.0) * 84.0)
-            else:
-                display_percent = 86 + int((percent_raw / 100.0) * 13.0)
-        else:
-            display_percent = 1 + int((percent_raw / 100.0) * 98.0)
-
-        display_percent = max(self.last_percent, display_percent)
-        display_percent = min(99, max(1, display_percent))
-
-        current_time = time.time()
-        if (current_time - self.last_update_time > 0.5) or (display_percent != self.last_percent):
-            self.progress_signal.emit(display_percent)
-            self.current_speed_str = speed_clean
-            self.current_speed_bps = self._parse_speed_to_bps(speed_clean)
-            self.set_download_state(DownloadState.DOWNLOADING)
+        if update.reset_speed:
+            self.current_speed_bps = 0.0
+        if update.kind == "throttled":
+            return
+        if update.percent is not None:
+            self.progress_signal.emit(update.percent)
+        if update.speed_str is not None:
+            self.current_speed_str = update.speed_str
+        if update.speed_bps is not None:
+            self.current_speed_bps = update.speed_bps
+        if update.state is not None:
+            self.set_download_state(update.state)
+        if update.status_key is not None:
+            self.status_signal.emit(tr(update.status_key))
+        if update.downloaded_text is not None:
             self.progress_details_signal.emit(
-                f"{downloaded_clean} / {total_clean}",
-                speed_clean,
-                eta_clean,
-                parse_eta_seconds(eta_clean),
+                update.downloaded_text,
+                update.speed_str,
+                update.eta_str,
+                update.eta_seconds,
             )
-            self.last_update_time = current_time
-            self.last_percent = display_percent
-            self.last_raw_percent = percent_raw
 
     def _run_download_process(self, cli_args):
         ytdlp_path = BinaryManager.get_binary_path("yt-dlp")
@@ -798,29 +708,20 @@ class DownloadWorker(QThread):
                 thumbnail_url = (info.get("thumbnail") or "").strip()
 
             self._raise_if_cancelled()
+            thumbnail_url = normalize_thumbnail_url(
+                thumbnail_url,
+                fallback_video_id=(info or {}).get("id"),
+            )
             if not thumbnail_url:
                 return
 
-            if thumbnail_url.startswith("//"):
-                thumbnail_url = f"https:{thumbnail_url}"
-            elif not thumbnail_url.startswith(("http://", "https://")):
-                video_id = (info or {}).get("id")
-                if not video_id:
-                    return
-                thumbnail_url = f"https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
-
-            req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
-            image_chunks = []
-            with urllib.request.urlopen(req, timeout=5) as response:
-                while True:
-                    self._raise_if_cancelled()
-                    chunk = response.read(64 * 1024)
-                    if not chunk:
-                        break
-                    image_chunks.append(chunk)
-
-            self._raise_if_cancelled()
-            image_data = b"".join(image_chunks)
+            image_data = fetch_thumbnail_bytes(
+                thumbnail_url,
+                timeout=5,
+                chunk_size=THUMBNAIL_CHUNK_SIZE,
+                cancel_check=lambda: self.is_cancelled,
+                opener=urllib.request.urlopen,
+            )
             if image_data:
                 self.thumb_loaded_signal.emit(image_data)
         except Exception as e:
@@ -984,13 +885,7 @@ class DownloadWorker(QThread):
                 else None
             )
             if selected_tracks and len(selected_tracks) > 1:
-                languages = list(
-                    dict.fromkeys(
-                        str(track.get("language", "")).strip()
-                        for track in selected_tracks
-                        if isinstance(track, dict) and track.get("language")
-                    )
-                )
+                languages = extract_subtitle_track_languages(selected_tracks)
                 self.downloaded_sub_lang = ", ".join(
                     get_full_language_name(language) for language in languages
                 )

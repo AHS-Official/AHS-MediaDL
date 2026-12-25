@@ -27,8 +27,8 @@ The project keeps eight main source/resource directories. `docs/` contains proje
 | Directory | Current responsibility | Main contents |
 |---|---|---|
 | `app/` | Application startup, Qt bootstrap, logging setup, and shared dependency construction | `bootstrap.py`, `application_services.py`, `logging_config.py` |
-| `core/` | Download lifecycle primitives and media post-processing | `downloads/state.py`, `downloads/recovery.py`, `ffmpeg_handler.py` |
-| `services/` | External process/service integration | `yt_dlp_service.py`, `binary_manager.py`, `platform_integration.py` |
+| `core/` | Download lifecycle primitives and media post-processing | `downloads/state.py`, `downloads/recovery.py`, `downloads/file_cleanup.py`, `downloads/progress.py`, `downloads/subtitle_resolution.py`, `ffmpeg_handler.py` |
+| `services/` | External process/service integration | `yt_dlp_service.py`, `binary_manager.py`, `platform_integration.py`, `thumbnail_service.py` |
 | `managers/` | Long-lived application state and orchestration | download queue/manager, settings, history, network, notifications, theme |
 | `gui/` | PySide6 presentation and Qt-bound workflow coordination | pages, components, dialogs, controllers, Qt workers, main window, icons |
 | `utils/` | Reusable low-level helpers and protocols | paths, formatting, platform helpers, subtitles, theme data, locales, logging |
@@ -37,7 +37,7 @@ The project keeps eight main source/resource directories. `docs/` contains proje
 
 ### Important current implementation notes
 
-- `gui/workers/download_worker.py` contains `DownloadWorker`, a `QThread` that currently coordinates the download lifecycle and calls the `yt-dlp` service and FFmpeg processing. It remains in `gui/workers/` because its lifecycle is tied to Qt. Moving Qt-independent execution logic into `core/` should be considered only as a separately tested refactor.
+- `gui/workers/download_worker.py` contains `DownloadWorker`, a `QThread` that coordinates the download lifecycle and emits Qt signals while delegating command construction (`gui/workers/download_command_builder.py`), partial-file cleanup (`core/downloads/file_cleanup.py`), progress parsing (`core/downloads/progress.py`), subtitle resolution helpers (`core/downloads/subtitle_resolution.py`), thumbnail fetching (`services/thumbnail_service.py`), and FFmpeg processing (`core/ffmpeg_handler.py`). Playlist thumbnail loading lives in `gui/workers/thumbnail_worker.py`.
 - `core/ffmpeg_handler.py` owns FFmpeg post-processing, including process cancellation and cleanup.
 - `services/yt_dlp_service.py` wraps `yt-dlp` subprocess operations used by inspection workers and the retained legacy search page.
 - `managers/download_manager.py` owns active/waiting worker tracking, scheduling integration, and network-pause coordination. The pure queue-selection policy is in `managers/download_queue.py`.

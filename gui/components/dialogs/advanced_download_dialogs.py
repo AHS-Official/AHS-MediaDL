@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 from utils.formatting import clean_and_shorten_title, format_bytes
 from utils.locales import tr
 from utils.subtitles import (
+    build_subtitle_catalog,
     get_full_language_name,
     resolve_best_subtitle,
     resolve_preferred_subtitle_tracks,
@@ -1177,17 +1178,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
     def _multi_url_subtitle_tracks(self, info, *, is_audio):
         if is_audio or not self.playlist_subtitles_enabled.isChecked():
             return []
-        subtitles_dict = {}
-        for language in (info.get("subtitles") or {}):
-            if "live_chat" not in language.lower() and "chat" not in language.lower():
-                subtitles_dict[language] = {"type": "Manual", "code": language}
-        for language in (info.get("automatic_captions") or {}):
-            if (
-                language not in subtitles_dict
-                and "live_chat" not in language.lower()
-                and "chat" not in language.lower()
-            ):
-                subtitles_dict[language] = {"type": "Auto", "code": language}
+        subtitles_dict = build_subtitle_catalog(info)
         return resolve_preferred_subtitle_tracks(
             subtitles_dict,
             primary_lang=self.primary_language.text().strip() or "ar",

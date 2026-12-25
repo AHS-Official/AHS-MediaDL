@@ -2,10 +2,8 @@
 
 import os
 import shutil
-import tarfile
 import time
 import urllib.request
-import zipfile
 
 from PySide6.QtCore import QThread, Signal
 
@@ -173,62 +171,5 @@ class BinaryDownloaderWorker(QThread):
                         self.progress_signal.emit(min(95, current_pct), status_str)
 
     def _extract_ffmpeg_archive(self, archive_path: str, archive_type: str, target_dir: str):
-        """Extract ffmpeg and ffprobe from a zip or tar.xz archive."""
-        if archive_type == "tar.xz":
-            self._extract_ffmpeg_tar(archive_path, target_dir)
-        else:
-            self._extract_ffmpeg_zip(archive_path, target_dir)
-
-    @staticmethod
-    def _expected_ffmpeg_names() -> set[str]:
-        return {
-            BinaryManager.get_executable_name("ffmpeg").lower(),
-            BinaryManager.get_executable_name("ffprobe").lower(),
-        }
-
-    def _extract_ffmpeg_zip(self, zip_path: str, target_dir: str):
-        """Extracts only ffmpeg and ffprobe from a downloaded zip archive."""
-        expected = self._expected_ffmpeg_names()
-        extracted: set[str] = set()
-        with zipfile.ZipFile(zip_path, "r") as zf:
-            for member in zf.namelist():
-                base_name = os.path.basename(member).lower()
-                if base_name in expected:
-                    target_dest = os.path.join(target_dir, base_name)
-                    if os.path.exists(target_dest):
-                        try:
-                            os.remove(target_dest)
-                        except Exception:
-                            pass
-                    with zf.open(member) as source, open(target_dest, "wb") as target:
-                        shutil.copyfileobj(source, target)
-                    BinaryManager.ensure_executable(target_dest)
-                    extracted.add(base_name)
-        if not extracted:
-            raise RuntimeError("FFmpeg binaries were not found inside archive")
-
-    def _extract_ffmpeg_tar(self, tar_path: str, target_dir: str):
-        """Extracts only ffmpeg and ffprobe from a downloaded .tar.xz archive."""
-        expected = self._expected_ffmpeg_names()
-        extracted: set[str] = set()
-        with tarfile.open(tar_path, "r:xz") as tf:
-            for member in tf.getmembers():
-                if not member.isfile():
-                    continue
-                base_name = os.path.basename(member.name).lower()
-                if base_name in expected:
-                    source = tf.extractfile(member)
-                    if source is None:
-                        continue
-                    target_dest = os.path.join(target_dir, base_name)
-                    if os.path.exists(target_dest):
-                        try:
-                            os.remove(target_dest)
-                        except Exception:
-                            pass
-                    with source, open(target_dest, "wb") as target:
-                        shutil.copyfileobj(source, target)
-                    BinaryManager.ensure_executable(target_dest)
-                    extracted.add(base_name)
-        if not extracted:
-            raise RuntimeError("FFmpeg binaries were not found inside archive")
+        """Delegate FFmpeg archive extraction to the Qt-free BinaryManager service."""
+        BinaryManager.extract_ffmpeg_archive(archive_path, archive_type, target_dir)
