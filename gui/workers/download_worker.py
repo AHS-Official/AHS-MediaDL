@@ -27,10 +27,9 @@ from services.thumbnail_service import (
     normalize_thumbnail_url,
 )
 from services.yt_dlp_service import (
-    get_ytdlp_http_status,
-    get_ytdlp_retry_delay,
     is_retryable_ytdlp_error,
     run_ytdlp_json,
+    run_ytdlp_with_retries,
 )
 from utils.formatting import clean_ansi, format_duration, parse_speed_to_bps
 from utils.locales import tr
@@ -49,23 +48,10 @@ class DownloadWorker(QThread):
     metadata_loaded_signal = Signal(str, str)
     state_changed = Signal()
 
-    MAX_DOWNLOAD_ATTEMPTS = 3
-    RETRY_WAIT_INTERVAL = 0.1
-
-    @staticmethod
-    def _http_error_status(error):
-        """Extract an HTTP status code using the shared yt-dlp error parser."""
-        return get_ytdlp_http_status(error)
-
     @classmethod
     def _is_retryable_network_error(cls, error):
         """Use the shared yt-dlp transient-error classifier."""
         return is_retryable_ytdlp_error(cls.clean_ansi(str(error)))
-
-    @classmethod
-    def _retry_delay_seconds(cls, error, failed_attempt):
-        """Use the shared bounded yt-dlp retry backoff."""
-        return get_ytdlp_retry_delay(cls.clean_ansi(str(error)), failed_attempt)
 
     def __init__(
         self,
@@ -795,32 +781,22 @@ class DownloadWorker(QThread):
             logger.warning(f"Lazy thumbnail download failed: {e}")
 
     def _run_download_with_retries(self, cli_args):
-        """Run a download with bounded retries for transient network failures."""
-        for attempt in range(1, self.MAX_DOWNLOAD_ATTEMPTS + 1):
-            self._raise_if_cancelled()
-            try:
-                self._run_download_process(cli_args)
-                return
-            except Exception as error:
-                if (
-                    self._is_cancellation_error(error)
-                    or not self._is_retryable_network_error(error)
-                    or attempt >= self.MAX_DOWNLOAD_ATTEMPTS
-                ):
-                    raise
+        """Run a download through the shared yt-dlp retry policy."""
 
-                self.set_download_state(DownloadState.RETRYING)
-                self.status_signal.emit(
-                    tr("status_retrying").format(
-                        attempt=attempt,
-                        max=self.MAX_DOWNLOAD_ATTEMPTS - 1,
-                    )
+        def on_retry(attempt, max_retries, _error):
+            self.set_download_state(DownloadState.RETRYING)
+            self.status_signal.emit(
+                tr("status_retrying").format(
+                    attempt=attempt,
+                    max=max_retries,
                 )
-                delay = self._retry_delay_seconds(error, attempt)
-                wait_steps = round(delay / self.RETRY_WAIT_INTERVAL)
-                for _ in range(wait_steps):
-                    self._raise_if_cancelled()
-                    time.sleep(self.RETRY_WAIT_INTERVAL)
+            )
+
+        run_ytdlp_with_retries(
+            lambda: self._run_download_process(cli_args),
+            cancel_check=lambda: self.is_cancelled,
+            on_retry=on_retry,
+        )
 
     def _execute_download(self, cli_args, video_title):
         try:

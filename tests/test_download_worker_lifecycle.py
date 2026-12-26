@@ -249,7 +249,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._kill_proc.assert_called_once_with()
         process.wait.assert_not_called()
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_network_failure_retries_and_finalizes_after_recovery(self, sleep):
         run_process = Mock(side_effect=[Exception("connection reset"), None])
         self.worker._run_download_process = run_process
@@ -279,7 +279,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
                 )
                 worker._finalize_download = Mock()
 
-                with patch("gui.workers.download_worker.time.sleep") as sleep:
+                with patch("services.yt_dlp_service.time.sleep") as sleep:
                     worker._execute_download([], "Video")
 
                 self.assertEqual(worker._run_download_process.call_count, 2)
@@ -287,7 +287,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
                 expected_waits = 50 if status == 429 else 30
                 self.assertEqual(sleep.call_count, expected_waits)
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_permanent_http_403_error_is_not_retried(self, sleep):
         self.worker._run_download_process = Mock(
             side_effect=Exception("ERROR: HTTP Error 403: Forbidden")
@@ -300,7 +300,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._handle_download_error.assert_called_once()
         sleep.assert_not_called()
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_exhausted_http_429_is_reported_as_a_connection_error(self, sleep):
         statuses = []
         self.worker.status_signal.connect(statuses.append)
@@ -316,7 +316,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertEqual(self.worker.download_state, DownloadState.FAILED)
         self.assertEqual(statuses[-1], tr("status_error_conn"))
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_safe_format_fallback_uses_transient_network_retries(self, sleep):
         self.worker._run_download_process = Mock(
             side_effect=[
@@ -335,7 +335,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._finalize_download.assert_called_once_with()
         self.assertEqual(sleep.call_count, 30)
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_subtitle_fallback_uses_transient_network_retries(self, sleep):
         self.worker.sub_lang = "en"
         self.worker._run_download_process = Mock(
@@ -358,7 +358,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._finalize_download.assert_called_once_with()
         self.assertEqual(sleep.call_count, 30)
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_non_network_failure_is_not_retried(self, sleep):
         self.worker._run_download_process = Mock(side_effect=Exception("invalid media URL"))
         self.worker._handle_download_error = Mock()
@@ -369,7 +369,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._handle_download_error.assert_called_once()
         sleep.assert_not_called()
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_network_failure_stops_after_the_configured_retry_limit(self, sleep):
         self.worker._run_download_process = Mock(side_effect=Exception("connection reset"))
         self.worker._handle_download_error = Mock()
@@ -380,7 +380,7 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.worker._handle_download_error.assert_called_once()
         self.assertEqual(sleep.call_count, 60)
 
-    @patch("gui.workers.download_worker.time.sleep")
+    @patch("services.yt_dlp_service.time.sleep")
     def test_cancellation_during_network_retry_does_not_start_another_attempt(self, sleep):
         run_process = Mock(side_effect=Exception("connection reset"))
         self.worker._run_download_process = run_process
