@@ -267,11 +267,6 @@ class DownloadsPage(QWidget):
         self._update_filter_view(ordered_cards)
         return True
 
-    def _go_to_search(self):
-        """يفتح نافذة إضافة تحميل جديد."""
-        if hasattr(self.main_app, "navigation_controller"):
-            self.main_app.navigation_controller.change_page(0)
-
     def set_filter(self, filter_key):
         """Select a filter and update card visibility without rebuilding cards."""
         if filter_key not in self.filter_buttons:

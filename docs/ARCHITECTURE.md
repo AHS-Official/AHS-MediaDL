@@ -39,7 +39,7 @@ The project keeps eight main source/resource directories. `docs/` contains proje
 
 - `gui/workers/download_worker.py` contains `DownloadWorker`, a `QThread` that coordinates the download lifecycle and emits Qt signals while delegating command construction (`gui/workers/download_command_builder.py`), partial-file cleanup (`core/downloads/file_cleanup.py`), progress parsing (`core/downloads/progress.py`), subtitle resolution helpers (`core/downloads/subtitle_resolution.py`), thumbnail fetching (`services/thumbnail_service.py`), and FFmpeg processing (`core/ffmpeg_handler.py`). Playlist thumbnail loading lives in `gui/workers/thumbnail_worker.py`.
 - `core/ffmpeg_handler.py` owns FFmpeg post-processing, including process cancellation and cleanup.
-- `services/yt_dlp_service.py` wraps `yt-dlp` subprocess operations used by inspection workers and the retained legacy search page.
+- `services/yt_dlp_service.py` wraps `yt-dlp` subprocess operations used by inspection and download workers.
 - `managers/download_manager.py` owns active/waiting worker tracking, scheduling integration, and network-pause coordination. The pure queue-selection policy is in `managers/download_queue.py`.
 - `app/application_services.py` creates the long-lived managers and injects them into the main window.
 

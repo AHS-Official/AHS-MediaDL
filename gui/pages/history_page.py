@@ -135,11 +135,6 @@ class HistoryPage(QWidget):
                 f"color: {sub_text_color}; background: transparent; font-size: 13px;"
             )
 
-    def _go_to_search(self):
-        """يفتح نافذة إضافة تحميل جديد."""
-        if hasattr(self.main_app, "navigation_controller"):
-            self.main_app.navigation_controller.change_page(0)
-
     def _create_history_card(self, item):
         card = HistoryCard(
             title=item.get("title", tr("unknown_title")),

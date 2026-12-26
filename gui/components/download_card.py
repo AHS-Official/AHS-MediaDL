@@ -40,7 +40,6 @@ class DownloadCard(QFrame):
         self.setMinimumHeight(110)
         layout = QHBoxLayout(self)
         self.thumb_label = QLabel()
-        self.thumb_lbl = self.thumb_label  # Alias for compatibility
         self.thumb_label.setFixedSize(120, 70)
         self.thumb_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         if thumbnail_pixmap and not thumbnail_pixmap.isNull():

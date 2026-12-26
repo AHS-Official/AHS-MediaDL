@@ -11,7 +11,6 @@ try:
     from PySide6.QtWidgets import QApplication, QWidget
 
     from gui.components.buttons import SidebarNavButton
-    from gui.components.common import EmptyStateWidget
     from gui.main_window import VideoDownloader
     from utils.theme import ACCENTS
 
@@ -139,28 +138,7 @@ class TestSidebarRtlAndAccent(unittest.TestCase):
         self.assertEqual(icon_rect.center(), contents.center())
         self.assertFalse(text_rect.isValid())
 
-    def test_empty_state_action_button_refreshes_accent_without_recreation(self):
-        theme_manager = FakeThemeManager("orange")
-        widget = EmptyStateWidget(
-            "assets/icons/download.svg",
-            "No active downloads",
-            "Downloads will appear here.",
-            theme_manager=theme_manager,
-        )
-        self.addCleanup(widget.deleteLater)
 
-        widget.set_action("Start a New Download", lambda: None)
-        button = widget._action_btn
-        self.assertIn(ACCENTS["orange"]["accent"], button.styleSheet())
-
-        theme_manager.accent_name = "blue"
-        widget.update_accent_color()
-
-        self.assertIs(widget._action_btn, button)
-        self.assertIn(ACCENTS["blue"]["accent"], button.styleSheet())
-        self.assertIn(ACCENTS["blue"]["accent_hover"], button.styleSheet())
-        self.assertIn(ACCENTS["blue"]["accent_pressed"], button.styleSheet())
-        self.assertNotIn(ACCENTS["orange"]["accent"], button.styleSheet())
 
 
 if __name__ == "__main__":

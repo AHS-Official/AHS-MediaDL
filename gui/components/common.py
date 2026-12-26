@@ -2,7 +2,7 @@ from datetime import datetime
 
 from PySide6.QtCore import QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPen, QTextLayout, QTextOption
-from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from gui.icons import get_colored_icon
 
@@ -353,7 +353,7 @@ class PulsingGlowRing(QWidget):
 
 class EmptyStateWidget(QWidget):
     def __init__(
-        self, icon_path, title, subtitle="", parent=None, image_path=None, theme_manager=None
+        self, icon_path, title, subtitle="", parent=None, theme_manager=None
     ):
         super().__init__(parent)
         if theme_manager is None:
@@ -362,9 +362,6 @@ class EmptyStateWidget(QWidget):
         self.icon_path = icon_path
         self.original_title = title
         self.original_subtitle = subtitle
-        self.image_path = None
-        self._action_btn = None
-        self._hint_lbl = None
         self.setSizePolicy(self.sizePolicy().Policy.Expanding, self.sizePolicy().Policy.Expanding)
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -427,12 +424,6 @@ class EmptyStateWidget(QWidget):
             )
             container_layout.addWidget(self.subtitle_label)
 
-        # ── Action button placeholder (added via set_action) ─────────────────
-        self._btn_area = QVBoxLayout()
-        self._btn_area.setSpacing(6)
-        container_layout.addSpacing(4)
-        container_layout.addLayout(self._btn_area)
-
         main_layout.addStretch(1)
         main_layout.addWidget(self.container, 0, Qt.AlignmentFlag.AlignHCenter)
         main_layout.addStretch(1)
@@ -450,53 +441,6 @@ class EmptyStateWidget(QWidget):
         if self.container.layout() is not None:
             self.container.layout().invalidate()
         self.container.updateGeometry()
-
-    def set_action(self, btn_text, callback, hint_text=""):
-        """يضيف زر أكشن تحت الـ empty state مع hint text اختياري."""
-        if self._action_btn:
-            self._action_btn.deleteLater()
-        if self._hint_lbl:
-            self._hint_lbl.deleteLater()
-
-        self._action_btn = QPushButton(btn_text)
-        self._action_btn.setFixedHeight(40)
-        self._action_btn.setMinimumWidth(180)
-        self._action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._update_action_button_style()
-        self._action_btn.clicked.connect(callback)
-        self._btn_area.addWidget(self._action_btn, 0, Qt.AlignmentFlag.AlignCenter)
-
-        if hint_text:
-            self._hint_lbl = QLabel(hint_text)
-            self._hint_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self._hint_lbl.setStyleSheet(
-                "color: #475569; background: transparent; font-size: 11px;"
-            )
-            self._btn_area.addWidget(self._hint_lbl, 0, Qt.AlignmentFlag.AlignCenter)
-
-    def _update_action_button_style(self):
-        """Refresh the empty-state action button using the currently selected accent."""
-        if self._action_btn is None:
-            return
-
-        accent = self.theme_manager.get_accent_palette()
-        self._action_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {accent["accent"]};
-                color: #ffffff;
-                border: none;
-                border-radius: 10px;
-                font-weight: 700;
-                font-size: 13px;
-                padding: 0 22px;
-            }}
-            QPushButton:hover {{
-                background: {accent["accent_hover"]};
-            }}
-            QPushButton:pressed {{
-                background: {accent["accent_pressed"]};
-            }}
-        """)
 
     def show_loading(self, loading_title=""):
         if loading_title:
@@ -540,7 +484,6 @@ class EmptyStateWidget(QWidget):
             f"color: {acc}; background: transparent; font-weight: 700; letter-spacing: 0.3px;"
         )
         self.glow_ring.set_accent(acc)
-        self._update_action_button_style()
 
 
 class MultiLineElidedLabel(QLabel):

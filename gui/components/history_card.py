@@ -149,7 +149,6 @@ class HistoryCard(QFrame):
         layout.addWidget(self.checkbox)
 
         self.thumb_lbl = QLabel()
-        self.thumb_label = self.thumb_lbl  # Alias for compatibility
         self.thumb_lbl.setFixedSize(96, 54)
         self.thumb_lbl.setStyleSheet(
             "border-radius: 6px; background-color: #1a2035; border: 1px solid #1e293b;"

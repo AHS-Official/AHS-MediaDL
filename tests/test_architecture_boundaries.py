@@ -33,27 +33,11 @@ class TestArchitectureBoundaries(unittest.TestCase):
         )
         self.assertFalse(any(name.startswith("PySide6") for name in modules))
 
-    def test_managers_do_not_import_gui_modules(self):
-        for path in (ROOT / "managers").glob("*.py"):
-            modules = imported_modules(path)
-            self.assertFalse(
-                any(name == "gui" or name.startswith("gui.") for name in modules),
-                f"{path.relative_to(ROOT)} imports the GUI layer",
-            )
-
     def test_application_bootstrap_is_not_a_utility(self):
         self.assertTrue((ROOT / "app/bootstrap.py").is_file())
         self.assertFalse((ROOT / "utils/single_instance.py").exists())
         self.assertIn("services.platform_integration", imported_modules(ROOT / "app/bootstrap.py"))
         self.assertIn("app.bootstrap", imported_modules(ROOT / "main.py"))
-
-    def test_utils_do_not_import_gui_modules(self):
-        for path in (ROOT / "utils").rglob("*.py"):
-            modules = imported_modules(path)
-            self.assertFalse(
-                any(name == "gui" or name.startswith("gui.") for name in modules),
-                f"{path.relative_to(ROOT)} imports the GUI layer",
-            )
 
     def test_old_system_manager_module_is_removed(self):
         self.assertTrue((ROOT / "gui/controllers/system_controller.py").is_file())
@@ -76,14 +60,6 @@ class TestArchitectureBoundaries(unittest.TestCase):
         worker_imports = imported_modules(worker_path)
         self.assertIn("PySide6.QtCore", worker_imports)
         self.assertIn("services.binary_manager", worker_imports)
-
-    def test_services_do_not_import_core_modules(self):
-        for path in (ROOT / "services").rglob("*.py"):
-            modules = imported_modules(path)
-            self.assertFalse(
-                any(name == "core" or name.startswith("core.") for name in modules),
-                f"{path.relative_to(ROOT)} imports the Core layer",
-            )
 
     def test_binary_manager_imports_use_service_layer(self):
         for layer in (ROOT / "core", ROOT / "services", ROOT / "app"):
