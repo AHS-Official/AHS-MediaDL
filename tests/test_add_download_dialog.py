@@ -10,6 +10,10 @@ try:
     from PySide6.QtWidgets import QApplication, QDialog, QWidget
 
     from gui.components.dialogs.add_download_dialog import AddDownloadDialog
+from gui.components.dialogs.advanced_download_dialogs import (
+    FormatOptionsDialog,
+    PlaylistOptionsDialog,
+)
 
     PYSIDE6_AVAILABLE = True
 except ImportError:
@@ -454,6 +458,59 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.host.download_manager.process_queue.assert_called_once_with()
         dialog.accept.assert_called_once_with()
 
+
+    def test_single_and_playlist_advanced_tabs_share_the_same_settings_controls(self):
+        settings = {
+            "video_container": "mkv",
+            "audio_container": "opus",
+            "embed_subtitles": True,
+            "external_sub_format": "ass",
+            "audio_sub_format": "vtt",
+            "embed_audio_sub": False,
+            "autoplay_subtitles": True,
+        }
+        self.host.settings_manager.get.side_effect = lambda key, default=None: settings.get(
+            key, default
+        )
+
+        dialogs = [
+            FormatOptionsDialog(
+                self.host,
+                "https://example.test/video",
+                "Example video",
+                120,
+                b"",
+                [],
+                {},
+                {},
+                parent=self.host,
+            ),
+            PlaylistOptionsDialog(
+                self.host,
+                "https://example.test/playlist",
+                "Example playlist",
+                b"",
+                [],
+                parent=self.host,
+            ),
+        ]
+        for dialog in dialogs:
+            self.addCleanup(dialog.deleteLater)
+
+        for dialog in dialogs:
+            with self.subTest(dialog=type(dialog).__name__):
+                self.assertEqual(dialog.video_container.currentData(), "mkv")
+                self.assertEqual(dialog.audio_container.currentData(), "opus")
+                self.assertTrue(dialog.embed_subtitles.isChecked())
+                self.assertEqual(dialog.external_subtitle_format.currentData(), "ass")
+                self.assertEqual(dialog.audio_subtitle_format.currentData(), "vtt")
+                self.assertFalse(dialog.embed_audio_lyrics.isChecked())
+                self.assertTrue(dialog.autoplay_subtitles.isChecked())
+                self.assertTrue(dialog.embed_metadata.isChecked())
+                self.assertTrue(dialog.embed_thumbnail.isChecked())
+
+        self.assertTrue(hasattr(dialogs[1], "create_playlist_folder"))
+        self.assertTrue(hasattr(dialogs[1], "number_items"))
 
 if __name__ == "__main__":
     unittest.main()

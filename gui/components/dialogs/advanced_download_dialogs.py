@@ -233,6 +233,68 @@ class _OptionsDialog(QDialog):
         os.makedirs(audio_directory, exist_ok=True)
         return audio_directory
 
+    def _add_shared_advanced_controls(self, form, parent):
+        """Populate controls shared by the video and playlist advanced tabs."""
+        manager = self.main_app.settings_manager
+
+        self.video_container = QComboBox(parent)
+        self.video_container.addItem("MP4", "mp4")
+        self.video_container.addItem("MKV", "mkv")
+        self.video_container.setCurrentIndex(
+            max(0, self.video_container.findData(manager.get("video_container", "mp4")))
+        )
+
+        self.audio_container = QComboBox(parent)
+        for label, value in (("MP3", "mp3"), ("M4A", "m4a"), ("OPUS", "opus")):
+            self.audio_container.addItem(label, value)
+        self.audio_container.setCurrentIndex(
+            max(0, self.audio_container.findData(manager.get("audio_container", "mp3")))
+        )
+
+        self.embed_subtitles = QCheckBox(tr("adv_embed_subtitles"), parent)
+        self.embed_subtitles.setChecked(manager.get("embed_subtitles", False))
+        self.external_subtitle_format = QComboBox(parent)
+        for value in ("srt", "vtt", "ass"):
+            self.external_subtitle_format.addItem(value.upper(), value)
+        self.external_subtitle_format.setCurrentIndex(
+            max(
+                0,
+                self.external_subtitle_format.findData(
+                    manager.get("external_sub_format", "srt")
+                ),
+            )
+        )
+
+        self.audio_subtitle_format = QComboBox(parent)
+        for label, value in (
+            (tr("lrc_format_label"), "lrc"),
+            ("SRT", "srt"),
+            ("VTT", "vtt"),
+            ("ASS", "ass"),
+        ):
+            self.audio_subtitle_format.addItem(label, value)
+        self.audio_subtitle_format.setCurrentIndex(
+            max(0, self.audio_subtitle_format.findData(manager.get("audio_sub_format", "lrc")))
+        )
+
+        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), parent)
+        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
+        self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), parent)
+        self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
+        self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), parent)
+        self.embed_metadata.setChecked(True)
+        self.embed_thumbnail = QCheckBox(tr("adv_embed_thumbnail"), parent)
+        self.embed_thumbnail.setChecked(True)
+
+        form.addRow(tr("adv_video_container"), self.video_container)
+        form.addRow(tr("adv_audio_container"), self.audio_container)
+        form.addRow(self.embed_subtitles)
+        form.addRow(tr("adv_external_subtitle_format"), self.external_subtitle_format)
+        form.addRow(tr("adv_audio_lyrics_format"), self.audio_subtitle_format)
+        form.addRow(self.embed_audio_lyrics)
+        form.addRow(self.autoplay_subtitles)
+        form.addRow(self.embed_metadata)
+        form.addRow(self.embed_thumbnail)
 
 class FormatOptionsDialog(_OptionsDialog):
     """Three-tab format dialog for one inspected video."""
@@ -499,67 +561,7 @@ class FormatOptionsDialog(_OptionsDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         form.setVerticalSpacing(13)
-
-        manager = self.main_app.settings_manager
-        self.video_container = QComboBox(page)
-        self.video_container.addItem("MP4", "mp4")
-        self.video_container.addItem("MKV", "mkv")
-        self.video_container.setCurrentIndex(
-            max(0, self.video_container.findData(manager.get("video_container", "mp4")))
-        )
-
-        self.audio_container = QComboBox(page)
-        for label, value in (("MP3", "mp3"), ("M4A", "m4a"), ("OPUS", "opus")):
-            self.audio_container.addItem(label, value)
-        current_audio = manager.get("audio_container", "mp3")
-        self.audio_container.setCurrentIndex(
-            max(0, self.audio_container.findData(current_audio))
-        )
-
-        self.embed_subtitles = QCheckBox(tr("adv_embed_subtitles"), page)
-        self.embed_subtitles.setChecked(manager.get("embed_subtitles", False))
-        self.external_subtitle_format = QComboBox(page)
-        for value in ("srt", "vtt", "ass"):
-            self.external_subtitle_format.addItem(value.upper(), value)
-        self.external_subtitle_format.setCurrentIndex(
-            max(
-                0,
-                self.external_subtitle_format.findData(
-                    manager.get("external_sub_format", "srt")
-                ),
-            )
-        )
-
-        self.audio_subtitle_format = QComboBox(page)
-        for label, value in (
-            (tr("lrc_format_label"), "lrc"),
-            ("SRT", "srt"),
-            ("VTT", "vtt"),
-            ("ASS", "ass"),
-        ):
-            self.audio_subtitle_format.addItem(label, value)
-        self.audio_subtitle_format.setCurrentIndex(
-            max(0, self.audio_subtitle_format.findData(manager.get("audio_sub_format", "lrc")))
-        )
-
-        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
-        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
-        self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), page)
-        self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
-        self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), page)
-        self.embed_metadata.setChecked(True)
-        self.embed_thumbnail = QCheckBox(tr("adv_embed_thumbnail"), page)
-        self.embed_thumbnail.setChecked(True)
-
-        form.addRow(tr("adv_video_container"), self.video_container)
-        form.addRow(tr("adv_audio_container"), self.audio_container)
-        form.addRow(self.embed_subtitles)
-        form.addRow(tr("adv_external_subtitle_format"), self.external_subtitle_format)
-        form.addRow(tr("adv_audio_lyrics_format"), self.audio_subtitle_format)
-        form.addRow(self.embed_audio_lyrics)
-        form.addRow(self.autoplay_subtitles)
-        form.addRow(self.embed_metadata)
-        form.addRow(self.embed_thumbnail)
+        self._add_shared_advanced_controls(form, page)
         layout.addLayout(form)
         layout.addStretch()
         self.tabs.addTab(page, tr("adv_tab_advanced"))
@@ -1115,50 +1117,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
         layout = QVBoxLayout(page)
         form = QFormLayout()
         manager = self.main_app.settings_manager
-
-        self.video_container = QComboBox(page)
-        self.video_container.addItem("MP4", "mp4")
-        self.video_container.addItem("MKV", "mkv")
-        self.video_container.setCurrentIndex(
-            max(0, self.video_container.findData(manager.get("video_container", "mp4")))
-        )
-
-        self.audio_container = QComboBox(page)
-        for label, value in (("MP3", "mp3"), ("M4A", "m4a"), ("OPUS", "opus")):
-            self.audio_container.addItem(label, value)
-        self.audio_container.setCurrentIndex(
-            max(0, self.audio_container.findData(manager.get("audio_container", "mp3")))
-        )
-
-        self.embed_subtitles = QCheckBox(tr("adv_embed_subtitles"), page)
-        self.embed_subtitles.setChecked(manager.get("embed_subtitles", False))
-        self.external_subtitle_format = QComboBox(page)
-        for value in ("srt", "vtt", "ass"):
-            self.external_subtitle_format.addItem(value.upper(), value)
-        self.external_subtitle_format.setCurrentIndex(
-            max(0, self.external_subtitle_format.findData(manager.get("external_sub_format", "srt")))
-        )
-
-        self.audio_subtitle_format = QComboBox(page)
-        for label, value in (
-            (tr("lrc_format_label"), "lrc"),
-            ("SRT", "srt"),
-            ("VTT", "vtt"),
-            ("ASS", "ass"),
-        ):
-            self.audio_subtitle_format.addItem(label, value)
-        self.audio_subtitle_format.setCurrentIndex(
-            max(0, self.audio_subtitle_format.findData(manager.get("audio_sub_format", "lrc")))
-        )
-
-        self.embed_audio_lyrics = QCheckBox(tr("adv_embed_audio_lyrics"), page)
-        self.embed_audio_lyrics.setChecked(manager.get("embed_audio_sub", True))
-        self.autoplay_subtitles = QCheckBox(tr("adv_autoplay_subtitles"), page)
-        self.autoplay_subtitles.setChecked(manager.get("autoplay_subtitles", False))
-        self.embed_metadata = QCheckBox(tr("adv_embed_metadata"), page)
-        self.embed_metadata.setChecked(True)
-        self.embed_thumbnail = QCheckBox(tr("adv_embed_thumbnail"), page)
-        self.embed_thumbnail.setChecked(True)
+        self._add_shared_advanced_controls(form, page)
 
         self.create_playlist_folder = QCheckBox(tr("adv_create_playlist_folder"), page)
         self.create_playlist_folder.setChecked(
@@ -1176,15 +1135,6 @@ class PlaylistOptionsDialog(_OptionsDialog):
         )
         self.output_directory.textChanged.connect(self._mark_output_directory_manual)
 
-        form.addRow(tr("adv_video_container"), self.video_container)
-        form.addRow(tr("adv_audio_container"), self.audio_container)
-        form.addRow(self.embed_subtitles)
-        form.addRow(tr("adv_external_subtitle_format"), self.external_subtitle_format)
-        form.addRow(tr("adv_audio_lyrics_format"), self.audio_subtitle_format)
-        form.addRow(self.embed_audio_lyrics)
-        form.addRow(self.autoplay_subtitles)
-        form.addRow(self.embed_metadata)
-        form.addRow(self.embed_thumbnail)
         form.addRow(self.create_playlist_folder)
         form.addRow(tr("adv_folder_name"), self.folder_name)
         form.addRow(self.number_items)
