@@ -23,10 +23,10 @@ from gui.workers.download_command_builder import build_download_cli_args
 from services.binary_manager import BinaryManager
 from services.process_control import (
     get_platform_popen_kwargs,
-    process_group_exists,
     resume_process_tree,
     suspend_process_tree,
     terminate_process_tree,
+    wait_for_process_group_exit,
 )
 from services.thumbnail_service import (
     THUMBNAIL_CHUNK_SIZE,
@@ -110,6 +110,7 @@ class DownloadWorker(QThread):
         self.proc = None
         self.current_speed_bps = 0.0
         self.current_speed_str = "N/A"
+        self._prefetched_info = None
 
     def pause(self, reason="manual"):
         """Pause the worker and record whether the user or network requested it."""
@@ -246,28 +247,16 @@ class DownloadWorker(QThread):
             except OSError as error:
                 logger.warning("Failed to terminate yt-dlp process group: %s", error)
 
-            deadline = time.monotonic() + 1.0
-            while group_may_exist and time.monotonic() < deadline:
+            if group_may_exist:
                 try:
-                    group_may_exist = process_group_exists(pid)
-                except OSError as error:
+                    group_may_exist = not wait_for_process_group_exit(
+                        pid,
+                        timeout=1.0,
+                        process=process,
+                    )
+                except Exception as error:
                     logger.warning("Failed to inspect yt-dlp process group: %s", error)
-                    break
-                if not group_may_exist:
-                    break
-
-                remaining = deadline - time.monotonic()
-                wait_slice = min(0.05, max(0.0, remaining))
-                if process.poll() is None:
-                    try:
-                        process.wait(timeout=wait_slice)
-                    except subprocess.TimeoutExpired:
-                        pass
-                    except Exception as error:
-                        logger.warning("Failed while waiting for yt-dlp process: %s", error)
-                        break
-                else:
-                    time.sleep(wait_slice)
+                    group_may_exist = True
 
             # A child can ignore SIGTERM even after the group leader exits.
             if group_may_exist:
@@ -306,16 +295,26 @@ class DownloadWorker(QThread):
             except Exception as error:
                 logger.warning("Failed to stop yt-dlp process: %s", error)
 
+    def _fetch_video_info(self):
+        """Fetch and cache yt-dlp metadata shared by this worker's preparation steps."""
+        if isinstance(self._prefetched_info, dict):
+            return self._prefetched_info
+
+        info = run_ytdlp_json(
+            ["--flat-playlist", self.url],
+            cancel_check=lambda: self.is_cancelled,
+            settings=self.settings,
+        )
+        if isinstance(info, dict):
+            self._prefetched_info = info
+        return info
+
     def _inspect_subtitle_catalog(self, *, log_errors: bool = False):
         self.subtitle_status = "unavailable"
         self.set_download_state(DownloadState.INSPECTING)
         self.status_signal.emit(tr("status_inspecting_subs"))
         try:
-            info = run_ytdlp_json(
-                ["--flat-playlist", self.url],
-                cancel_check=lambda: self.is_cancelled,
-                settings=self.settings,
-            )
+            info = self._fetch_video_info()
             return select_subtitle_catalog_from_info(info)
         except Exception as error:
             if self._is_cancellation_error(error):
@@ -339,11 +338,7 @@ class DownloadWorker(QThread):
         self.set_download_state(DownloadState.INSPECTING)
         self.status_signal.emit(tr("searching"))
         try:
-            info = run_ytdlp_json(
-                ["--flat-playlist", self.url],
-                cancel_check=lambda: self.is_cancelled,
-                settings=self.settings,
-            )
+            info = self._fetch_video_info()
         except Exception as error:
             if self._is_cancellation_error(error):
                 raise Exception("DOWNLOAD_CANCELLED") from error
@@ -378,6 +373,8 @@ class DownloadWorker(QThread):
         return info
 
     def _resolve_subtitles(self, video_title, prefetched_info=None):
+        if isinstance(prefetched_info, dict):
+            self._prefetched_info = prefetched_info
         playlist_policy = (
             self.download_options.get("playlist_subtitle_policy")
             if self.download_options is not None
@@ -680,11 +677,7 @@ class DownloadWorker(QThread):
             info = None
             if not thumbnail_url:
                 # Older call sites and restored downloads may not have retained metadata.
-                info = run_ytdlp_json(
-                    ["--flat-playlist", self.url],
-                    cancel_check=lambda: self.is_cancelled,
-                    settings=self.settings,
-                )
+                info = self._fetch_video_info()
                 thumbnail_url = (info.get("thumbnail") or "").strip()
 
             self._raise_if_cancelled()

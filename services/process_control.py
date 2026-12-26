@@ -4,6 +4,7 @@ import ctypes
 import os
 import signal
 import subprocess
+import time
 from ctypes import wintypes
 from typing import Any, cast
 
@@ -103,3 +104,22 @@ def process_group_exists(process_group_id: int) -> bool:
         return False
     except PermissionError:
         return True
+
+
+def wait_for_process_group_exit(
+    process_group_id: int,
+    timeout: float,
+    process: subprocess.Popen | None = None,
+) -> bool:
+    """Wait until every member of a POSIX process group has exited."""
+    deadline = time.monotonic() + max(0.0, timeout)
+    while True:
+        if process is not None:
+            process.poll()  # Reap the group leader when it exits.
+        if not process_group_exists(process_group_id):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(0.05, remaining))
+

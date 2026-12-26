@@ -62,8 +62,8 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         )
         self.process.wait.assert_called_with(timeout=1.0)
 
-    @patch("core.ffmpeg_handler.time.sleep")
-    @patch("core.ffmpeg_handler.time.monotonic")
+    @patch("services.process_control.time.sleep")
+    @patch("services.process_control.time.monotonic")
     @patch("services.process_control.os.killpg")
     def test_termination_escalates_to_sigkill_when_group_survives(self, killpg, monotonic, sleep):
         clock = [0.0]

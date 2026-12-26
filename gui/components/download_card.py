@@ -339,32 +339,38 @@ class DownloadCard(QFrame):
             if hasattr(self, "worker") and self.worker:
                 self.worker.resume()
 
-    def action_play_file(self):
-        from utils.platform import open_file_or_folder
-
+    def _find_existing_media_file(self):
+        """Resolve the downloaded media file when yt-dlp changed its extension."""
         path = os.path.normpath(self.save_path)
         if os.path.exists(path):
-            open_file_or_folder(path, select_file=False)
-            return
+            return path
 
-        folder_path = os.path.dirname(path)
         base_path = os.path.splitext(path)[0]
         folder, base_name = os.path.split(base_path)
         target_prefix = base_name + "."
-        possible_files = []
-        if os.path.exists(folder):
-            try:
-                for entry in os.listdir(folder):
-                    if entry.startswith(target_prefix) and not entry.lower().endswith(
-                        (".srt", ".vtt", ".ass", ".lrc")
-                    ):
-                        possible_files.append(os.path.join(folder, entry))
-            except Exception:
-                pass
+        if not os.path.exists(folder):
+            return None
 
-        if possible_files:
-            open_file_or_folder(possible_files[0], select_file=False)
-        elif os.path.exists(folder_path):
+        try:
+            for entry in os.listdir(folder):
+                if entry.startswith(target_prefix) and not entry.lower().endswith(
+                    (".srt", ".vtt", ".ass", ".lrc")
+                ):
+                    return os.path.join(folder, entry)
+        except Exception:
+            return None
+        return None
+
+    def action_play_file(self):
+        from utils.platform import open_file_or_folder
+
+        path = self._find_existing_media_file()
+        if path:
+            open_file_or_folder(path, select_file=False)
+            return
+
+        folder_path = os.path.dirname(os.path.normpath(self.save_path))
+        if os.path.exists(folder_path):
             open_file_or_folder(folder_path)
 
     def mouseDoubleClickEvent(self, event):
@@ -380,29 +386,13 @@ class DownloadCard(QFrame):
     def action_open_folder(self):
         from utils.platform import open_file_or_folder
 
-        path = os.path.normpath(self.save_path)
-        if os.path.exists(path):
+        path = self._find_existing_media_file()
+        if path:
             open_file_or_folder(path, select_file=True)
             return
 
-        folder_path = os.path.dirname(path)
-        base_path = os.path.splitext(path)[0]
-        folder, base_name = os.path.split(base_path)
-        target_prefix = base_name + "."
-        possible_files = []
-        if os.path.exists(folder):
-            try:
-                for entry in os.listdir(folder):
-                    if entry.startswith(target_prefix) and not entry.lower().endswith(
-                        (".srt", ".vtt", ".ass", ".lrc")
-                    ):
-                        possible_files.append(os.path.join(folder, entry))
-            except Exception:
-                pass
-
-        if possible_files:
-            open_file_or_folder(possible_files[0], select_file=True)
-        elif os.path.exists(folder_path):
+        folder_path = os.path.dirname(os.path.normpath(self.save_path))
+        if os.path.exists(folder_path):
             open_file_or_folder(folder_path)
         else:
             self.status_label.setText(tr("file_deleted_or_moved"))

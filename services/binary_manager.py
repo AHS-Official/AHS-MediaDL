@@ -342,24 +342,30 @@ class BinaryManager:
         return "managed" if cls.is_binary_in_app_bin(binary_name) else "system"
 
     @staticmethod
+    def _run_version_probe(path: str, timeout: float) -> str:
+        """Run an executable's version command and return its first output line."""
+        result = subprocess.run(
+            [path, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            creationflags=(
+                int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if os.name == "nt" or sys.platform == "win32"
+                else 0
+            ),
+        )
+        output = (result.stdout or "").strip() or (result.stderr or "").strip()
+        return output.splitlines()[0] if output else ""
+
+    @staticmethod
     def _runtime_version(path: str) -> str:
         try:
-            result = subprocess.run(
-                [path, "--version"],
-                capture_output=True,
-                text=True,
-                timeout=2,
-                check=False,
-                creationflags=(
-                    int(getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                    if os.name == "nt"
-                    else 0
-                ),
-            )
+            output = BinaryManager._run_version_probe(path, timeout=2)
         except (OSError, subprocess.SubprocessError):
             return "unknown"
-        output = (result.stdout or result.stderr or "").strip()
-        return output.splitlines()[0][:120] if output else "unknown"
+        return output[:120] if output else "unknown"
 
     @classmethod
     def get_javascript_runtime_status(cls) -> dict[str, dict[str, str | None]]:
@@ -435,19 +441,8 @@ class BinaryManager:
         if not bin_path or not os.path.exists(bin_path):
             return tr("tools_version_not_installed")
         try:
-            creationflags = (
-                int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if sys.platform == "win32" else 0
-            )
-            res = subprocess.run(
-                [bin_path, "--version"],
-                capture_output=True,
-                text=True,
-                timeout=4,
-                creationflags=creationflags,
-            )
-            out = res.stdout.strip() or res.stderr.strip()
-            if out:
-                first_line = out.splitlines()[0]
+            first_line = cls._run_version_probe(bin_path, timeout=4)
+            if first_line:
                 if binary_name.lower() in ["ffmpeg", "ffprobe"] and "version" in first_line:
                     parts = first_line.split("version")
                     if len(parts) > 1:

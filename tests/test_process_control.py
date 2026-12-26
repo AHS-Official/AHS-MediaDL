@@ -59,6 +59,46 @@ class TestProcessControl(unittest.TestCase):
         killpg.side_effect = PermissionError()
         self.assertTrue(process_control.process_group_exists(34567))
 
+    @patch("services.process_control.process_group_exists", return_value=False)
+    def test_wait_for_process_group_exit_reaps_leader_and_detects_exit(self, group_exists):
+        process = Mock(pid=45670)
+
+        self.assertTrue(
+            process_control.wait_for_process_group_exit(
+                45670,
+                timeout=1.0,
+                process=process,
+            )
+        )
+
+        process.poll.assert_called_once_with()
+        group_exists.assert_called_once_with(45670)
+
+    @patch("services.process_control.time.sleep")
+    @patch("services.process_control.time.monotonic")
+    @patch("services.process_control.process_group_exists", return_value=True)
+    def test_wait_for_process_group_exit_stops_at_timeout(
+        self, group_exists, monotonic, sleep
+    ):
+        clock = [0.0]
+        monotonic.side_effect = lambda: clock[0]
+        sleep.side_effect = lambda duration: clock.__setitem__(
+            0, clock[0] + duration
+        )
+        process = Mock(pid=45671)
+
+        self.assertFalse(
+            process_control.wait_for_process_group_exit(
+                45671,
+                timeout=0.1,
+                process=process,
+            )
+        )
+
+        self.assertGreater(sleep.call_count, 0)
+        self.assertGreater(process.poll.call_count, 0)
+        self.assertGreater(group_exists.call_count, 0)
+
     def test_windows_popen_options_hide_the_console_window(self):
         startupinfo = SimpleNamespace(dwFlags=0, wShowWindow=0)
         with (

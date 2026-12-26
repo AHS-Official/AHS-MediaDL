@@ -72,8 +72,8 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             ],
         )
 
-    @patch("gui.workers.download_worker.time.sleep")
-    @patch("gui.workers.download_worker.time.monotonic")
+    @patch("services.process_control.time.sleep")
+    @patch("services.process_control.time.monotonic")
     @patch("services.process_control.os.killpg")
     def test_cancel_escalates_to_sigkill_when_group_does_not_exit(self, killpg, monotonic, sleep):
         clock = [0.0]

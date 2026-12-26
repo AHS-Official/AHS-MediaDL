@@ -24,8 +24,9 @@ from gui.controllers.inspection_workflow_controller import InspectionWorkflowCon
 from gui.icons import get_colored_icon
 from utils.locales import tr
 from utils.media_formats import (
-    build_audio_format_selector,
-    build_video_format_selector,
+    build_quick_format_selector,
+    resolve_quick_audio_format_id,
+    resolve_quick_video_format_id,
 )
 from utils.media_urls import (
     get_youtube_video_playlist_ids,
@@ -257,16 +258,21 @@ class AddDownloadDialog(QDialog):
         manager = self.main_window.settings_manager
         mode = options.get("mode", "video")
         is_audio = mode == "audio"
-        quality = options.get("video_quality")
+        quality = (
+            options.get("audio_quality", "best")
+            if is_audio
+            else options.get("video_quality")
+        )
+        format_code = build_quick_format_selector(
+            "audio" if is_audio else "video",
+            quality,
+        )
 
         if is_audio:
             extension = manager.get("audio_container", "mp3")
-            format_code = build_audio_format_selector()
             media_type = "audio"
         else:
             extension = manager.get("video_container", "mp4")
-            max_height = quality if isinstance(quality, int) and quality > 0 else None
-            format_code = build_video_format_selector(max_height=max_height)
             media_type = "video"
 
         directory = self._default_output_directory(is_audio=is_audio)
@@ -456,38 +462,9 @@ class AddDownloadDialog(QDialog):
         )
 
         if mode == "video":
-            candidates = [
-                item
-                for item in dialog.format_options
-                if item.get("has_video")
-                and not item.get("has_audio")
-                and item.get("format_id")
-            ]
-            if quality in ("best", None):
-                selected = "bestvideo"
-            else:
-                heights = []
-                for item in candidates:
-                    try:
-                        height = int(item.get("height") or 0)
-                    except (TypeError, ValueError):
-                        continue
-                    if height:
-                        heights.append((height, str(item["format_id"])))
-                if quality == "worst":
-                    selected = min(heights, default=(0, ""))[1]
-                elif isinstance(quality, int):
-                    eligible = [item for item in heights if item[0] <= quality]
-                    if eligible:
-                        selected = max(eligible)[1]
-                    elif heights:
-                        selected = min(heights)[1]
-                    else:
-                        selected = "bestvideo"
-                else:
-                    selected = "bestvideo"
-                if not selected:
-                    return False
+            selected = resolve_quick_video_format_id(dialog.format_options, quality)
+            if not selected:
+                return False
             video_index = dialog.video_combo.findData(selected)
             audio_index = dialog.audio_combo.findData("bestaudio")
             if video_index < 0 or audio_index < 0:
@@ -497,34 +474,9 @@ class AddDownloadDialog(QDialog):
             return True
 
         if mode == "audio":
-            candidates = [
-                item
-                for item in dialog.format_options
-                if item.get("has_audio")
-                and not item.get("has_video")
-                and item.get("format_id")
-            ]
-            if quality == "best":
-                selected = "bestaudio"
-            else:
-                bitrates = []
-                for item in candidates:
-                    try:
-                        bitrate = float(item.get("abr") or item.get("tbr") or 0)
-                    except (TypeError, ValueError):
-                        continue
-                    if bitrate:
-                        bitrates.append((bitrate, str(item["format_id"])))
-                if bitrates:
-                    selected = (
-                        min(bitrates, default=(0, ""))[1]
-                        if quality == "worst"
-                        else max(bitrates, default=(0, ""))[1]
-                    )
-                else:
-                    selected = ""
-                if not selected:
-                    return False
+            selected = resolve_quick_audio_format_id(dialog.format_options, quality)
+            if not selected:
+                return False
             video_index = dialog.video_combo.findData("none")
             audio_index = dialog.audio_combo.findData(selected)
             if video_index < 0 or audio_index < 0:
@@ -638,6 +590,7 @@ class AddDownloadDialog(QDialog):
             is_playlist = is_playlist and not payload.get("multi_url", False)
         else:
             jobs = [payload]
+            is_playlist = False
 
         if not jobs:
             self.show_input_page(clear_input=False)

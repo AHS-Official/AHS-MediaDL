@@ -10,8 +10,8 @@ from typing import IO, Any
 
 from services.process_control import (
     get_platform_popen_kwargs,
-    process_group_exists,
     terminate_process_tree,
+    wait_for_process_group_exit,
 )
 from utils.locales import tr
 from utils.logger import logger
@@ -219,24 +219,6 @@ def _is_cancellation_error(error: Exception, cancel_check=None) -> bool:
     )
 
 
-def _wait_for_process_group_exit(
-    pgid: int,
-    timeout: float,
-    process: subprocess.Popen | None = None,
-) -> bool:
-    """Wait briefly for every member of a process group to exit."""
-    deadline = time.monotonic() + max(0.0, timeout)
-    while True:
-        if process is not None:
-            process.poll()  # Reap the group leader when it exits.
-        if not process_group_exists(pgid):
-            return True
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return False
-        time.sleep(min(0.05, remaining))
-
-
 def _wait_for_process(process: subprocess.Popen, timeout: float = 1.0) -> None:
     """Reap a process without allowing cleanup to block indefinitely."""
     try:
@@ -280,7 +262,7 @@ def _terminate_process_tree(process: subprocess.Popen, grace_period: float = 1.0
             except Exception:
                 pass
 
-    group_exited = _wait_for_process_group_exit(
+    group_exited = wait_for_process_group_exit(
         process_group_id,
         grace_period,
         process,
@@ -296,7 +278,7 @@ def _terminate_process_tree(process: subprocess.Popen, grace_period: float = 1.0
                 process_group_id,
                 error,
             )
-        if not _wait_for_process_group_exit(process_group_id, 1.0, process):
+        if not wait_for_process_group_exit(process_group_id, 1.0, process):
             logger.error("FFmpeg process group %s remained after SIGKILL", process_group_id)
 
     _wait_for_process(process)

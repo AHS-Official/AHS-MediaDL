@@ -26,10 +26,7 @@ from PySide6.QtWidgets import (
 
 from utils.formatting import clean_and_shorten_title, format_bytes, format_duration
 from utils.locales import tr
-from utils.media_formats import (
-    build_audio_format_selector,
-    build_video_format_selector,
-)
+from utils.media_formats import build_quick_format_selector
 from utils.paths import get_default_output_directory, get_unique_output_path
 from utils.subtitles import (
     build_subtitle_catalog,
@@ -723,19 +720,15 @@ class PlaylistOptionsDialog(_OptionsDialog):
                     self.global_quality_combo.setCurrentIndex(quality_index)
             return
 
+        format_code = build_quick_format_selector(mode, quality)
         if mode == "audio":
-            format_code = build_audio_format_selector(worst=quality == "worst")
             label = tr("add_dialog_quick_audio_action")
+        elif quality == "worst":
+            label = tr("add_dialog_worst_quality")
+        elif isinstance(quality, int):
+            label = f"{quality}p"
         else:
-            if quality == "worst":
-                format_code = build_video_format_selector(worst=True)
-                label = tr("add_dialog_worst_quality")
-            elif isinstance(quality, int):
-                format_code = build_video_format_selector(max_height=quality)
-                label = f"{quality}p"
-            else:
-                format_code = build_video_format_selector()
-                label = tr("add_dialog_quick_video_action")
+            label = tr("add_dialog_quick_video_action")
 
         preset = {"format_code": format_code, "mode": mode}
         self.preset_combo.addItem(label, preset)
@@ -1185,7 +1178,7 @@ class PlaylistOptionsDialog(_OptionsDialog):
 
             if is_audio:
                 quality = (self._quick_options or {}).get("audio_quality", "best")
-                format_code = build_audio_format_selector(worst=quality == "worst")
+                format_code = build_quick_format_selector("audio", quality)
                 format_label = (
                     tr("add_dialog_worst_quality")
                     if quality == "worst"
@@ -1197,15 +1190,15 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 requested_height = entry.get("multi_quality_height")
                 quick_quality = (self._quick_options or {}).get("video_quality")
                 if self._quick_mode == "video" and quick_quality == "worst":
-                    format_code = build_video_format_selector(worst=True)
+                    format_code = build_quick_format_selector("video", "worst")
                     format_label = tr("add_dialog_worst_quality")
                 elif requested_height is None:
-                    format_code = build_video_format_selector()
+                    format_code = build_quick_format_selector("video")
                     format_label = tr("adv_auto_best")
                 else:
                     requested_height = int(requested_height)
-                    format_code = build_video_format_selector(
-                        max_height=requested_height
+                    format_code = build_quick_format_selector(
+                        "video", requested_height
                     )
                     format_label = f"{requested_height}p"
                 extension = self.video_container.currentData()

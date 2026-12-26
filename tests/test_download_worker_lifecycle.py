@@ -137,6 +137,55 @@ class TestDownloadWorkerLifecycle(unittest.TestCase):
         self.assertTrue(callable(run_json.call_args.kwargs["cancel_check"]))
         urlopen.assert_not_called()
 
+    def test_playlist_metadata_is_reused_for_thumbnail_lookup(self):
+        self.worker.is_playlist_sub = True
+        self.worker.download_options = {
+            "playlist_subtitle_policy": {"enabled": True},
+        }
+        self.worker.needs_thumbnail = True
+        info = {
+            "thumbnail": "https://example.test/thumbnail.jpg",
+            "subtitles": {"en": [{"ext": "srt"}]},
+        }
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.read.side_effect = [b"image-data", b""]
+
+        with patch(
+            "gui.workers.download_worker.run_ytdlp_json",
+            return_value=info,
+        ) as run_json, patch(
+            "gui.workers.download_worker.urllib.request.urlopen",
+            return_value=response,
+        ) as urlopen:
+            catalog = self.worker._inspect_subtitle_catalog()
+            self.worker._load_thumbnail_if_needed()
+
+        self.assertIn("en", catalog)
+        run_json.assert_called_once()
+        urlopen.assert_called_once()
+
+    def test_queued_metadata_is_reused_by_subtitle_inspection(self):
+        self.worker.download_options = {
+            "resolve_metadata_in_queue": True,
+            "playlist_subtitle_policy": {"enabled": True},
+        }
+        info = {
+            "title": "Queued video",
+            "duration": 125,
+            "subtitles": {"en": [{"ext": "srt"}]},
+        }
+
+        with patch(
+            "gui.workers.download_worker.run_ytdlp_json",
+            return_value=info,
+        ) as run_json:
+            self.worker._resolve_queued_metadata()
+            catalog = self.worker._inspect_subtitle_catalog()
+
+        self.assertIn("en", catalog)
+        run_json.assert_called_once()
+
     def test_thumbnail_response_read_stops_before_emitting_after_cancellation(self):
         self.worker.needs_thumbnail = True
         self.worker.thumbnail_url = "https://example.test/thumbnail.jpg"
