@@ -268,7 +268,7 @@ def run_ytdlp_json(
         "encoding": "utf-8",
         "errors": "replace",
     }
-    popen_kwargs.update(_get_platform_popen_kwargs())
+    popen_kwargs.update(get_platform_popen_kwargs())
     proc = subprocess.Popen(cmd, **popen_kwargs)
 
     try:
