@@ -134,6 +134,59 @@ class TestDownloadController(unittest.TestCase):
         )
         self.assertEqual(history_page.add_history_item.call_count, 2)
 
+    def test_completed_download_uses_shared_history_persistence_and_notifies(self):
+        history_manager = MagicMock()
+        history_manager.add_to_history.return_value = 42
+        history_page = MagicMock()
+        show_notification = MagicMock()
+        app = SimpleNamespace(
+            history_manager=history_manager,
+            page_history=history_page,
+            show_notification=show_notification,
+        )
+        controller = DownloadController(app)
+        pixmap = object()
+        worker = SimpleNamespace(
+            save_path="/tmp/example.mp4",
+            url="https://example.test/video",
+        )
+        card = SimpleNamespace(
+            worker=worker,
+            url=worker.url,
+            save_path=worker.save_path,
+            title_label=SimpleNamespace(_full_text="Successful example"),
+            duration="02:30",
+            media_type="video",
+            set_completed_size=MagicMock(),
+            thumb_label=SimpleNamespace(pixmap=MagicMock(return_value=pixmap)),
+        )
+
+        with (
+            patch("gui.controllers.download_controller.os.path.exists", return_value=True),
+            patch("gui.controllers.download_controller.os.path.getsize", return_value=1536),
+            patch.object(controller, "_save_completion_thumbnail", return_value="/tmp/thumb.png"),
+        ):
+            controller._record_completed_download(card, worker)
+
+        history_manager.add_to_history.assert_called_once_with(
+            "Successful example",
+            "02:30",
+            "1.5 KB",
+            "https://example.test/video",
+            "video",
+            thumb_path="/tmp/thumb.png",
+            save_path="/tmp/example.mp4",
+        )
+        history_record = history_page.add_history_item.call_args.args[0]
+        self.assertEqual(history_record["id"], 42)
+        self.assertEqual(history_record["status"], "completed")
+        self.assertEqual(history_record["error_message"], "")
+        self.assertEqual(history_record["thumb_path"], "/tmp/thumb.png")
+        card.set_completed_size.assert_called_once_with("1.5 KB")
+        show_notification.assert_called_once_with(
+            tr("status_done"), "Successful example", pixmap
+        )
+
     def test_reload_download_resets_card_and_restarts_worker(self):
         app = MagicMock()
         controller = DownloadController(app)

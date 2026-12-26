@@ -112,6 +112,56 @@ class DownloadController(QObject):
                 )
         )
 
+    def _persist_history_entry(
+        self,
+        history_manager,
+        *,
+        title,
+        duration,
+        size_text,
+        url,
+        media_type,
+        thumbnail_path,
+        save_path,
+        status="completed",
+        error_message="",
+    ):
+        """Persist one history record and mirror it into the visible history page."""
+        history_kwargs = {}
+        if status != "completed" or error_message:
+            history_kwargs = {"status": status, "error_message": error_message}
+
+        row_id = history_manager.add_to_history(
+            title,
+            duration,
+            size_text,
+            url,
+            media_type,
+            thumb_path=thumbnail_path,
+            save_path=save_path,
+            **history_kwargs,
+        )
+        history_page = getattr(self.main_app, "page_history", None)
+        if history_page is None:
+            return None
+
+        history_page.add_history_item(
+            {
+                "id": row_id,
+                "title": title,
+                "url": url,
+                "type": media_type,
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "thumb_path": thumbnail_path,
+                "save_path": save_path,
+                "duration": duration,
+                "size": size_text,
+                "status": status,
+                "error_message": error_message,
+            }
+        )
+        return history_page
+
     @Slot(object, object, str)
     def _record_terminal_download_state(self, card, worker, state):
         """Persist one failed or cancelled attempt without touching the UI from a worker thread."""
@@ -146,34 +196,18 @@ class DownloadController(QObject):
             size_mb = size_bytes / (1024 * 1024)
             size_text = f"{size_bytes / 1024:.1f} KB" if size_mb < 1 else f"{size_mb:.1f} MB"
             thumbnail_path = self._save_completion_thumbnail(card, url)
-            row_id = history_manager.add_to_history(
-                title,
-                duration,
-                size_text,
-                url,
-                media_type,
-                thumb_path=thumbnail_path,
+            self._persist_history_entry(
+                history_manager,
+                title=title,
+                duration=duration,
+                size_text=size_text,
+                url=url,
+                media_type=media_type,
+                thumbnail_path=thumbnail_path,
                 save_path=save_path,
                 status=state,
                 error_message=error_message,
             )
-            history_page = getattr(main_app, "page_history", None)
-            if history_page is not None:
-                history_page.add_history_item(
-                    {
-                        "id": row_id,
-                        "title": title,
-                        "url": url,
-                        "type": media_type,
-                        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        "thumb_path": thumbnail_path,
-                        "save_path": save_path,
-                        "duration": duration,
-                        "size": size_text,
-                        "status": state,
-                        "error_message": error_message,
-                    }
-                )
         except Exception as error:
             logger.warning("Error recording terminal download attempt: %s", error)
 
@@ -205,34 +239,17 @@ class DownloadController(QObject):
             if history_manager is None:
                 return
 
-            row_id = history_manager.add_to_history(
-                title,
-                duration,
-                size_text,
-                url,
-                media_type,
-                thumb_path=thumbnail_path,
+            history_page = self._persist_history_entry(
+                history_manager,
+                title=title,
+                duration=duration,
+                size_text=size_text,
+                url=url,
+                media_type=media_type,
+                thumbnail_path=thumbnail_path,
                 save_path=save_path,
             )
-
-            history_page = getattr(main_app, "page_history", None)
             if history_page is not None:
-                history_page.add_history_item(
-                    {
-                        "id": row_id,
-                        "title": title,
-                        "url": url,
-                        "type": media_type,
-                        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                        "thumb_path": thumbnail_path,
-                        "save_path": save_path,
-                        "duration": duration,
-                        "size": size_text,
-                        "status": "completed",
-                        "error_message": "",
-                    }
-                )
-
                 show_notification = getattr(main_app, "show_notification", None)
                 if callable(show_notification):
                     show_notification(tr("status_done"), title, card.thumb_label.pixmap())
