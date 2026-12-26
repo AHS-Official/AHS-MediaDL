@@ -693,6 +693,75 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
     return save_path
 
 
+def _embed_video_subtitle_tracks(
+    worker,
+    save_path,
+    subtitle_paths,
+    ffmpeg_path,
+    autoplay_subtitles,
+    cancel_check,
+    total_duration,
+    *,
+    optional_subtitle_stream=False,
+    check_cancellation_after_replace=False,
+    nonzero_exit_message=None,
+    exception_log_level="warning",
+    exception_log_message="Could not embed video subtitles: %s",
+):
+    """Embed one or more subtitle inputs while preserving each caller's stream policy."""
+    extension = os.path.splitext(save_path)[1].lower().lstrip(".")
+    subtitle_codec = (
+        "mov_text" if extension in {"mp4", "mov"}
+        else "webvtt" if extension == "webm"
+        else "srt"
+    )
+    temporary_path = save_path + ".temp" + os.path.splitext(save_path)[1]
+    command = [ffmpeg_path, "-y", "-i", save_path]
+    for subtitle_path in subtitle_paths:
+        command.extend(["-i", subtitle_path])
+
+    command += ["-map", "0"]
+    for stream_index in range(1, len(subtitle_paths) + 1):
+        stream_selector = "s?" if optional_subtitle_stream else "s:0"
+        command += ["-map", f"{stream_index}:{stream_selector}"]
+    command += ["-c", "copy", "-c:s", subtitle_codec]
+    if autoplay_subtitles:
+        command += ["-disposition:s:0", "default"]
+    command.append(temporary_path)
+
+    try:
+        result = run_with_cancellation(
+            command,
+            cancel_check=cancel_check,
+            worker=worker,
+            status_prefix=tr("status_processing"),
+            total_duration=total_duration,
+        )
+        if (
+            result.returncode == 0
+            and os.path.isfile(temporary_path)
+            and os.path.getsize(temporary_path) > 0
+        ):
+            _raise_if_cancelled(cancel_check)
+            _replace_validated_output(temporary_path, save_path, "video")
+            if check_cancellation_after_replace:
+                _raise_if_cancelled(cancel_check)
+            for subtitle_path in subtitle_paths:
+                if os.path.exists(subtitle_path):
+                    os.remove(subtitle_path)
+        else:
+            if os.path.exists(temporary_path):
+                os.remove(temporary_path)
+            if nonzero_exit_message:
+                logger.error(nonzero_exit_message, result.returncode)
+    except Exception as error:
+        _remove_incomplete_output(temporary_path)
+        if _is_cancellation_error(error, cancel_check):
+            raise
+        log_method = logger.error if exception_log_level == "error" else logger.warning
+        log_method(exception_log_message, error)
+
+
 def _embed_subtitles_to_video(
     worker,
     base_path,
@@ -710,53 +779,19 @@ def _embed_subtitles_to_video(
     if embed_subtitles:
         if worker:
             worker.status_signal.emit(status_prefix)
-        ext = os.path.splitext(save_path)[1].lower().replace(".", "")
-        temp_output = save_path + ".temp" + os.path.splitext(save_path)[1]
-        cmd = [
-            ffmpeg_path,
-            "-y",
-            "-i",
+        _embed_video_subtitle_tracks(
+            worker,
             save_path,
-            "-i",
-            target_sub_path,
-            "-map",
-            "0",
-            "-map",
-            "1:s?",
-            "-c",
-            "copy",
-        ]
-        if ext in ["mp4", "mov"]:
-            cmd += ["-c:s", "mov_text"]
-        elif ext == "webm":
-            cmd += ["-c:s", "webvtt"]
-        else:
-            cmd += ["-c:s", "srt"]
-        if autoplay_subtitles:
-            cmd += ["-disposition:s:0", "default"]
-        cmd.append(temp_output)
-        try:
-            res = run_with_cancellation(
-                cmd,
-                cancel_check=cancel_check,
-                worker=worker,
-                status_prefix=status_prefix,
-                total_duration=total_dur,
-            )
-            if res.returncode == 0 and os.path.isfile(temp_output) and os.path.getsize(temp_output) > 0:
-                _raise_if_cancelled(cancel_check)
-                _replace_validated_output(temp_output, save_path, "video")
-                if os.path.exists(target_sub_path):
-                    os.remove(target_sub_path)
-            else:
-                if os.path.exists(temp_output):
-                    os.remove(temp_output)
-                logger.error(f"Video subtitle embedding failed with exit code {res.returncode}")
-        except Exception as e:
-            _remove_incomplete_output(temp_output)
-            if _is_cancellation_error(e, cancel_check):
-                raise
-            logger.error(f"Video subtitle embedding exception: {e}")
+            [target_sub_path],
+            ffmpeg_path,
+            autoplay_subtitles,
+            cancel_check,
+            total_dur,
+            optional_subtitle_stream=True,
+            nonzero_exit_message="Video subtitle embedding failed with exit code %s",
+            exception_log_level="error",
+            exception_log_message="Video subtitle embedding exception: %s",
+        )
     else:
         if external_sub_format in ["vtt", "ass"]:
             if worker:
@@ -781,7 +816,6 @@ def _embed_subtitles_to_video(
                     raise
                 logger.error(f"Video subtitle conversion failed: {e}")
     return save_path
-
 
 def _find_selected_subtitle_files(base_path, selected_tracks):
     """Find yt-dlp subtitle files that correspond to the selected language tracks."""
@@ -845,53 +879,22 @@ def _embed_selected_subtitles(
     if not subtitle_paths or not os.path.exists(save_path):
         return save_path
 
-    extension = os.path.splitext(save_path)[1].lower().lstrip(".")
-    subtitle_codec = "mov_text" if extension in {"mp4", "mov"} else (
-        "webvtt" if extension == "webm" else "srt"
-    )
-    temporary_path = save_path + ".temp" + os.path.splitext(save_path)[1]
-    command = [ffmpeg_path, "-y", "-i", save_path]
-    for subtitle_path in subtitle_paths:
-        command.extend(["-i", subtitle_path])
-    command += ["-map", "0"]
-    for stream_index in range(1, len(subtitle_paths) + 1):
-        command += ["-map", f"{stream_index}:s:0"]
-    command += ["-c", "copy", "-c:s", subtitle_codec]
-    if autoplay_subtitles:
-        command += ["-disposition:s:0", "default"]
-    command.append(temporary_path)
-
     if worker:
         worker.status_signal.emit(tr("status_processing"))
-    try:
-        duration = get_media_duration_seconds(save_path)
-        result = run_with_cancellation(
-            command,
-            cancel_check=cancel_check,
-            worker=worker,
-            status_prefix=tr("status_processing"),
-            total_duration=duration,
-        )
-        if (
-            result.returncode == 0
-            and os.path.isfile(temporary_path)
-            and os.path.getsize(temporary_path) > 0
-        ):
-            _raise_if_cancelled(cancel_check)
-            _replace_validated_output(temporary_path, save_path, "video")
-            _raise_if_cancelled(cancel_check)
-            for subtitle_path in subtitle_paths:
-                if os.path.exists(subtitle_path):
-                    os.remove(subtitle_path)
-        elif os.path.exists(temporary_path):
-            os.remove(temporary_path)
-    except Exception as error:
-        _remove_incomplete_output(temporary_path)
-        if _is_cancellation_error(error, cancel_check):
-            raise
-        logger.warning("Could not embed selected subtitles: %s", error)
+    duration = get_media_duration_seconds(save_path)
+    _embed_video_subtitle_tracks(
+        worker,
+        save_path,
+        subtitle_paths,
+        ffmpeg_path,
+        autoplay_subtitles,
+        cancel_check,
+        duration,
+        check_cancellation_after_replace=True,
+        exception_log_level="warning",
+        exception_log_message="Could not embed selected subtitles: %s",
+    )
     return save_path
-
 
 def _process_selected_audio_subtitles(
     subtitle_paths, base_path, target_format, ffmpeg_path, worker=None, cancel_check=None

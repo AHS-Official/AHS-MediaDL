@@ -211,6 +211,95 @@ class TestAudioOutputConversion(unittest.TestCase):
 
 
 class TestSubtitleEmbeddingSafety(unittest.TestCase):
+    def test_single_subtitle_embedding_uses_optional_stream_mapping_and_replaces_video(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            video = Path(temp_dir) / "clip.mp4"
+            subtitle = Path(temp_dir) / "clip.srt"
+            temporary = Path(f"{video}.temp.mp4")
+            video.write_bytes(b"original video")
+            subtitle.write_text("subtitle", encoding="utf-8")
+            captured = {}
+
+            def embed(command, **kwargs):
+                captured["command"] = command
+                captured["kwargs"] = kwargs
+                Path(command[-1]).write_bytes(b"embedded video")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=12.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=embed),
+                patch("core.ffmpeg_handler.validate_media_output") as validate,
+            ):
+                result = _embed_subtitles_to_video(
+                    None,
+                    str(video.with_suffix("")),
+                    str(video),
+                    str(subtitle),
+                    True,
+                    True,
+                    "srt",
+                    "/usr/bin/ffmpeg",
+                )
+
+            command = captured["command"]
+            self.assertEqual(result, str(video))
+            self.assertEqual(video.read_bytes(), b"embedded video")
+            self.assertFalse(subtitle.exists())
+            self.assertFalse(temporary.exists())
+            self.assertIn(["-map", "1:s?"], [command[index:index + 2] for index in range(len(command) - 1)])
+            self.assertIn(["-c:s", "mov_text"], [command[index:index + 2] for index in range(len(command) - 1)])
+            self.assertIn(["-disposition:s:0", "default"], [
+                command[index:index + 2] for index in range(len(command) - 1)
+            ])
+            validate.assert_called_once_with(str(temporary), "video")
+            self.assertEqual(captured["kwargs"]["total_duration"], 12.0)
+
+    def test_multiple_subtitle_embedding_maps_each_first_stream_and_replaces_video(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            video = Path(temp_dir) / "clip.webm"
+            subtitles = [
+                Path(temp_dir) / "clip.ar.srt",
+                Path(temp_dir) / "clip.en.srt",
+            ]
+            temporary = Path(f"{video}.temp.webm")
+            video.write_bytes(b"original video")
+            for subtitle in subtitles:
+                subtitle.write_text("subtitle", encoding="utf-8")
+            captured = {}
+
+            def embed(command, **kwargs):
+                captured["command"] = command
+                captured["kwargs"] = kwargs
+                Path(command[-1]).write_bytes(b"embedded video")
+                return subprocess.CompletedProcess(command, 0, "", "")
+
+            with (
+                patch("core.ffmpeg_handler.get_media_duration_seconds", return_value=20.0),
+                patch("core.ffmpeg_handler.run_with_cancellation", side_effect=embed),
+                patch("core.ffmpeg_handler.validate_media_output") as validate,
+            ):
+                result = _embed_selected_subtitles(
+                    None,
+                    str(video),
+                    [str(path) for path in subtitles],
+                    "/usr/bin/ffmpeg",
+                    autoplay_subtitles=True,
+                )
+
+            command = captured["command"]
+            pairs = [command[index:index + 2] for index in range(len(command) - 1)]
+            self.assertEqual(result, str(video))
+            self.assertEqual(video.read_bytes(), b"embedded video")
+            self.assertTrue(all(not subtitle.exists() for subtitle in subtitles))
+            self.assertFalse(temporary.exists())
+            self.assertIn(["-map", "1:s:0"], pairs)
+            self.assertIn(["-map", "2:s:0"], pairs)
+            self.assertIn(["-c:s", "webvtt"], pairs)
+            self.assertIn(["-disposition:s:0", "default"], pairs)
+            validate.assert_called_once_with(str(temporary), "video")
+            self.assertEqual(captured["kwargs"]["total_duration"], 20.0)
+
     def test_single_subtitle_embedding_keeps_original_when_temp_is_invalid(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             video = Path(temp_dir) / "clip.mp4"
