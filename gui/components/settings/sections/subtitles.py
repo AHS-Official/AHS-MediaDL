@@ -152,3 +152,15 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         self.sub_primary_combo.blockSignals(False)
         self.sub_secondary_combo.blockSignals(False)
 
+
+    def retranslate_ui(self):
+        self.sub_primary_label.setText(tr("sub_primary_label"))
+        self.sub_secondary_label.setText(tr("sub_secondary_label"))
+        self.fallback_lbl.setText(tr("sub_fallback_label"))
+        self.fallback_info_icon.setToolTip(tr("sub_fallback_info_tooltip"))
+        self.adjust_subtitle_combos()
+
+    def update_icon_colors(self, icon_color):
+        self.fallback_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
+        )

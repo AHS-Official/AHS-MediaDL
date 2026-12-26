@@ -534,3 +534,50 @@ class DownloadsSettingsSection(SettingsSectionBase):
             self._update_browse_button_labels()
             self.save_downloads_settings()
 
+
+    def retranslate_ui(self):
+        self.path_label.setText(tr("path_label"))
+        self._update_browse_button_labels()
+        self.speed_label.setText(tr("speed_label"))
+        self.concurrent_label.setText(tr("concurrent_label"))
+        self.quality_fallback_lbl.setText(tr("quality_fallback_label"))
+        self.separate_audio_dir_cb.setText(tr("separate_audio_dir_label"))
+        self.audio_output_dir_label.setText(tr("audio_output_dir_label"))
+        self.filename_template_label.setText(tr("filename_template_label"))
+        self.filename_template_input.setPlaceholderText(tr("filename_template_placeholder"))
+        self.filename_template_input.setToolTip(tr("filename_template_tooltip"))
+        self.create_playlist_folder_cb.setText(tr("default_create_playlist_folder"))
+        self.number_playlist_items_cb.setText(tr("default_number_playlist_items"))
+        self.default_preset_label.setText(tr("default_preset_label"))
+        self.default_preset_combo.setItemText(0, tr("adv_best_video"))
+        self.default_preset_combo.setItemText(
+            self.default_preset_combo.count() - 1, tr("adv_best_audio")
+        )
+        self.concurrent_fragments_label.setText(tr("concurrent_fragments_label"))
+        self.proxy_label.setText(tr("proxy_label"))
+        self.proxy_input.setPlaceholderText(tr("proxy_placeholder"))
+        self.custom_ytdlp_args_label.setText(tr("custom_ytdlp_args_label"))
+        self.custom_ytdlp_args_input.setPlaceholderText(tr("custom_ytdlp_args_placeholder"))
+        self.cookies_src_label.setText(tr("cookies_source_label"))
+        self.cookies_path_label.setText(tr("cookies_file_label"))
+        self.btn_browse_cookies.setText(tr("btn_browse_cookies"))
+        self.path_combo.setItemText(0, tr("path_downloads"))
+        self.path_combo.setItemText(1, tr("path_always_ask"))
+        self.path_combo.setItemText(2, tr("path_custom"))
+        self.speed_combo.setItemText(0, tr("speed_unlimited"))
+        self.speed_combo.setItemText(4, tr("speed_custom"))
+        self.mix_combo.setItemText(5, tr("mix_custom"))
+        self.cookies_src_combo.setItemText(0, tr("cookies_none"))
+        self.cookies_src_combo.setItemText(8, tr("cookies_custom"))
+        self._update_browse_button_labels()
+
+    def update_icon_colors(self, icon_color):
+        self.btn_browse_path.setIcon(
+            get_colored_icon("assets/icons/folder-open.svg", icon_color)
+        )
+        self.btn_browse_cookies.setIcon(
+            get_colored_icon("assets/icons/file-text.svg", icon_color)
+        )
+        self.quality_fallback_info_icon.setPixmap(
+            get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
+        )

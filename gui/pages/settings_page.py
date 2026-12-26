@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from gui.icons import get_colored_icon
-from utils.locales import UI_LANGUAGE_OPTIONS, tr
+from utils.locales import tr
 from utils.theme import hex_to_rgb
 
 
@@ -678,127 +678,26 @@ class SettingsPage(QWidget):
         """Delegate to SystemController"""
         self.main_app.system_controller.restart_application()
 
+
     def retranslate_ui(self):
-        """Dynamically retranslate all labels, buttons, and titles in SettingsPage"""
-        if hasattr(self, "title_lbl"):
-            if self.current_section_index is None:
-                self.title_lbl.setText(tr("settings_title"))
-            else:
-                _key, title_key, _description_key, _icon_path = self._settings_card_definitions[
-                    self.current_section_index
-                ]
-                self.title_lbl.setText(tr(title_key))
-        if hasattr(self, "btn_restart"):
-            self.btn_restart.setText(tr("btn_restart"))
+        """Update page chrome, overview cards, and delegate section labels."""
+        if self.current_section_index is None:
+            self.title_lbl.setText(tr("settings_title"))
+        else:
+            _key, title_key, _description_key, _icon_path = self._settings_card_definitions[
+                self.current_section_index
+            ]
+            self.title_lbl.setText(tr(title_key))
+        self.btn_restart.setText(tr("btn_restart"))
 
-        if hasattr(self, "lang_label"):
-            self.lang_label.setText(tr("lang_label"))
-        if hasattr(self, "noti_lbl"):
-            self.noti_lbl.setText(tr("enable_notifications"))
-        if hasattr(self, "show_thumbnails_lbl"):
-            self.show_thumbnails_lbl.setText(tr("show_thumbnails_inspect"))
-        if hasattr(self, "clipboard_monitor_lbl"):
-            self.clipboard_monitor_lbl.setText(tr("clipboard_monitor_label"))
-        if hasattr(self, "run_bg_lbl"):
-            self.run_bg_lbl.setText(tr("run_in_background_label"))
-
-        if hasattr(self, "theme_label"):
-            self.theme_label.setText(tr("theme_label"))
-        if hasattr(self, "accent_label"):
-            self.accent_label.setText(tr("accent_label"))
-        if hasattr(self, "font_label"):
-            self.font_label.setText(tr("font_label"))
-        if hasattr(self, "size_label"):
-            self.size_label.setText(tr("size_label"))
-        if hasattr(self, "scale_label"):
-            self.scale_label.setText(tr("scale_label"))
-
-        if hasattr(self, "path_label"):
-            self.path_label.setText(tr("path_label"))
-        if hasattr(self, "btn_browse_path"):
-            self._update_browse_button_labels()
-        if hasattr(self, "speed_label"):
-            self.speed_label.setText(tr("speed_label"))
-        if hasattr(self, "concurrent_label"):
-            self.concurrent_label.setText(tr("concurrent_label"))
-        if hasattr(self, "quality_fallback_lbl"):
-            self.quality_fallback_lbl.setText(tr("quality_fallback_label"))
-        if hasattr(self, "separate_audio_dir_cb"):
-            self.separate_audio_dir_cb.setText(tr("separate_audio_dir_label"))
-            self.audio_output_dir_label.setText(tr("audio_output_dir_label"))
-            self.filename_template_label.setText(tr("filename_template_label"))
-            self.filename_template_input.setPlaceholderText(tr("filename_template_placeholder"))
-            self.filename_template_input.setToolTip(tr("filename_template_tooltip"))
-            self.create_playlist_folder_cb.setText(tr("default_create_playlist_folder"))
-            self.number_playlist_items_cb.setText(tr("default_number_playlist_items"))
-            self.default_preset_label.setText(tr("default_preset_label"))
-            self.default_preset_combo.setItemText(0, tr("adv_best_video"))
-            self.default_preset_combo.setItemText(
-                self.default_preset_combo.count() - 1, tr("adv_best_audio")
-            )
-            self.concurrent_fragments_label.setText(tr("concurrent_fragments_label"))
-        if hasattr(self, "proxy_label"):
-            self.proxy_label.setText(tr("proxy_label"))
-            self.proxy_input.setPlaceholderText(tr("proxy_placeholder"))
-        if hasattr(self, "custom_ytdlp_args_label"):
-            self.custom_ytdlp_args_label.setText(tr("custom_ytdlp_args_label"))
-            self.custom_ytdlp_args_input.setPlaceholderText(tr("custom_ytdlp_args_placeholder"))
-
-        if hasattr(self, "sub_primary_label"):
-            self.sub_primary_label.setText(tr("sub_primary_label"))
-        if hasattr(self, "sub_secondary_label"):
-            self.sub_secondary_label.setText(tr("sub_secondary_label"))
-        if hasattr(self, "external_sub_lbl"):
-            self.external_sub_lbl.setText(tr("external_sub_format_label"))
-
-        if hasattr(self, "video_container_lbl"):
-            self.video_container_lbl.setText(tr("video_container_label"))
-        if hasattr(self, "audio_container_lbl"):
-            self.audio_container_lbl.setText(tr("audio_container_label"))
-        if hasattr(self, "embed_audio_lyrics_lbl"):
-            self.embed_audio_lyrics_lbl.setText(tr("embed_audio_lyrics_label"))
-            self.embed_audio_lyrics_info_icon.setToolTip(tr("embed_audio_lyrics_tooltip"))
-
-        if hasattr(self, "lang_combo"):
-            for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
-                self.lang_combo.setItemText(index, tr(translation_key))
-
-        if hasattr(self, "font_combo"):
-            self.font_combo.setItemText(0, tr("font_system_default"))
-        if hasattr(self, "audio_sub_combo"):
-            self.audio_sub_combo.setItemText(0, tr("lrc_format_label"))
-
-        if hasattr(self, "theme_combo"):
-            self.theme_combo.setItemText(0, tr("theme_system"))
-            self.theme_combo.setItemText(1, tr("theme_light"))
-            self.theme_combo.setItemText(2, tr("theme_dark"))
-
-        if hasattr(self, "accent_combo"):
-            self.accent_combo.setItemText(0, tr("accent_orange"))
-            self.accent_combo.setItemText(1, tr("accent_blue"))
-            self.accent_combo.setItemText(2, tr("accent_purple"))
-            self.accent_combo.setItemText(3, tr("accent_green"))
-
-        if hasattr(self, "scale_combo"):
-            self.scale_combo.setItemText(0, tr("scale_auto"))
-
-        if hasattr(self, "path_combo"):
-            self.path_combo.setItemText(0, tr("path_downloads"))
-            self.path_combo.setItemText(1, tr("path_always_ask"))
-            self.path_combo.setItemText(2, tr("path_custom"))
-
-        if hasattr(self, "speed_combo"):
-            self.speed_combo.setItemText(0, tr("speed_unlimited"))
-            self.speed_combo.setItemText(4, tr("speed_custom"))
-
-        if hasattr(self, "mix_combo"):
-            self.mix_combo.setItemText(5, tr("mix_custom"))
-
-        if hasattr(self, "cookies_src_combo"):
-            self.cookies_src_combo.setItemText(0, tr("cookies_none"))
-            self.cookies_src_combo.setItemText(8, tr("cookies_custom"))
-        if hasattr(self, "engine_tools_widget"):
-            self.engine_tools_widget.retranslate_ui()
+        for section in (
+            self.section_general,
+            self.section_appearance,
+            self.section_downloads,
+            self.section_subtitles,
+            self.section_output,
+        ):
+            section.retranslate_ui()
 
         for key, title_key, description_key, _icon_path in self._settings_card_definitions:
             self.settings_card_titles[key].setText(tr(title_key))
@@ -812,6 +711,7 @@ class SettingsPage(QWidget):
         self.btn_reset_overview.setText(tr("btn_reset_defaults"))
         self._update_back_button_icon()
 
+
     def update_icon_colors(self, icon_color):
         self._update_back_button_icon()
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
@@ -821,47 +721,33 @@ class SettingsPage(QWidget):
                     icon_path, self.main_app.theme_manager.get_accent_hex()
                 ).pixmap(QSize(22, 22))
             )
-        self.info_lbl.setPixmap(
-            get_colored_icon("assets/icons/info.svg", icon_color).pixmap(14, 14)
-        )
-        self.btn_browse_path.setIcon(get_colored_icon("assets/icons/folder-open.svg", icon_color))
-        self.btn_browse_cookies.setIcon(get_colored_icon("assets/icons/file-text.svg", icon_color))
-        self.fallback_info_icon.setPixmap(
-            get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
-        )
-        if hasattr(self, "quality_fallback_info_icon") and self.quality_fallback_info_icon:
-            self.quality_fallback_info_icon.setPixmap(
-                get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
-            )
-        if hasattr(self, "embed_subtitles_info_icon") and self.embed_subtitles_info_icon:
-            self.embed_subtitles_info_icon.setPixmap(
-                get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
-            )
-        if hasattr(self, "embed_audio_lyrics_info_icon") and self.embed_audio_lyrics_info_icon:
-            self.embed_audio_lyrics_info_icon.setPixmap(
-                get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
-            )
+        for section in (
+            self.section_general,
+            self.section_downloads,
+            self.section_subtitles,
+            self.section_output,
+        ):
+            section.update_icon_colors(icon_color)
+
 
     def update_accent_colors(self):
         acc = self.main_app.theme_manager.get_accent_hex()
         self._update_settings_cards_style()
-
-        # تحديث زر إعادة التشغيل والإشعار
-        if hasattr(self, "toast_label"):
-            self.toast_label.setStyleSheet(f"color: {acc}; font-weight: bold; margin-left: 15px;")
-        if hasattr(self, "btn_restart"):
-            self.btn_restart.setStyleSheet(
-                f"background-color: {acc}; color: #ffffff; font-weight: bold; padding: 6px 15px; border-radius: 4px;"
-            )
-
-        # الكود القديم بتاع عناوين المجموعات
-        if hasattr(self, "group_box_titles"):
-            for title in self.group_box_titles:
-                title.setStyleSheet(
-                    f"font-size: 13px; font-weight: bold; color: {acc}; margin-bottom: 5px; background: transparent; border: none;"
-                )
-        if hasattr(self, "engine_tools_widget"):
-            self.engine_tools_widget.update_accent_colors()
+        self.toast_label.setStyleSheet(
+            f"color: {acc}; font-weight: bold; margin-left: 15px;"
+        )
+        self.btn_restart.setStyleSheet(
+            f"background-color: {acc}; color: #ffffff; font-weight: bold; "
+            "padding: 6px 15px; border-radius: 4px;"
+        )
+        for section in (
+            self.section_general,
+            self.section_appearance,
+            self.section_downloads,
+            self.section_subtitles,
+            self.section_output,
+        ):
+            section.update_accent_colors()
 
     def load_subtitles_settings(self):
         return self.section_subtitles.load_subtitles_settings()

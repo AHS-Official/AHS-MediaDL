@@ -29,3 +29,13 @@ class SettingsSectionBase(QWidget):
         self.group_box_titles.append(title)
         layout.addWidget(title)
         return box, layout
+
+
+    def update_accent_colors(self):
+        """Refresh section group titles with the active accent color."""
+        accent = self.theme_manager.get_accent_hex()
+        for title in self.group_box_titles:
+            title.setStyleSheet(
+                "font-size: 13px; font-weight: bold; "
+                f"color: {accent}; margin-bottom: 5px; background: transparent; border: none;"
+            )

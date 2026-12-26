@@ -166,3 +166,19 @@ class AppearanceSettingsSection(SettingsSectionBase):
             mgr.get("theme"), mgr.get("font_family"), mgr.get("font_size")
         )
 
+
+    def retranslate_ui(self):
+        self.theme_label.setText(tr("theme_label"))
+        self.accent_label.setText(tr("accent_label"))
+        self.font_label.setText(tr("font_label"))
+        self.size_label.setText(tr("size_label"))
+        self.scale_label.setText(tr("scale_label"))
+        self.font_combo.setItemText(0, tr("font_system_default"))
+        self.theme_combo.setItemText(0, tr("theme_system"))
+        self.theme_combo.setItemText(1, tr("theme_light"))
+        self.theme_combo.setItemText(2, tr("theme_dark"))
+        self.accent_combo.setItemText(0, tr("accent_orange"))
+        self.accent_combo.setItemText(1, tr("accent_blue"))
+        self.accent_combo.setItemText(2, tr("accent_purple"))
+        self.accent_combo.setItemText(3, tr("accent_green"))
+        self.scale_combo.setItemText(0, tr("scale_auto"))

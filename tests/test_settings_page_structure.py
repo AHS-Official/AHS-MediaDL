@@ -76,10 +76,16 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertNotIn("self._downloads_debounce", page_source)
         self.assertNotIn("self._appearance_debounce", page_source)
 
-    def test_settings_page_forwards_theme_and_translation_updates(self):
-        source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
-        self.assertIn("self.engine_tools_widget.retranslate_ui()", source)
-        self.assertIn("self.engine_tools_widget.update_accent_colors()", source)
+    def test_settings_page_delegates_section_translation_and_accent_updates(self):
+        page_source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        general_source = (
+            ROOT / "gui/components/settings/sections/general.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("section.retranslate_ui()", page_source)
+        self.assertIn("section.update_accent_colors()", page_source)
+        self.assertIn("self.engine_tools_widget.retranslate_ui()", general_source)
+        self.assertIn("self.engine_tools_widget.update_accent_colors()", general_source)
+
 
     def test_engine_worker_lifetime_is_cleaned_after_thread_finishes(self):
         widget_path = ROOT / "gui/components/settings/engine_tools.py"

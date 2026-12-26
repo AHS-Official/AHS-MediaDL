@@ -196,3 +196,26 @@ class OutputSettingsSection(SettingsSectionBase):
             }
         )
 
+
+    def retranslate_ui(self):
+        self.video_container_lbl.setText(tr("video_container_label"))
+        self.embed_subtitles_lbl.setText(tr("embed_subtitles_label"))
+        self.embed_subtitles_info_icon.setToolTip(tr("embed_subtitles_tooltip"))
+        self.autoplay_subtitles_lbl.setText(tr("autoplay_subtitles_label"))
+        self.autoplay_info_icon.setToolTip(tr("autoplay_subtitles_tooltip"))
+        self.external_sub_lbl.setText(tr("external_sub_format_label"))
+        self.audio_container_lbl.setText(tr("audio_container_label"))
+        self.audio_sub_lbl.setText(tr("audio_sub_format_label"))
+        self.audio_sub_combo.setItemText(0, tr("lrc_format_label"))
+        self.embed_audio_lyrics_lbl.setText(tr("embed_audio_lyrics_label"))
+        self.embed_audio_lyrics_info_icon.setToolTip(tr("embed_audio_lyrics_tooltip"))
+
+    def update_icon_colors(self, icon_color):
+        for label in (
+            self.embed_subtitles_info_icon,
+            self.autoplay_info_icon,
+            self.embed_audio_lyrics_info_icon,
+        ):
+            label.setPixmap(
+                get_colored_icon("assets/icons/info.svg", icon_color).pixmap(16, 16)
+            )

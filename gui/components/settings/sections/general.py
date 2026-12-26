@@ -198,3 +198,25 @@ class GeneralSettingsSection(SettingsSectionBase):
         if old_run_bg != run_bg:
             self.main_app.system_controller.update_startup_shortcut(run_bg)
 
+
+    def retranslate_ui(self):
+        self.lang_label.setText(tr("lang_label"))
+        self.noti_lbl.setText(tr("enable_notifications"))
+        self.show_thumbnails_lbl.setText(tr("show_thumbnails_inspect"))
+        self.clipboard_monitor_lbl.setText(tr("clipboard_monitor_label"))
+        self.run_bg_lbl.setText(tr("run_in_background_label"))
+        self.clipboard_monitor_cb.setToolTip(tr("clipboard_monitor_tooltip"))
+        self.info_lbl.setToolTip(tr("clipboard_monitor_tooltip"))
+        self.btn_reset_defaults.setText(tr("btn_reset_defaults"))
+        for index, (_, translation_key) in enumerate(UI_LANGUAGE_OPTIONS):
+            self.lang_combo.setItemText(index, tr(translation_key))
+        self.engine_tools_widget.retranslate_ui()
+
+    def update_icon_colors(self, icon_color):
+        self.info_lbl.setPixmap(
+            get_colored_icon("assets/icons/info.svg", icon_color).pixmap(14, 14)
+        )
+
+    def update_accent_colors(self):
+        super().update_accent_colors()
+        self.engine_tools_widget.update_accent_colors()
