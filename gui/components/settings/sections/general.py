@@ -12,11 +12,12 @@ from utils.locales import UI_LANGUAGE_OPTIONS, tr
 
 class GeneralSettingsSection(SettingsSectionBase):
     reset_requested = Signal()
+    restart_check_requested = Signal()
 
     def __init__(
-        self, theme_manager, download_manager, parent=None, settings_manager=None
+        self, theme_manager, download_manager, parent=None, settings_manager=None, main_app=None
     ):
-        super().__init__(theme_manager, parent)
+        super().__init__(theme_manager, parent, settings_manager=settings_manager, main_app=main_app)
         self.download_manager = download_manager
         self.settings_manager = settings_manager
         self._build_ui()
@@ -133,3 +134,67 @@ class GeneralSettingsSection(SettingsSectionBase):
         self.btn_reset_defaults.clicked.connect(self.reset_requested.emit)
         box_reset_layout.addWidget(self.btn_reset_defaults)
         general_layout.addWidget(box_reset)
+
+        self.lang_combo.currentIndexChanged.connect(self.save_general_settings)
+        self.noti_cb.toggled.connect(self.save_general_settings)
+        self.show_thumbnails_cb.toggled.connect(self.save_general_settings)
+        self.run_bg_cb.toggled.connect(self.save_general_settings)
+        self.clipboard_monitor_cb.toggled.connect(self.save_general_settings)
+
+    def load_general_settings(self):
+        """قراءة الإعدادات المحفوظة من الـ JSON وتطبيقها على الواجهة"""
+        self.lang_combo.blockSignals(True)
+        self.noti_cb.blockSignals(True)
+        self.show_thumbnails_cb.blockSignals(True)
+        self.run_bg_cb.blockSignals(True)
+        self.clipboard_monitor_cb.blockSignals(True)
+
+        mgr = self.main_app.settings_manager
+        if not hasattr(self, "_setting_signal_connected"):
+            mgr.setting_changed.connect(
+                self._on_setting_changed_externally, Qt.ConnectionType.QueuedConnection
+            )
+            self._setting_signal_connected = True
+
+        lang = mgr.get("language", "system")
+        self.initial_lang = lang
+        idx = self.lang_combo.findData(lang)
+        if idx != -1:
+            self.lang_combo.setCurrentIndex(idx)
+        self.noti_cb.setChecked(mgr.get("notifications", True))
+        self.show_thumbnails_cb.setChecked(mgr.get("show_thumbnails", True))
+        self.run_bg_cb.setChecked(mgr.get("run_in_background", False))
+        self.clipboard_monitor_cb.setChecked(mgr.get("clipboard_monitor", True))
+
+        self.lang_combo.blockSignals(False)
+        self.noti_cb.blockSignals(False)
+        self.show_thumbnails_cb.blockSignals(False)
+        self.run_bg_cb.blockSignals(False)
+        self.clipboard_monitor_cb.blockSignals(False)
+
+
+    def _on_setting_changed_externally(self, key, value):
+        if key == "clipboard_monitor" and hasattr(self, "clipboard_monitor_cb"):
+            self.clipboard_monitor_cb.blockSignals(True)
+            self.clipboard_monitor_cb.setChecked(bool(value))
+            self.clipboard_monitor_cb.blockSignals(False)
+
+
+    def save_general_settings(self):
+        """حفظ قيم اللغة والإشعارات دفعة واحدة وتحديث اختصار بدء التشغيل فقط عند تغير حالة العمل في الخلفية"""
+        mgr = self.main_app.settings_manager
+        old_run_bg = mgr.get("run_in_background", False)
+        run_bg = self.run_bg_cb.isChecked()
+
+        updates = {
+            "language": self.lang_combo.currentData(),
+            "notifications": self.noti_cb.isChecked(),
+            "show_thumbnails": self.show_thumbnails_cb.isChecked(),
+            "run_in_background": run_bg,
+            "clipboard_monitor": self.clipboard_monitor_cb.isChecked(),
+        }
+        mgr.set_many(updates)
+        self.restart_check_requested.emit()
+        if old_run_bg != run_bg:
+            self.main_app.system_controller.update_startup_shortcut(run_bg)
+

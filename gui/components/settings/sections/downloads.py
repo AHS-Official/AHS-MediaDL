@@ -1,13 +1,15 @@
 """Download paths, concurrency, bandwidth and cookie preferences."""
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -16,6 +18,10 @@ from PySide6.QtWidgets import (
 from gui.components.buttons import ToggleSwitch
 from gui.components.settings.sections.base import SettingsSectionBase
 from gui.icons import get_colored_icon
+from gui.workers.download_command_builder import (
+    DEFAULT_FILENAME_TEMPLATE,
+    is_valid_filename_template,
+)
 from utils.locales import tr
 
 
@@ -26,8 +32,12 @@ class DownloadsSettingsSection(SettingsSectionBase):
     speed_unit_toggle_requested = Signal()
     browse_cookies_requested = Signal()
 
-    def __init__(self, theme_manager, parent=None):
-        super().__init__(theme_manager, parent)
+    def __init__(self, theme_manager, parent=None, *, settings_manager=None, main_app=None):
+        super().__init__(theme_manager, parent, settings_manager=settings_manager, main_app=main_app)
+        self._downloads_debounce = QTimer(self)
+        self._downloads_debounce.setSingleShot(True)
+        self._downloads_debounce.setInterval(400)
+        self._downloads_debounce.timeout.connect(self._do_save_downloads)
         self._build_ui()
 
     def _build_ui(self):
@@ -259,4 +269,268 @@ class DownloadsSettingsSection(SettingsSectionBase):
         args_layout.addWidget(self.custom_ytdlp_args_input, 1)
         box_network_layout.addLayout(args_layout)
         downloads_layout.addWidget(box_network)
+
+        self.settings_changed.connect(self.save_downloads_settings)
+        self.speed_unit_toggle_requested.connect(self.toggle_speed_unit_action)
+        self.path_combo.currentIndexChanged.connect(self.toggle_path_widgets_visibility)
+        self.path_combo.currentIndexChanged.connect(self.settings_changed.emit)
+        self.speed_combo.currentIndexChanged.connect(self.toggle_speed_widgets_visibility)
+        self.speed_combo.currentIndexChanged.connect(self.settings_changed.emit)
+        self.speed_spin.valueChanged.connect(self.smart_speed_conversion_check)
+        self.speed_spin.valueChanged.connect(self.settings_changed.emit)
+        self.concurrent_combo.currentIndexChanged.connect(self.toggle_concurrent_widgets_visibility)
+        self.concurrent_combo.currentIndexChanged.connect(self.settings_changed.emit)
+        self.concurrent_spin.valueChanged.connect(self.settings_changed.emit)
+        self.cookies_src_combo.currentIndexChanged.connect(self.toggle_cookies_widgets_visibility)
+        self.cookies_src_combo.currentIndexChanged.connect(self.settings_changed.emit)
+        self.separate_audio_dir_cb.toggled.connect(self.toggle_audio_path_widgets_visibility)
+        self.quality_fallback_cb.toggled.connect(self.settings_changed.emit)
+        self.proxy_input.editingFinished.connect(self.settings_changed.emit)
+        self.custom_ytdlp_args_input.editingFinished.connect(self.settings_changed.emit)
+        self.filename_template_input.editingFinished.connect(self.settings_changed.emit)
+
+    def toggle_path_widgets_visibility(self):
+        """إظهار زر التصفح فقط لو تم اختيار مخصص"""
+        is_custom = self.path_combo.currentData() == "custom"
+        self.btn_browse_path.setVisible(is_custom)
+
+
+    def toggle_speed_widgets_visibility(self):
+        """إظهار الـ SpinBox وزر الوحدة فقط لو تم اختيار مخصص للسرعة"""
+        is_custom = self.speed_combo.currentData() == "custom"
+        self.speed_spin.setVisible(is_custom)
+        self.btn_speed_unit.setVisible(is_custom)
+
+
+    def toggle_concurrent_widgets_visibility(self):
+        """إظهار الـ SpinBox المخصص للتحميلات المتزامنة"""
+        is_custom = self.concurrent_combo.currentData() == "custom"
+        self.concurrent_spin.setVisible(is_custom)
+
+
+    def choose_folder_dialog_action(self):
+        """دالة فتح الفايل دايلاوج وتحديث اسم الزرار (مبدئية للجزء الأول)"""
+        from PySide6.QtWidgets import QFileDialog
+
+        folder = QFileDialog.getExistingDirectory(
+            self, tr("path_custom"), self.main_app.last_save_dir
+        )
+        if folder:
+            self.custom_selected_path = folder
+            self._update_browse_button_labels()
+            self.save_downloads_settings()
+
+
+    def choose_audio_folder_dialog_action(self):
+        """Choose the dedicated destination folder for audio downloads."""
+        from PySide6.QtWidgets import QFileDialog
+
+        current = self.audio_output_dir_input.text().strip()
+        folder = QFileDialog.getExistingDirectory(
+            self, tr("audio_output_dir_label"), current or os.path.expanduser("~/Music")
+        )
+        if folder:
+            self.audio_output_dir_input.setText(folder)
+            self.audio_output_dir_input.setToolTip(folder)
+            self.btn_browse_audio_dir.setToolTip(folder)
+            self.save_downloads_settings()
+
+
+    def toggle_audio_path_widgets_visibility(self):
+        """Enable the audio destination controls only when split output is active."""
+        enabled = self.separate_audio_dir_cb.isChecked()
+        self.audio_output_dir_input.setEnabled(enabled)
+        self.btn_browse_audio_dir.setEnabled(enabled)
+
+
+    def toggle_speed_unit_action(self):
+        """التبديل اللحظي لعنوان زرار الوحدة بين KB و MB عند الضغط عليه"""
+        current_unit = self.btn_speed_unit.text()
+        self.btn_speed_unit.setText("MB" if current_unit == "KB" else "KB")
+        self.smart_speed_conversion_check(self.speed_spin.value())
+
+
+    def smart_speed_conversion_check(self, value):
+        """تحويل قيم الحجم تلقائيًا عند تغيير الوحدة."""
+        if self.btn_speed_unit.text() == "KB" and value >= 1024:
+            self.speed_spin.blockSignals(True)
+            self.speed_spin.setValue(value / 1024)
+            self.btn_speed_unit.setText("MB")
+            self.speed_spin.blockSignals(False)
+
+
+    def load_downloads_settings(self):
+        """قراءة إعدادات التنزيلات المحفوظة وتطبيقها على عناصر الواجهة بدقة"""
+        self.path_combo.blockSignals(True)
+        self.speed_combo.blockSignals(True)
+        self.speed_spin.blockSignals(True)
+        self.concurrent_combo.blockSignals(True)
+        self.concurrent_spin.blockSignals(True)
+        self.quality_fallback_cb.blockSignals(True)
+        self.mix_combo.blockSignals(True)
+        self.mix_custom_spin.blockSignals(True)
+        self.cookies_src_combo.blockSignals(True)
+        self.separate_audio_dir_cb.blockSignals(True)
+        self.create_playlist_folder_cb.blockSignals(True)
+        self.number_playlist_items_cb.blockSignals(True)
+        self.default_preset_combo.blockSignals(True)
+        self.concurrent_fragments_spin.blockSignals(True)
+
+        mgr = self.main_app.settings_manager
+        path_type = mgr.get("download_path_type", "downloads")
+        idx = self.path_combo.findData(path_type)
+        if idx != -1:
+            self.path_combo.setCurrentIndex(idx)
+        self.custom_selected_path = mgr.get("custom_path", "")
+        speed_type = mgr.get("speed_limit_type", "unlimited")
+        idx = self.speed_combo.findData(speed_type)
+        if idx != -1:
+            self.speed_combo.setCurrentIndex(idx)
+        self.speed_spin.setValue(mgr.get("custom_speed_value", 100))
+        self.btn_speed_unit.setText(mgr.get("custom_speed_unit", "KB"))
+        concurrent_type = mgr.get("concurrent_type", "3")
+        idx = self.concurrent_combo.findData(concurrent_type)
+        if idx != -1:
+            self.concurrent_combo.setCurrentIndex(idx)
+        self.concurrent_spin.setValue(mgr.get("custom_concurrent_value", 3))
+        self.quality_fallback_cb.setChecked(mgr.get("quality_fallback", True))
+        limit_val = mgr.get("mix_playlist_limit", 50)
+        std_opts = [25, 50, 100, 200, 400]
+        if limit_val in std_opts:
+            idx = self.mix_combo.findData(limit_val)
+            if idx != -1:
+                self.mix_combo.setCurrentIndex(idx)
+            self.mix_custom_spin.hide()
+        else:
+            idx = self.mix_combo.findData(-1)
+            if idx != -1:
+                self.mix_combo.setCurrentIndex(idx)
+            self.mix_custom_spin.setValue(limit_val)
+            self.mix_custom_spin.show()
+
+        cookies_type = mgr.get("cookies_type", "none")
+        idx = self.cookies_src_combo.findData(cookies_type)
+        if idx != -1:
+            self.cookies_src_combo.setCurrentIndex(idx)
+        self.custom_cookies_selected_path = mgr.get("custom_cookies_path", "")
+        self.proxy_input.setText(mgr.get("proxy", ""))
+        self.custom_ytdlp_args_input.setText(mgr.get("custom_ytdlp_args", ""))
+        self.separate_audio_dir_cb.setChecked(mgr.get("separate_audio_dir", False))
+        audio_dir = mgr.get("audio_dir", "")
+        self.audio_output_dir_input.setText(audio_dir)
+        self.audio_output_dir_input.setToolTip(audio_dir)
+        self.btn_browse_audio_dir.setToolTip(audio_dir)
+        self.filename_template_input.setText(
+            mgr.get("filename_template", "%(title)s.%(ext)s")
+        )
+        self.create_playlist_folder_cb.setChecked(mgr.get("create_playlist_folder", True))
+        self.number_playlist_items_cb.setChecked(mgr.get("number_playlist_items", True))
+        preset_index = self.default_preset_combo.findData(
+            mgr.get("default_preset", "best_video")
+        )
+        self.default_preset_combo.setCurrentIndex(max(0, preset_index))
+        self.concurrent_fragments_spin.setValue(
+            max(1, min(16, int(mgr.get("concurrent_fragments", 4))))
+        )
+
+        self.path_combo.blockSignals(False)
+        self.speed_combo.blockSignals(False)
+        self.speed_spin.blockSignals(False)
+        self.concurrent_combo.blockSignals(False)
+        self.concurrent_spin.blockSignals(False)
+        self.quality_fallback_cb.blockSignals(False)
+        self.mix_combo.blockSignals(False)
+        self.mix_custom_spin.blockSignals(False)
+        self.cookies_src_combo.blockSignals(False)
+        self.separate_audio_dir_cb.blockSignals(False)
+        self.create_playlist_folder_cb.blockSignals(False)
+        self.number_playlist_items_cb.blockSignals(False)
+        self.default_preset_combo.blockSignals(False)
+        self.concurrent_fragments_spin.blockSignals(False)
+        self.toggle_audio_path_widgets_visibility()
+        self.toggle_path_widgets_visibility()
+        self.toggle_speed_widgets_visibility()
+        self.toggle_concurrent_widgets_visibility()
+        self.toggle_cookies_widgets_visibility()
+        self._update_browse_button_labels()
+
+
+    def _update_browse_button_labels(self):
+        folder_path = getattr(self, "custom_selected_path", "")
+        cookies_path = getattr(self, "custom_cookies_selected_path", "")
+
+        self.btn_browse_path.setText(
+            (os.path.basename(os.path.normpath(folder_path)) or folder_path)
+            if folder_path
+            else tr("btn_browse")
+        )
+        self.btn_browse_path.setToolTip(folder_path)
+        self.btn_browse_cookies.setText(
+            (os.path.basename(os.path.normpath(cookies_path)) or cookies_path)
+            if cookies_path
+            else tr("btn_browse_cookies")
+        )
+        self.btn_browse_cookies.setToolTip(cookies_path)
+
+
+    def _do_save_downloads(self):
+        """حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة"""
+        mgr = self.main_app.settings_manager
+        filename_template = (
+            self.filename_template_input.text().strip() or DEFAULT_FILENAME_TEMPLATE
+        )
+        if not is_valid_filename_template(filename_template):
+            QMessageBox.warning(
+                self, tr("settings_title"), tr("filename_template_invalid")
+            )
+            self.filename_template_input.setText(
+                mgr.get("filename_template", DEFAULT_FILENAME_TEMPLATE)
+            )
+            return
+        mix_data = self.mix_combo.currentData()
+        mix_limit = self.mix_custom_spin.value() if mix_data == -1 else mix_data
+        mgr.set_many(
+            {
+                "download_path_type": self.path_combo.currentData(),
+                "custom_path": getattr(self, "custom_selected_path", ""),
+                "speed_limit_type": self.speed_combo.currentData(),
+                "custom_speed_value": self.speed_spin.value(),
+                "custom_speed_unit": self.btn_speed_unit.text(),
+                "concurrent_type": self.concurrent_combo.currentData(),
+                "custom_concurrent_value": self.concurrent_spin.value(),
+                "quality_fallback": self.quality_fallback_cb.isChecked(),
+                "mix_playlist_limit": mix_limit,
+                "cookies_type": self.cookies_src_combo.currentData(),
+                "custom_cookies_path": getattr(self, "custom_cookies_selected_path", ""),
+                "proxy": self.proxy_input.text().strip(),
+                "custom_ytdlp_args": self.custom_ytdlp_args_input.text().strip(),
+                "separate_audio_dir": self.separate_audio_dir_cb.isChecked(),
+                "audio_dir": self.audio_output_dir_input.text().strip(),
+                "filename_template": filename_template,
+                "concurrent_fragments": self.concurrent_fragments_spin.value(),
+                "default_preset": self.default_preset_combo.currentData(),
+                "create_playlist_folder": self.create_playlist_folder_cb.isChecked(),
+                "number_playlist_items": self.number_playlist_items_cb.isChecked(),
+            }
+        )
+        self.main_app.update_app_download_rules(mgr.get_all())
+
+
+    def save_downloads_settings(self):
+        self._downloads_debounce.start()
+
+
+    def toggle_cookies_widgets_visibility(self):
+        is_custom = self.cookies_src_combo.currentData() == "custom"
+        self.cookies_path_label.setVisible(is_custom)
+        self.btn_browse_cookies.setVisible(is_custom)
+
+
+    def choose_cookies_file_dialog_action(self):
+        file_filter = f"{tr('text_files_filter')} (*.txt);;{tr('all_files_filter')} (*)"
+        file_path, _ = QFileDialog.getOpenFileName(self, tr("select_cookies_file"), "", file_filter)
+        if file_path:
+            self.custom_cookies_selected_path = file_path
+            self._update_browse_button_labels()
+            self.save_downloads_settings()
 

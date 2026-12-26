@@ -56,6 +56,26 @@ class TestSettingsPageStructure(unittest.TestCase):
         modules = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
         self.assertNotIn("managers.settings_manager", modules)
 
+    def test_each_settings_section_owns_its_load_and_save_logic(self):
+        section_methods = {
+            "general.py": ("section_general", ("load_general_settings", "save_general_settings")),
+            "appearance.py": ("section_appearance", ("load_appearance_settings", "save_appearance_settings")),
+            "downloads.py": ("section_downloads", ("load_downloads_settings", "save_downloads_settings")),
+            "subtitles.py": ("section_subtitles", ("load_subtitles_settings", "save_subtitles_settings")),
+            "output.py": ("section_output", ("load_output_settings", "save_output_settings")),
+        }
+        page_source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
+        for filename, (section_name, methods) in section_methods.items():
+            section_source = (
+                ROOT / "gui/components/settings/sections" / filename
+            ).read_text(encoding="utf-8")
+            for method in methods:
+                self.assertIn(f"def {method}(", section_source, filename)
+                self.assertIn(f"return self.{section_name}.{method}()", page_source)
+
+        self.assertNotIn("self._downloads_debounce", page_source)
+        self.assertNotIn("self._appearance_debounce", page_source)
+
     def test_settings_page_forwards_theme_and_translation_updates(self):
         source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
         self.assertIn("self.engine_tools_widget.retranslate_ui()", source)

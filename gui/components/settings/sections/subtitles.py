@@ -10,8 +10,8 @@ from utils.locales import tr
 
 
 class SubtitlesSettingsSection(SettingsSectionBase):
-    def __init__(self, theme_manager, parent=None):
-        super().__init__(theme_manager, parent)
+    def __init__(self, theme_manager, parent=None, *, settings_manager=None, main_app=None):
+        super().__init__(theme_manager, parent, settings_manager=settings_manager, main_app=main_app)
         self._build_ui()
 
     def _build_ui(self):
@@ -57,3 +57,98 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         fallback_layout.addStretch()
         box_sub_fallback_layout.addLayout(fallback_layout)
         subtitles_layout.addWidget(box_sub_fallback)
+
+        self.sub_primary_combo.currentIndexChanged.connect(self.save_subtitles_settings)
+        self.sub_secondary_combo.currentIndexChanged.connect(self.save_subtitles_settings)
+        self.fallback_cb.toggled.connect(self.save_subtitles_settings)
+
+    def load_subtitles_settings(self):
+        """قراءة إعدادات الترجمة وتطبيقها على الواجهة"""
+        mgr = self.main_app.settings_manager
+        primary = mgr.get("primary_sub_lang", "ar")
+        secondary = mgr.get("secondary_sub_lang", "en")
+        fallback = mgr.get("download_any_sub_fallback", False)
+
+        self.sub_primary_combo.blockSignals(True)
+        self.sub_secondary_combo.blockSignals(True)
+        self.fallback_cb.blockSignals(True)
+        self.sub_primary_combo.clear()
+        self.sub_secondary_combo.clear()
+        languages = [
+            (tr("lang_ar_name"), "ar"),
+            (tr("lang_en_name"), "en"),
+            (tr("lang_fr_name"), "fr"),
+            (tr("lang_es_name"), "es"),
+            (tr("lang_de_name"), "de"),
+            (tr("lang_ru_name"), "ru"),
+            (tr("lang_zh_name"), "zh"),
+        ]
+        for name, code in languages:
+            self.sub_primary_combo.addItem(name, code)
+            self.sub_secondary_combo.addItem(name, code)
+        idx_p = self.sub_primary_combo.findData(primary)
+        if idx_p != -1:
+            self.sub_primary_combo.setCurrentIndex(idx_p)
+        else:
+            self.sub_primary_combo.setCurrentIndex(0)
+        idx_s = self.sub_secondary_combo.findData(secondary)
+        if idx_s != -1:
+            self.sub_secondary_combo.setCurrentIndex(idx_s)
+        else:
+            self.sub_secondary_combo.setCurrentIndex(1)
+        self.fallback_cb.setChecked(fallback)
+        self.sub_primary_combo.blockSignals(False)
+        self.sub_secondary_combo.blockSignals(False)
+        self.fallback_cb.blockSignals(False)
+        self.adjust_subtitle_combos()
+
+
+    def save_subtitles_settings(self):
+        """حفظ إعدادات الترجمة دفعة واحدة"""
+        mgr = self.main_app.settings_manager
+        mgr.set_many(
+            {
+                "primary_sub_lang": self.sub_primary_combo.currentData(),
+                "secondary_sub_lang": self.sub_secondary_combo.currentData(),
+                "download_any_sub_fallback": self.fallback_cb.isChecked(),
+            }
+        )
+        self.adjust_subtitle_combos()
+
+
+    def adjust_subtitle_combos(self):
+        """منع تطابق لغتي الترجمة الأساسية والثانوية."""
+        self.sub_primary_combo.blockSignals(True)
+        self.sub_secondary_combo.blockSignals(True)
+        primary_current = self.sub_primary_combo.currentData()
+        secondary_current = self.sub_secondary_combo.currentData()
+        languages = [
+            (tr("lang_ar_name"), "ar"),
+            (tr("lang_en_name"), "en"),
+            (tr("lang_fr_name"), "fr"),
+            (tr("lang_es_name"), "es"),
+            (tr("lang_de_name"), "de"),
+            (tr("lang_ru_name"), "ru"),
+            (tr("lang_zh_name"), "zh"),
+        ]
+        self.sub_primary_combo.clear()
+        for name, code in languages:
+            if code != secondary_current:
+                self.sub_primary_combo.addItem(name, code)
+        idx = self.sub_primary_combo.findData(primary_current)
+        if idx != -1:
+            self.sub_primary_combo.setCurrentIndex(idx)
+        else:
+            self.sub_primary_combo.setCurrentIndex(0)
+        self.sub_secondary_combo.clear()
+        for name, code in languages:
+            if code != primary_current:
+                self.sub_secondary_combo.addItem(name, code)
+        idx = self.sub_secondary_combo.findData(secondary_current)
+        if idx != -1:
+            self.sub_secondary_combo.setCurrentIndex(idx)
+        else:
+            self.sub_secondary_combo.setCurrentIndex(0)
+        self.sub_primary_combo.blockSignals(False)
+        self.sub_secondary_combo.blockSignals(False)
+

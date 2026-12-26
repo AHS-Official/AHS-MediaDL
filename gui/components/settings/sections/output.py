@@ -10,8 +10,8 @@ from utils.locales import tr
 
 
 class OutputSettingsSection(SettingsSectionBase):
-    def __init__(self, theme_manager, parent=None):
-        super().__init__(theme_manager, parent)
+    def __init__(self, theme_manager, parent=None, *, settings_manager=None, main_app=None):
+        super().__init__(theme_manager, parent, settings_manager=settings_manager, main_app=main_app)
         self._build_ui()
 
     def _build_ui(self):
@@ -119,3 +119,80 @@ class OutputSettingsSection(SettingsSectionBase):
         lyrics_layout.addStretch()
         box_aud_out_layout.addLayout(lyrics_layout)
         output_layout.addWidget(box_aud_out)
+
+        self.video_container_combo.currentIndexChanged.connect(self.save_output_settings)
+        self.embed_subtitles_cb.toggled.connect(self.toggle_video_sub_widgets)
+        self.embed_subtitles_cb.toggled.connect(self.save_output_settings)
+        self.autoplay_subtitles_cb.toggled.connect(self.save_output_settings)
+        self.external_sub_combo.currentIndexChanged.connect(self.save_output_settings)
+        self.audio_sub_combo.currentIndexChanged.connect(self.save_output_settings)
+        self.audio_container_combo.currentIndexChanged.connect(self.save_output_settings)
+        self.embed_audio_lyrics_cb.toggled.connect(self.save_output_settings)
+
+    def toggle_video_sub_widgets(self):
+        """👁️ Hide/show external format widgets and enable/disable autoplay"""
+        is_embedded = self.embed_subtitles_cb.isChecked()
+        self.autoplay_subtitles_cb.setEnabled(is_embedded)
+        self.autoplay_info_icon.setEnabled(is_embedded)
+        self.external_sub_lbl.setVisible(not is_embedded)
+        self.external_sub_combo.setVisible(not is_embedded)
+
+
+    def load_output_settings(self):
+        """قراءة تفضيلات صيغة الملف الخارج والترجمات المتقدمة"""
+        mgr = self.main_app.settings_manager
+        video_container = mgr.get("video_container", "mp4")
+        embed_subtitles = mgr.get("embed_subtitles", False)
+        autoplay_subtitles = mgr.get("autoplay_subtitles", False)
+        external_sub_format = mgr.get("external_sub_format", "srt")
+        audio_sub_format = mgr.get("audio_sub_format", "lrc")
+        embed_audio_lyrics = mgr.get("embed_audio_sub", True)
+        audio_container = mgr.get("audio_container", "mp3")
+
+        self.video_container_combo.blockSignals(True)
+        self.embed_subtitles_cb.blockSignals(True)
+        self.autoplay_subtitles_cb.blockSignals(True)
+        self.external_sub_combo.blockSignals(True)
+        self.audio_sub_combo.blockSignals(True)
+        self.audio_container_combo.blockSignals(True)
+        self.embed_audio_lyrics_cb.blockSignals(True)
+        idx = self.video_container_combo.findData(video_container)
+        if idx != -1:
+            self.video_container_combo.setCurrentIndex(idx)
+        self.embed_subtitles_cb.setChecked(embed_subtitles)
+        self.autoplay_subtitles_cb.setChecked(autoplay_subtitles)
+        idx = self.external_sub_combo.findData(external_sub_format)
+        if idx != -1:
+            self.external_sub_combo.setCurrentIndex(idx)
+        idx = self.audio_sub_combo.findData(audio_sub_format)
+        if idx != -1:
+            self.audio_sub_combo.setCurrentIndex(idx)
+        idx = self.audio_container_combo.findData(audio_container)
+        if idx != -1:
+            self.audio_container_combo.setCurrentIndex(idx)
+        self.embed_audio_lyrics_cb.setChecked(embed_audio_lyrics)
+        self.video_container_combo.blockSignals(False)
+        self.embed_subtitles_cb.blockSignals(False)
+        self.autoplay_subtitles_cb.blockSignals(False)
+        self.external_sub_combo.blockSignals(False)
+        self.audio_sub_combo.blockSignals(False)
+        self.audio_container_combo.blockSignals(False)
+        self.embed_audio_lyrics_cb.blockSignals(False)
+        self.toggle_video_sub_widgets()
+
+
+    def save_output_settings(self):
+        """حفظ تفضيلات صيغة الملف الخارج والترجمات المتقدمة دفعة واحدة"""
+        mgr = self.main_app.settings_manager
+        mgr.set_many(
+            {
+                "video_container": self.video_container_combo.currentData(),
+                "embed_subtitles": self.embed_subtitles_cb.isChecked(),
+                "autoplay_subtitles": self.autoplay_subtitles_cb.isChecked(),
+                "external_sub_format": self.external_sub_combo.currentData(),
+                "audio_sub_format": self.audio_sub_combo.currentData(),
+                "audio_container": self.audio_container_combo.currentData(),
+                "embed_audio_sub": self.embed_audio_lyrics_cb.isChecked(),
+            }
+        )
+

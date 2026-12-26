@@ -1,6 +1,6 @@
 """Appearance and accessibility preferences section."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
@@ -9,8 +9,14 @@ from utils.locales import tr
 
 
 class AppearanceSettingsSection(SettingsSectionBase):
-    def __init__(self, theme_manager, parent=None):
-        super().__init__(theme_manager, parent)
+    restart_check_requested = Signal()
+
+    def __init__(self, theme_manager, parent=None, *, settings_manager=None, main_app=None):
+        super().__init__(theme_manager, parent, settings_manager=settings_manager, main_app=main_app)
+        self._appearance_debounce = QTimer(self)
+        self._appearance_debounce.setSingleShot(True)
+        self._appearance_debounce.setInterval(400)
+        self._appearance_debounce.timeout.connect(self._do_save_appearance)
         self._build_ui()
 
     def _build_ui(self):
@@ -91,3 +97,72 @@ class AppearanceSettingsSection(SettingsSectionBase):
         size_layout.addStretch()
         box_scale_layout.addLayout(size_layout)
         appearance_layout.addWidget(box_scale)
+
+        self.theme_combo.currentIndexChanged.connect(self.save_appearance_settings)
+        self.accent_combo.currentIndexChanged.connect(self.save_appearance_settings)
+        self.font_combo.currentIndexChanged.connect(self.save_appearance_settings)
+        self.scale_combo.currentIndexChanged.connect(self.save_appearance_settings)
+        self.size_slider.valueChanged.connect(self.save_appearance_settings)
+
+    def load_appearance_settings(self):
+        """قراءة الثيم، الخط، السكيل، والحجم من الـ JSON وتطبيقهم على الواجهة"""
+        self.theme_combo.blockSignals(True)
+        self.accent_combo.blockSignals(True)
+        self.font_combo.blockSignals(True)
+        self.scale_combo.blockSignals(True)
+        self.size_slider.blockSignals(True)
+
+        mgr = self.main_app.settings_manager
+        theme = mgr.get("theme", "auto")
+        idx_theme = self.theme_combo.findData(theme)
+        if idx_theme != -1:
+            self.theme_combo.setCurrentIndex(idx_theme)
+
+        accent = mgr.get("accent_theme", "orange")
+        idx_accent = self.accent_combo.findData(accent)
+        if idx_accent != -1:
+            self.accent_combo.setCurrentIndex(idx_accent)
+
+        font_family = mgr.get("font_family", "System Default")
+        idx_font = self.font_combo.findData(font_family)
+        if idx_font != -1:
+            self.font_combo.setCurrentIndex(idx_font)
+
+        scale = mgr.get("scaling", "auto")
+        self.initial_scale = scale
+        idx_scale = self.scale_combo.findData(scale)
+        if idx_scale != -1:
+            self.scale_combo.setCurrentIndex(idx_scale)
+
+        font_size = mgr.get("font_size", 12)
+        self.size_slider.setValue(font_size)
+
+        self.theme_combo.blockSignals(False)
+        self.accent_combo.blockSignals(False)
+        self.font_combo.blockSignals(False)
+        self.scale_combo.blockSignals(False)
+        self.size_slider.blockSignals(False)
+
+
+    def save_appearance_settings(self):
+        """حفظ إعدادات المظهر دفعة واحدة وتطبيقها فوراً"""
+        mgr = self.main_app.settings_manager
+        mgr.set_many(
+            {
+                "theme": self.theme_combo.currentData(),
+                "accent_theme": self.accent_combo.currentData(),
+                "font_family": self.font_combo.currentData(),
+                "scaling": self.scale_combo.currentData(),
+                "font_size": self.size_slider.value(),
+            }
+        )
+        self.restart_check_requested.emit()
+        self._appearance_debounce.start()
+
+
+    def _do_save_appearance(self):
+        mgr = self.main_app.settings_manager
+        self.main_app.apply_appearance(
+            mgr.get("theme"), mgr.get("font_family"), mgr.get("font_size")
+        )
+

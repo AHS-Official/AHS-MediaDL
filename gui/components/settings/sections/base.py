@@ -6,9 +6,11 @@ from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 class SettingsSectionBase(QWidget):
     """Base widget that provides consistent settings group boxes."""
 
-    def __init__(self, theme_manager, parent=None):
+    def __init__(self, theme_manager, parent=None, *, settings_manager=None, main_app=None):
         super().__init__(parent)
         self.theme_manager = theme_manager
+        self.settings_manager = settings_manager
+        self.main_app = main_app
         self.group_box_titles = []
 
     def create_group_box(self, title_text):
