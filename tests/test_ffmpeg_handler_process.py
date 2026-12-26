@@ -46,7 +46,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         self.assertIs(result, self.process)
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
-    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_termination_reaches_children_after_group_leader_exits(self, killpg):
         self.process.poll.return_value = 0
         killpg.side_effect = [None, ProcessLookupError()]
@@ -64,7 +64,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
 
     @patch("core.ffmpeg_handler.time.sleep")
     @patch("core.ffmpeg_handler.time.monotonic")
-    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_termination_escalates_to_sigkill_when_group_survives(self, killpg, monotonic, sleep):
         clock = [0.0]
         monotonic.side_effect = lambda: clock[0]
@@ -76,7 +76,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.assertIn(call(self.process.pid, signal.SIGKILL), killpg.call_args_list)
 
-    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("services.process_control.os.killpg")
     @patch("core.ffmpeg_handler.subprocess.Popen")
     def test_cancel_request_cleans_up_the_process_group(self, popen, killpg):
         popen.return_value = self.process
@@ -93,7 +93,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         self.assertIn(call(self.process.pid, signal.SIGTERM), killpg.call_args_list)
         self.process.wait.assert_called()
 
-    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("services.process_control.os.killpg")
     @patch("core.ffmpeg_handler.subprocess.Popen")
     def test_cancellation_after_process_exit_still_cleans_up_descendants(self, popen, killpg):
         self.process.poll.return_value = 0
@@ -135,7 +135,7 @@ class TestFFmpegHandlerProcessLifecycle(unittest.TestCase):
         self.assertEqual(len(created_threads), 1)
         self.assertFalse(created_threads[0].is_alive())
 
-    @patch("core.ffmpeg_handler.os.killpg")
+    @patch("services.process_control.os.killpg")
     @patch("core.ffmpeg_handler.subprocess.Popen")
     def test_unexpected_callback_error_still_cleans_up_process(self, popen, killpg):
         popen.return_value = self.process

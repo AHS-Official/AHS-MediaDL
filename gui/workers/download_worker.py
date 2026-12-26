@@ -21,6 +21,13 @@ from core.ffmpeg_handler import (
 )
 from gui.workers.download_command_builder import build_download_cli_args
 from services.binary_manager import BinaryManager
+from services.process_control import (
+    get_platform_popen_kwargs,
+    process_group_exists,
+    resume_process_tree,
+    suspend_process_tree,
+    terminate_process_tree,
+)
 from services.thumbnail_service import (
     THUMBNAIL_CHUNK_SIZE,
     fetch_thumbnail_bytes,
@@ -184,188 +191,120 @@ class DownloadWorker(QThread):
     def _suspend_proc(self):
         if not self.proc:
             return
-
-        if os.name == "nt":
-            if self.proc.poll() is not None:
-                return
-            try:
-                import ctypes
-                from ctypes import wintypes
-
-                kernel32 = ctypes.windll.kernel32
-                ntdll = ctypes.windll.ntdll
-
-                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-                kernel32.OpenProcess.restype = wintypes.HANDLE
-                ntdll.NtSuspendProcess.argtypes = [wintypes.HANDLE]
-                ntdll.NtSuspendProcess.restype = ctypes.c_ulong
-                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-                kernel32.CloseHandle.restype = wintypes.BOOL
-
-                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
-                if h:
-                    ntdll.NtSuspendProcess(h)
-                    kernel32.CloseHandle(h)
-            except Exception as e:
-                logger.warning(f"Failed to suspend process on Windows: {e}")
-        else:
-            try:
-                import signal
-
-                # The group can outlive yt-dlp if a child process remains.
-                os.killpg(self.proc.pid, signal.SIGSTOP)
-            except ProcessLookupError:
-                return
-            except Exception as e:
-                logger.warning(f"Failed to suspend process group on POSIX: {e}")
+        if os.name == "nt" and self.proc.poll() is not None:
+            return
+        try:
+            suspend_process_tree(self.proc)
+        except ProcessLookupError:
+            return
+        except Exception as error:
+            logger.warning("Failed to suspend yt-dlp process tree: %s", error)
 
     def _resume_proc(self):
         if not self.proc:
             return
-
-        if os.name == "nt":
-            if self.proc.poll() is not None:
-                return
-            try:
-                import ctypes
-                from ctypes import wintypes
-
-                kernel32 = ctypes.windll.kernel32
-                ntdll = ctypes.windll.ntdll
-
-                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-                kernel32.OpenProcess.restype = wintypes.HANDLE
-                ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
-                ntdll.NtResumeProcess.restype = ctypes.c_ulong
-                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-                kernel32.CloseHandle.restype = wintypes.BOOL
-
-                h = kernel32.OpenProcess(0x1F0FFF, False, self.proc.pid)
-                if h:
-                    ntdll.NtResumeProcess(h)
-                    kernel32.CloseHandle(h)
-            except Exception as e:
-                logger.warning(f"Failed to resume process on Windows: {e}")
-        else:
-            try:
-                import signal
-
-                # Resume the process group even if its original leader exited.
-                os.killpg(self.proc.pid, signal.SIGCONT)
-            except ProcessLookupError:
-                return
-            except Exception as e:
-                logger.warning(f"Failed to resume process group on POSIX: {e}")
+        if os.name == "nt" and self.proc.poll() is not None:
+            return
+        try:
+            resume_process_tree(self.proc)
+        except ProcessLookupError:
+            return
+        except Exception as error:
+            logger.warning("Failed to resume yt-dlp process tree: %s", error)
 
     def _kill_proc(self):
-        if not self.proc:
+        process = self.proc
+        if not process:
             return
 
-        pid = self.proc.pid
+        pid = process.pid
         if os.name == "nt":
             try:
-                # Try to stop descendants even when the original yt-dlp process exited.
-                subprocess.run(
-                    ["taskkill", "/F", "/T", "/PID", str(pid)],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    creationflags=0x08000000 if hasattr(subprocess, "CREATE_NO_WINDOW") else 0,
-                    check=False,
-                    timeout=2,
-                )
+                terminate_process_tree(process, timeout=2)
             except Exception as error:
-                logger.warning(f"Failed to stop yt-dlp process tree: {error}")
+                logger.warning("Failed to stop yt-dlp process tree: %s", error)
 
-            if self.proc.poll() is None:
+            if process.poll() is None:
                 try:
-                    self.proc.terminate()
-                    self.proc.wait(timeout=1)
+                    process.terminate()
+                    process.wait(timeout=1)
                 except Exception:
                     try:
-                        self.proc.kill()
+                        process.kill()
                     except Exception:
                         pass
             return
 
         if os.name == "posix":
-            import signal
-
             group_may_exist = True
             try:
-                # The process is started in a new session, so its PID is also
-                # the process-group ID. Signal the group even if yt-dlp (the
-                # group leader) has exited but a child still holds resources.
-                os.killpg(pid, signal.SIGTERM)
-                # Wake SIGSTOP-paused groups so SIGTERM is delivered immediately
-                # instead of blocking until the SIGKILL deadline (AUDIT-004).
-                os.killpg(pid, signal.SIGCONT)
+                terminate_process_tree(process)
+                # Wake SIGSTOP-paused groups so SIGTERM is delivered immediately.
+                resume_process_tree(process)
             except ProcessLookupError:
                 group_may_exist = False
-            except OSError as e:
-                logger.warning(f"Failed to terminate yt-dlp process group: {e}")
+            except OSError as error:
+                logger.warning("Failed to terminate yt-dlp process group: %s", error)
 
             deadline = time.monotonic() + 1.0
             while group_may_exist and time.monotonic() < deadline:
                 try:
-                    os.killpg(pid, 0)
-                except ProcessLookupError:
-                    group_may_exist = False
+                    group_may_exist = process_group_exists(pid)
+                except OSError as error:
+                    logger.warning("Failed to inspect yt-dlp process group: %s", error)
                     break
-                except OSError as e:
-                    logger.warning(f"Failed to inspect yt-dlp process group: {e}")
+                if not group_may_exist:
                     break
 
                 remaining = deadline - time.monotonic()
                 wait_slice = min(0.05, max(0.0, remaining))
-                if self.proc.poll() is None:
+                if process.poll() is None:
                     try:
-                        self.proc.wait(timeout=wait_slice)
+                        process.wait(timeout=wait_slice)
                     except subprocess.TimeoutExpired:
                         pass
-                    except Exception as e:
-                        logger.warning(f"Failed while waiting for yt-dlp process: {e}")
+                    except Exception as error:
+                        logger.warning("Failed while waiting for yt-dlp process: %s", error)
                         break
                 else:
                     time.sleep(wait_slice)
 
             # A child can ignore SIGTERM even after the group leader exits.
-            # Escalate against the group, not just the original child process.
             if group_may_exist:
                 try:
-                    os.killpg(pid, signal.SIGKILL)
+                    terminate_process_tree(process, force=True)
                 except ProcessLookupError:
                     pass
-                except OSError as e:
-                    logger.warning(f"Failed to kill yt-dlp process group: {e}")
+                except OSError as error:
+                    logger.warning("Failed to kill yt-dlp process group: %s", error)
 
             try:
-                self.proc.wait(timeout=1)
+                process.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 try:
-                    self.proc.kill()
+                    process.kill()
                 except Exception:
                     pass
                 try:
-                    self.proc.wait(timeout=1)
-                except Exception as e:
-                    logger.warning(f"Failed to reap yt-dlp process: {e}")
-            except Exception as e:
-                logger.warning(f"Failed to wait for yt-dlp process: {e}")
+                    process.wait(timeout=1)
+                except Exception as error:
+                    logger.warning("Failed to reap yt-dlp process: %s", error)
+            except Exception as error:
+                logger.warning("Failed to wait for yt-dlp process: %s", error)
             return
 
-        # Fallback for an unexpected non-Windows, non-POSIX platform.
-        if self.proc.poll() is None:
+        if process.poll() is None:
             try:
-                self.proc.terminate()
-                self.proc.wait(timeout=1)
+                terminate_process_tree(process)
+                process.wait(timeout=1)
             except subprocess.TimeoutExpired:
                 try:
-                    self.proc.kill()
-                    self.proc.wait(timeout=1)
-                except Exception as e:
-                    logger.warning(f"Failed to stop yt-dlp process: {e}")
-            except Exception as e:
-                logger.warning(f"Failed to stop yt-dlp process: {e}")
+                    terminate_process_tree(process, force=True)
+                    process.wait(timeout=1)
+                except Exception as error:
+                    logger.warning("Failed to stop yt-dlp process: %s", error)
+            except Exception as error:
+                logger.warning("Failed to stop yt-dlp process: %s", error)
 
     def _inspect_subtitle_catalog(self, *, log_errors: bool = False):
         self.subtitle_status = "unavailable"
@@ -577,14 +516,6 @@ class DownloadWorker(QThread):
 
         full_cmd = [ytdlp_path] + cli_args
 
-        startupinfo = None
-        creationflags = 0
-        if os.name == "nt":
-            startupinfo = subprocess.STARTUPINFO()
-            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            startupinfo.wShowWindow = subprocess.SW_HIDE
-            creationflags = subprocess.CREATE_NO_WINDOW
-
         process = subprocess.Popen(
             full_cmd,
             stdout=subprocess.PIPE,
@@ -592,9 +523,7 @@ class DownloadWorker(QThread):
             text=True,
             encoding="utf-8",
             errors="replace",
-            startupinfo=startupinfo,
-            creationflags=creationflags,
-            start_new_session=(os.name == "posix"),
+            **get_platform_popen_kwargs(),
         )
         self.proc = process
 

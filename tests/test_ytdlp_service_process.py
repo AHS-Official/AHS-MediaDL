@@ -171,7 +171,7 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
         self.assertEqual(result["id"], "test")
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
 
-    @patch("services.yt_dlp_service.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_cancel_terminates_group_and_waits_for_process(self, killpg):
         process = Mock()
         process.pid = 12002
@@ -182,7 +182,7 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
         killpg.assert_called_once_with(12002, signal.SIGTERM)
         process.communicate.assert_called_once_with(timeout=1.0)
 
-    @patch("services.yt_dlp_service.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_cancel_escalates_to_sigkill_if_group_does_not_exit(self, killpg):
         process = Mock()
         process.pid = 12003
@@ -202,7 +202,7 @@ class TestYtDlpServiceProcessLifecycle(unittest.TestCase):
         )
         self.assertEqual(process.communicate.call_count, 2)
 
-    @patch("services.yt_dlp_service.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_cancel_stops_group_even_if_original_process_already_exited(self, killpg):
         process = Mock()
         process.pid = 12004

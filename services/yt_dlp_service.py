@@ -8,9 +8,13 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar
 
 from services.binary_manager import BinaryManager
+from services.process_control import (
+    get_platform_popen_kwargs,
+    terminate_process_tree,
+)
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
@@ -134,22 +138,6 @@ def run_ytdlp_with_retries(
     raise RuntimeError("yt-dlp retry loop exited unexpectedly")
 
 
-def _get_platform_popen_kwargs() -> dict[str, Any]:
-    """Return subprocess options required by the current operating system."""
-    if os.name == "nt":
-        windows_subprocess = cast(Any, subprocess)
-        startupinfo = windows_subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= windows_subprocess.STARTF_USESHOWWINDOW
-        startupinfo.wShowWindow = windows_subprocess.SW_HIDE
-        return {
-            "startupinfo": startupinfo,
-            "creationflags": windows_subprocess.CREATE_NO_WINDOW,
-        }
-    if os.name == "posix":
-        return {"start_new_session": True}
-    return {}
-
-
 def get_ytdlp_cli_args(settings: SettingsProvider) -> list[str]:
     """Generates standard CLI flags for cookies, JS runtimes, and extractor arguments."""
 
@@ -212,39 +200,17 @@ def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> No
     process group also reaches child processes such as JavaScript runtimes.
     On Windows, taskkill's /T option is used for the process tree.
     """
-    if os.name == "posix":
-        import signal
-
-        try:
-            # Signal the group even when the original yt-dlp process has exited;
-            # a child process may still be holding the captured output pipes.
-            os.killpg(proc.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        except OSError as err:
-            logger.warning(f"Failed to terminate yt-dlp process group: {err}")
-            if proc.poll() is None:
-                try:
-                    proc.terminate()
-                except OSError:
-                    pass
-    else:
-        try:
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                timeout=timeout,
-                check=False,
-            )
-        except Exception as err:
-            logger.warning(f"Failed to terminate yt-dlp process tree: {err}")
-            if proc.poll() is None:
-                try:
-                    proc.terminate()
-                except OSError:
-                    pass
+    try:
+        terminate_process_tree(proc, timeout=timeout)
+    except ProcessLookupError:
+        pass
+    except Exception as err:
+        logger.warning("Failed to terminate yt-dlp process tree: %s", err)
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
 
     try:
         proc.communicate(timeout=timeout)
@@ -253,12 +219,15 @@ def _terminate_ytdlp_process(proc: subprocess.Popen, timeout: float = 1.0) -> No
         pass
 
     if os.name == "posix":
-        import signal
-
         try:
-            os.killpg(proc.pid, signal.SIGKILL)
+            terminate_process_tree(proc, force=True, timeout=timeout)
         except ProcessLookupError:
             pass
+        except Exception:
+            try:
+                proc.kill()
+            except OSError:
+                pass
     else:
         try:
             proc.kill()
@@ -350,55 +319,41 @@ def _terminate_ytdlp_stream_process(
     """Stop a streaming yt-dlp process tree and release its stdout reader."""
     stop_reader.set()
 
+    try:
+        terminate_process_tree(proc, timeout=timeout)
+    except ProcessLookupError:
+        pass
+    except Exception as error:
+        logger.warning("Failed to terminate yt-dlp stream process tree: %s", error)
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+
+    # Reap the direct child, then kill any remaining members of its group.
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        pass
+
     if os.name == "posix":
-        import signal
-
         try:
-            os.killpg(proc.pid, signal.SIGTERM)
+            terminate_process_tree(proc, force=True, timeout=timeout)
         except ProcessLookupError:
             pass
-        except OSError as err:
-            logger.warning(f"Failed to terminate yt-dlp stream process group: {err}")
-            if proc.poll() is None:
-                try:
-                    proc.terminate()
-                except OSError:
-                    pass
-
-        # Reap the direct child, then kill any remaining members of its group.
-        try:
-            proc.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            pass
-
-        try:
-            os.killpg(proc.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        except OSError as err:
-            logger.warning(f"Failed to kill yt-dlp stream process group: {err}")
+        except Exception as error:
+            logger.warning("Failed to kill yt-dlp stream process tree: %s", error)
             if proc.poll() is None:
                 try:
                     proc.kill()
                 except OSError:
                     pass
-    else:
+    elif proc.poll() is None:
         try:
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                timeout=timeout,
-                check=False,
-            )
-        except Exception as err:
-            logger.warning(f"Failed to terminate yt-dlp stream process tree: {err}")
-            if proc.poll() is None:
-                try:
-                    proc.terminate()
-                except OSError:
-                    pass
+            proc.kill()
+        except OSError:
+            pass
 
     try:
         proc.wait(timeout=timeout)
@@ -457,7 +412,7 @@ def run_ytdlp_json_stream(
             "errors": "replace",
             "bufsize": 1,
         }
-        popen_kwargs.update(_get_platform_popen_kwargs())
+        popen_kwargs.update(get_platform_popen_kwargs())
         proc = subprocess.Popen(cmd, **popen_kwargs)
 
         reader_error: list[Exception] = []

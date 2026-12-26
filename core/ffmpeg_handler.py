@@ -8,6 +8,11 @@ import threading
 import time
 from typing import IO, Any
 
+from services.process_control import (
+    get_platform_popen_kwargs,
+    process_group_exists,
+    terminate_process_tree,
+)
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
@@ -214,18 +219,6 @@ def _is_cancellation_error(error: Exception, cancel_check=None) -> bool:
     )
 
 
-def _process_group_exists(pgid: int) -> bool:
-    """Return whether a POSIX process group still has members."""
-    try:
-        os.killpg(pgid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        # The group exists, but the current process cannot signal it.
-        return True
-
-
 def _wait_for_process_group_exit(
     pgid: int,
     timeout: float,
@@ -236,7 +229,7 @@ def _wait_for_process_group_exit(
     while True:
         if process is not None:
             process.poll()  # Reap the group leader when it exits.
-        if not _process_group_exists(pgid):
+        if not process_group_exists(pgid):
             return True
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -262,47 +255,49 @@ def _wait_for_process(process: subprocess.Popen, timeout: float = 1.0) -> None:
 def _terminate_process_tree(process: subprocess.Popen, grace_period: float = 1.0) -> None:
     """Stop an FFmpeg process and any children it created."""
     if os.name == "nt":
-        # taskkill /T includes descendants, unlike Popen.terminate()/kill().
         if process.poll() is None:
             try:
-                subprocess.run(
-                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                    timeout=2,
-                    creationflags=CREATE_NO_WINDOW,
-                )
-            except Exception as exc:
-                logger.warning(f"Failed to stop FFmpeg process tree: {exc}")
+                terminate_process_tree(process, timeout=2)
+            except Exception as error:
+                logger.warning("Failed to stop FFmpeg process tree: %s", error)
         _wait_for_process(process)
         return
 
-    import signal
-
-    pgid = process.pid  # start_new_session=True makes the leader PID the PGID.
+    process_group_id = process.pid
     try:
-        os.killpg(pgid, signal.SIGTERM)
+        terminate_process_tree(process)
     except ProcessLookupError:
         pass
-    except Exception as exc:
-        logger.warning(f"Failed to send SIGTERM to FFmpeg process group {pgid}: {exc}")
+    except Exception as error:
+        logger.warning(
+            "Failed to send SIGTERM to FFmpeg process group %s: %s",
+            process_group_id,
+            error,
+        )
         if process.poll() is None:
             try:
                 process.terminate()
             except Exception:
                 pass
 
-    group_exited = _wait_for_process_group_exit(pgid, grace_period, process)
+    group_exited = _wait_for_process_group_exit(
+        process_group_id,
+        grace_period,
+        process,
+    )
     if not group_exited:
         try:
-            os.killpg(pgid, signal.SIGKILL)
+            terminate_process_tree(process, force=True)
         except ProcessLookupError:
             pass
-        except Exception as exc:
-            logger.warning(f"Failed to send SIGKILL to FFmpeg process group {pgid}: {exc}")
-        if not _wait_for_process_group_exit(pgid, 1.0, process):
-            logger.error(f"FFmpeg process group {pgid} remained after SIGKILL")
+        except Exception as error:
+            logger.warning(
+                "Failed to send SIGKILL to FFmpeg process group %s: %s",
+                process_group_id,
+                error,
+            )
+        if not _wait_for_process_group_exit(process_group_id, 1.0, process):
+            logger.error("FFmpeg process group %s remained after SIGKILL", process_group_id)
 
     _wait_for_process(process)
 
@@ -332,11 +327,13 @@ def run_with_cancellation(
 
     if "text" not in kwargs and "universal_newlines" not in kwargs:
         kwargs["text"] = True
-    if sys.platform == "win32" and "creationflags" not in kwargs:
-        kwargs["creationflags"] = CREATE_NO_WINDOW
-    elif os.name != "nt":
+    platform_popen_kwargs = get_platform_popen_kwargs()
+    if os.name == "nt":
+        for key, value in platform_popen_kwargs.items():
+            kwargs.setdefault(key, value)
+    else:
         # Isolate each invocation so cancellation can also stop child processes.
-        kwargs["start_new_session"] = True
+        kwargs.update(platform_popen_kwargs)
 
     if cmd and "ffmpeg" in os.path.basename(cmd[0]).lower() and "-stats_period" not in cmd:
         cmd = [cmd[0], "-stats_period", "0.5"] + cmd[1:]

@@ -49,7 +49,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
         self.assertTrue(popen.call_args.kwargs["start_new_session"])
         kill_process_group.assert_called_once_with()
 
-    @patch("gui.workers.download_worker.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_cancel_signals_group_even_if_group_leader_already_exited(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 24680
@@ -74,7 +74,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
 
     @patch("gui.workers.download_worker.time.sleep")
     @patch("gui.workers.download_worker.time.monotonic")
-    @patch("gui.workers.download_worker.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_cancel_escalates_to_sigkill_when_group_does_not_exit(self, killpg, monotonic, sleep):
         clock = [0.0]
         monotonic.side_effect = lambda: clock[0]
@@ -90,7 +90,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
         self.assertIn(call(13579, signal.SIGTERM), killpg.call_args_list)
         self.assertIn(call(13579, signal.SIGKILL), killpg.call_args_list)
 
-    @patch("gui.workers.download_worker.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_pause_and_resume_group_if_original_leader_exited(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 11224
@@ -107,7 +107,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             ],
         )
 
-    @patch("gui.workers.download_worker.os.killpg")
+    @patch("services.process_control.os.killpg")
     def test_pause_and_resume_signal_the_whole_process_group(self, killpg):
         self.worker.proc = Mock()
         self.worker.proc.pid = 11223
