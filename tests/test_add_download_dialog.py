@@ -10,10 +10,10 @@ try:
     from PySide6.QtWidgets import QApplication, QDialog, QWidget
 
     from gui.components.dialogs.add_download_dialog import AddDownloadDialog
-from gui.components.dialogs.advanced_download_dialogs import (
-    FormatOptionsDialog,
-    PlaylistOptionsDialog,
-)
+    from gui.components.dialogs.advanced_download_dialogs import (
+        FormatOptionsDialog,
+        PlaylistOptionsDialog,
+    )
 
     PYSIDE6_AVAILABLE = True
 except ImportError:
