@@ -23,12 +23,12 @@ from gui.components.dialogs.advanced_download_dialogs import (
 from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
-from utils.paths import get_default_output_directory, get_unique_output_path
 from utils.media_urls import (
     get_youtube_video_playlist_ids,
     youtube_playlist_url,
     youtube_video_url,
 )
+from utils.paths import get_default_output_directory, get_unique_output_path
 
 
 class AddDownloadDialog(QDialog):
