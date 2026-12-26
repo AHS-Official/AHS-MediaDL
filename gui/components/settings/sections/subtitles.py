@@ -125,15 +125,7 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         self.sub_secondary_combo.blockSignals(True)
         primary_current = self.sub_primary_combo.currentData()
         secondary_current = self.sub_secondary_combo.currentData()
-        languages = [
-            (tr("lang_ar_name"), "ar"),
-            (tr("lang_en_name"), "en"),
-            (tr("lang_fr_name"), "fr"),
-            (tr("lang_es_name"), "es"),
-            (tr("lang_de_name"), "de"),
-            (tr("lang_ru_name"), "ru"),
-            (tr("lang_zh_name"), "zh"),
-        ]
+        languages = self._language_options()
         self.sub_primary_combo.clear()
         for name, code in languages:
             if code != secondary_current:
