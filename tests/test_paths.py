@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from utils import paths
-from utils.paths import get_default_output_directory
+from utils.paths import get_default_output_directory, get_unique_output_path
 
 
 class TestCompiledDetection(unittest.TestCase):
@@ -113,6 +113,30 @@ class TestDefaultOutputDirectory(unittest.TestCase):
         }
         self.assertEqual(get_default_output_directory(settings, is_audio=True), "/media/music")
         self.assertEqual(get_default_output_directory(settings, is_audio=False), "/media/video")
+
+
+class TestUniqueOutputPath(unittest.TestCase):
+    def test_returns_original_filename_when_path_is_available(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            self.assertEqual(
+                get_unique_output_path(temp_dir, "track.mp3"),
+                os.path.join(temp_dir, "track.mp3"),
+            )
+
+    def test_skips_existing_and_reserved_filename_candidates(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            existing_path = Path(temp_dir) / "track.mp3"
+            existing_path.touch()
+            reserved_path = os.path.join(temp_dir, "track_1.mp3")
+
+            self.assertEqual(
+                get_unique_output_path(
+                    temp_dir,
+                    "track.mp3",
+                    reserved_paths={reserved_path},
+                ),
+                os.path.join(temp_dir, "track_2.mp3"),
+            )
 
 
 class TestUserDataPaths(unittest.TestCase):

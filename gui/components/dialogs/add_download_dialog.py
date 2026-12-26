@@ -23,7 +23,7 @@ from gui.components.dialogs.advanced_download_dialogs import (
 from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
-from utils.paths import get_default_output_directory
+from utils.paths import get_default_output_directory, get_unique_output_path
 from utils.media_urls import (
     get_youtube_video_playlist_ids,
     youtube_playlist_url,
@@ -304,14 +304,11 @@ class AddDownloadDialog(QDialog):
             url = str(raw_url or "").strip()
             if not url:
                 continue
-            placeholder_name = f"download_{index}"
-            candidate = os.path.join(directory, f"{placeholder_name}.{extension}")
-            counter = 1
-            while os.path.exists(candidate) or candidate in reserved_paths:
-                candidate = os.path.join(
-                    directory, f"{placeholder_name}_{counter}.{extension}"
-                )
-                counter += 1
+            candidate = get_unique_output_path(
+                directory,
+                f"download_{index}.{extension}",
+                reserved_paths,
+            )
             reserved_paths.add(candidate)
             jobs.append(
                 {

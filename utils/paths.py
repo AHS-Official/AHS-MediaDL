@@ -76,6 +76,19 @@ def get_default_output_directory(
     return last_save_dir or downloads_dir
 
 
+def get_unique_output_path(directory, filename, reserved_paths=None):
+    """Return a non-existing output path that is not already reserved."""
+    base_name, extension = os.path.splitext(filename)
+    candidate = os.path.join(directory, filename)
+    counter = 1
+    if reserved_paths is None:
+        reserved_paths = set()
+    while os.path.exists(candidate) or candidate in reserved_paths:
+        candidate = os.path.join(directory, f"{base_name}_{counter}{extension}")
+        counter += 1
+    return candidate
+
+
 def get_data_path(relative_path: str) -> str:
     """
     Returns full path to a file inside the writable user data directory.

@@ -1,6 +1,7 @@
 """Structural and workflow tests for the standalone add-download dialog."""
 
 import os
+import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
@@ -457,6 +458,37 @@ class TestAddDownloadDialog(unittest.TestCase):
             self.assertEqual(call.kwargs["format_code"], "audio:bestaudio:m4a:128")
         self.host.download_manager.process_queue.assert_called_once_with()
         dialog.accept.assert_called_once_with()
+
+
+    def test_quick_downloads_choose_unique_placeholder_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = {
+                "download_path_type": "custom",
+                "custom_path": directory,
+                "video_container": "mp4",
+            }
+            self.host.settings_manager.get.side_effect = lambda key, default=None: (
+                settings.get(key, default)
+            )
+            for filename in ("download_1.mp4", "download_2.mp4"):
+                with open(os.path.join(directory, filename), "w", encoding="utf-8"):
+                    pass
+
+            dialog = self.create_dialog()
+            dialog._queue_jobs = Mock()
+            dialog._enqueue_quick_downloads(
+                ["https://example.test/one", "https://example.test/two"],
+                {"mode": "video"},
+            )
+
+            jobs = dialog._queue_jobs.call_args.args[0]
+            self.assertEqual(
+                [job["save_path"] for job in jobs],
+                [
+                    os.path.join(directory, "download_1_1.mp4"),
+                    os.path.join(directory, "download_2_1.mp4"),
+                ],
+            )
 
 
     def test_single_and_playlist_advanced_tabs_share_the_same_settings_controls(self):

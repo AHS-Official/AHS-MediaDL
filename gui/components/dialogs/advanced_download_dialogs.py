@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from utils.formatting import clean_and_shorten_title, format_bytes, format_duration
 from utils.locales import tr
-from utils.paths import get_default_output_directory
+from utils.paths import get_default_output_directory, get_unique_output_path
 from utils.subtitles import (
     build_subtitle_catalog,
     get_full_language_name,
@@ -183,15 +183,7 @@ class _OptionsDialog(QDialog):
 
     @staticmethod
     def _unique_path(directory, filename, reserved_paths=None):
-        base_name, extension = os.path.splitext(filename)
-        candidate = os.path.join(directory, filename)
-        counter = 1
-        if reserved_paths is None:
-            reserved_paths = set()
-        while os.path.exists(candidate) or candidate in reserved_paths:
-            candidate = os.path.join(directory, f"{base_name}_{counter}{extension}")
-            counter += 1
-        return candidate
+        return get_unique_output_path(directory, filename, reserved_paths)
 
     @staticmethod
     def _format_duration(duration):
