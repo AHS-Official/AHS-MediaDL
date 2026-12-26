@@ -172,13 +172,11 @@ class GeneralSettingsSection(SettingsSectionBase):
         self.run_bg_cb.blockSignals(False)
         self.clipboard_monitor_cb.blockSignals(False)
 
-
     def _on_setting_changed_externally(self, key, value):
         if key == "clipboard_monitor" and hasattr(self, "clipboard_monitor_cb"):
             self.clipboard_monitor_cb.blockSignals(True)
             self.clipboard_monitor_cb.setChecked(bool(value))
             self.clipboard_monitor_cb.blockSignals(False)
-
 
     def save_general_settings(self):
         """حفظ قيم اللغة والإشعارات دفعة واحدة وتحديث اختصار بدء التشغيل فقط عند تغير حالة العمل في الخلفية"""
@@ -197,7 +195,6 @@ class GeneralSettingsSection(SettingsSectionBase):
         self.restart_check_requested.emit()
         if old_run_bg != run_bg:
             self.main_app.system_controller.update_startup_shortcut(run_bg)
-
 
     def retranslate_ui(self):
         self.lang_label.setText(tr("lang_label"))

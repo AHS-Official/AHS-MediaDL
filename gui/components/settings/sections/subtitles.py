@@ -62,6 +62,19 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         self.sub_secondary_combo.currentIndexChanged.connect(self.save_subtitles_settings)
         self.fallback_cb.toggled.connect(self.save_subtitles_settings)
 
+    @staticmethod
+    def _language_options():
+        """Build translated subtitle language choices for the active UI language."""
+        return [
+            (tr("lang_ar_name"), "ar"),
+            (tr("lang_en_name"), "en"),
+            (tr("lang_fr_name"), "fr"),
+            (tr("lang_es_name"), "es"),
+            (tr("lang_de_name"), "de"),
+            (tr("lang_ru_name"), "ru"),
+            (tr("lang_zh_name"), "zh"),
+        ]
+
     def load_subtitles_settings(self):
         """قراءة إعدادات الترجمة وتطبيقها على الواجهة"""
         mgr = self.main_app.settings_manager
@@ -74,15 +87,7 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         self.fallback_cb.blockSignals(True)
         self.sub_primary_combo.clear()
         self.sub_secondary_combo.clear()
-        languages = [
-            (tr("lang_ar_name"), "ar"),
-            (tr("lang_en_name"), "en"),
-            (tr("lang_fr_name"), "fr"),
-            (tr("lang_es_name"), "es"),
-            (tr("lang_de_name"), "de"),
-            (tr("lang_ru_name"), "ru"),
-            (tr("lang_zh_name"), "zh"),
-        ]
+        languages = self._language_options()
         for name, code in languages:
             self.sub_primary_combo.addItem(name, code)
             self.sub_secondary_combo.addItem(name, code)
@@ -102,7 +107,6 @@ class SubtitlesSettingsSection(SettingsSectionBase):
         self.fallback_cb.blockSignals(False)
         self.adjust_subtitle_combos()
 
-
     def save_subtitles_settings(self):
         """حفظ إعدادات الترجمة دفعة واحدة"""
         mgr = self.main_app.settings_manager
@@ -114,7 +118,6 @@ class SubtitlesSettingsSection(SettingsSectionBase):
             }
         )
         self.adjust_subtitle_combos()
-
 
     def adjust_subtitle_combos(self):
         """منع تطابق لغتي الترجمة الأساسية والثانوية."""
@@ -151,7 +154,6 @@ class SubtitlesSettingsSection(SettingsSectionBase):
             self.sub_secondary_combo.setCurrentIndex(0)
         self.sub_primary_combo.blockSignals(False)
         self.sub_secondary_combo.blockSignals(False)
-
 
     def retranslate_ui(self):
         self.sub_primary_label.setText(tr("sub_primary_label"))

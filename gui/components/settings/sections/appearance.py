@@ -143,7 +143,6 @@ class AppearanceSettingsSection(SettingsSectionBase):
         self.scale_combo.blockSignals(False)
         self.size_slider.blockSignals(False)
 
-
     def save_appearance_settings(self):
         """حفظ إعدادات المظهر دفعة واحدة وتطبيقها فوراً"""
         mgr = self.main_app.settings_manager
@@ -159,13 +158,11 @@ class AppearanceSettingsSection(SettingsSectionBase):
         self.restart_check_requested.emit()
         self._appearance_debounce.start()
 
-
     def _do_save_appearance(self):
         mgr = self.main_app.settings_manager
         self.main_app.apply_appearance(
             mgr.get("theme"), mgr.get("font_family"), mgr.get("font_size")
         )
-
 
     def retranslate_ui(self):
         self.theme_label.setText(tr("theme_label"))

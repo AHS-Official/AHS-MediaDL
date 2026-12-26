@@ -76,16 +76,32 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertNotIn("self._downloads_debounce", page_source)
         self.assertNotIn("self._appearance_debounce", page_source)
 
-    def test_settings_page_delegates_section_translation_and_accent_updates(self):
+    def test_settings_page_delegates_translation_icon_and_accent_updates(self):
         page_source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")
-        general_source = (
-            ROOT / "gui/components/settings/sections/general.py"
-        ).read_text(encoding="utf-8")
+        sections_dir = ROOT / "gui/components/settings/sections"
+        section_names = ("general", "appearance", "downloads", "subtitles", "output")
+        for name in section_names:
+            section_source = (sections_dir / f"{name}.py").read_text(encoding="utf-8")
+            self.assertIn("def retranslate_ui(self):", section_source, name)
+
+        for name in ("general", "downloads", "subtitles", "output"):
+            section_source = (sections_dir / f"{name}.py").read_text(encoding="utf-8")
+            self.assertIn("def update_icon_colors(self, icon_color):", section_source, name)
+
+        base_source = (sections_dir / "base.py").read_text(encoding="utf-8")
+        general_source = (sections_dir / "general.py").read_text(encoding="utf-8")
         self.assertIn("section.retranslate_ui()", page_source)
+        self.assertIn("section.update_icon_colors(icon_color)", page_source)
         self.assertIn("section.update_accent_colors()", page_source)
+        self.assertIn("def update_accent_colors(self):", base_source)
+        self.assertIn("super().update_accent_colors()", general_source)
         self.assertIn("self.engine_tools_widget.retranslate_ui()", general_source)
         self.assertIn("self.engine_tools_widget.update_accent_colors()", general_source)
 
+    def test_subtitle_language_options_have_one_shared_definition(self):
+        source = (ROOT / "gui/components/settings/sections/subtitles.py").read_text(encoding="utf-8")
+        self.assertIn("def _language_options():", source)
+        self.assertEqual(source.count("self._language_options()"), 2)
 
     def test_engine_worker_lifetime_is_cleaned_after_thread_finishes(self):
         widget_path = ROOT / "gui/components/settings/engine_tools.py"
@@ -95,8 +111,6 @@ class TestSettingsPageStructure(unittest.TestCase):
         self.assertIn("worker.finished_signal.connect(self._on_ffmpeg_update_finished)", source)
         self.assertIn("self._workers.pop(tool_name, None)", source)
         self.assertIn('self._tool_widgets[tool_name]["button"].setEnabled(True)', source)
-
-
 
     def test_settings_page_uses_a_card_overview_instead_of_a_splitter_list(self):
         source = (ROOT / "gui/pages/settings_page.py").read_text(encoding="utf-8")

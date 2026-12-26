@@ -294,19 +294,16 @@ class DownloadsSettingsSection(SettingsSectionBase):
         is_custom = self.path_combo.currentData() == "custom"
         self.btn_browse_path.setVisible(is_custom)
 
-
     def toggle_speed_widgets_visibility(self):
         """إظهار الـ SpinBox وزر الوحدة فقط لو تم اختيار مخصص للسرعة"""
         is_custom = self.speed_combo.currentData() == "custom"
         self.speed_spin.setVisible(is_custom)
         self.btn_speed_unit.setVisible(is_custom)
 
-
     def toggle_concurrent_widgets_visibility(self):
         """إظهار الـ SpinBox المخصص للتحميلات المتزامنة"""
         is_custom = self.concurrent_combo.currentData() == "custom"
         self.concurrent_spin.setVisible(is_custom)
-
 
     def choose_folder_dialog_action(self):
         """دالة فتح الفايل دايلاوج وتحديث اسم الزرار (مبدئية للجزء الأول)"""
@@ -319,7 +316,6 @@ class DownloadsSettingsSection(SettingsSectionBase):
             self.custom_selected_path = folder
             self._update_browse_button_labels()
             self.save_downloads_settings()
-
 
     def choose_audio_folder_dialog_action(self):
         """Choose the dedicated destination folder for audio downloads."""
@@ -335,20 +331,17 @@ class DownloadsSettingsSection(SettingsSectionBase):
             self.btn_browse_audio_dir.setToolTip(folder)
             self.save_downloads_settings()
 
-
     def toggle_audio_path_widgets_visibility(self):
         """Enable the audio destination controls only when split output is active."""
         enabled = self.separate_audio_dir_cb.isChecked()
         self.audio_output_dir_input.setEnabled(enabled)
         self.btn_browse_audio_dir.setEnabled(enabled)
 
-
     def toggle_speed_unit_action(self):
         """التبديل اللحظي لعنوان زرار الوحدة بين KB و MB عند الضغط عليه"""
         current_unit = self.btn_speed_unit.text()
         self.btn_speed_unit.setText("MB" if current_unit == "KB" else "KB")
         self.smart_speed_conversion_check(self.speed_spin.value())
-
 
     def smart_speed_conversion_check(self, value):
         """تحويل قيم الحجم تلقائيًا عند تغيير الوحدة."""
@@ -357,7 +350,6 @@ class DownloadsSettingsSection(SettingsSectionBase):
             self.speed_spin.setValue(value / 1024)
             self.btn_speed_unit.setText("MB")
             self.speed_spin.blockSignals(False)
-
 
     def load_downloads_settings(self):
         """قراءة إعدادات التنزيلات المحفوظة وتطبيقها على عناصر الواجهة بدقة"""
@@ -454,7 +446,6 @@ class DownloadsSettingsSection(SettingsSectionBase):
         self.toggle_cookies_widgets_visibility()
         self._update_browse_button_labels()
 
-
     def _update_browse_button_labels(self):
         folder_path = getattr(self, "custom_selected_path", "")
         cookies_path = getattr(self, "custom_cookies_selected_path", "")
@@ -471,7 +462,6 @@ class DownloadsSettingsSection(SettingsSectionBase):
             else tr("btn_browse_cookies")
         )
         self.btn_browse_cookies.setToolTip(cookies_path)
-
 
     def _do_save_downloads(self):
         """حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة"""
@@ -515,16 +505,13 @@ class DownloadsSettingsSection(SettingsSectionBase):
         )
         self.main_app.update_app_download_rules(mgr.get_all())
 
-
     def save_downloads_settings(self):
         self._downloads_debounce.start()
-
 
     def toggle_cookies_widgets_visibility(self):
         is_custom = self.cookies_src_combo.currentData() == "custom"
         self.cookies_path_label.setVisible(is_custom)
         self.btn_browse_cookies.setVisible(is_custom)
-
 
     def choose_cookies_file_dialog_action(self):
         file_filter = f"{tr('text_files_filter')} (*.txt);;{tr('all_files_filter')} (*)"
@@ -533,7 +520,6 @@ class DownloadsSettingsSection(SettingsSectionBase):
             self.custom_cookies_selected_path = file_path
             self._update_browse_button_labels()
             self.save_downloads_settings()
-
 
     def retranslate_ui(self):
         self.path_label.setText(tr("path_label"))

@@ -137,7 +137,6 @@ class OutputSettingsSection(SettingsSectionBase):
         self.external_sub_lbl.setVisible(not is_embedded)
         self.external_sub_combo.setVisible(not is_embedded)
 
-
     def load_output_settings(self):
         """قراءة تفضيلات صيغة الملف الخارج والترجمات المتقدمة"""
         mgr = self.main_app.settings_manager
@@ -180,7 +179,6 @@ class OutputSettingsSection(SettingsSectionBase):
         self.embed_audio_lyrics_cb.blockSignals(False)
         self.toggle_video_sub_widgets()
 
-
     def save_output_settings(self):
         """حفظ تفضيلات صيغة الملف الخارج والترجمات المتقدمة دفعة واحدة"""
         mgr = self.main_app.settings_manager
@@ -195,7 +193,6 @@ class OutputSettingsSection(SettingsSectionBase):
                 "embed_audio_sub": self.embed_audio_lyrics_cb.isChecked(),
             }
         )
-
 
     def retranslate_ui(self):
         self.video_container_lbl.setText(tr("video_container_label"))

@@ -30,7 +30,6 @@ class SettingsSectionBase(QWidget):
         layout.addWidget(title)
         return box, layout
 
-
     def update_accent_colors(self):
         """Refresh section group titles with the active accent color."""
         accent = self.theme_manager.get_accent_hex()

@@ -1,4 +1,4 @@
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QFontDialog,
     QFrame,
@@ -678,7 +678,6 @@ class SettingsPage(QWidget):
         """Delegate to SystemController"""
         self.main_app.system_controller.restart_application()
 
-
     def retranslate_ui(self):
         """Update page chrome, overview cards, and delegate section labels."""
         if self.current_section_index is None:
@@ -711,7 +710,6 @@ class SettingsPage(QWidget):
         self.btn_reset_overview.setText(tr("btn_reset_defaults"))
         self._update_back_button_icon()
 
-
     def update_icon_colors(self, icon_color):
         self._update_back_button_icon()
         self.btn_restart.setIcon(get_colored_icon("assets/icons/restart.svg", icon_color))
@@ -728,7 +726,6 @@ class SettingsPage(QWidget):
             self.section_output,
         ):
             section.update_icon_colors(icon_color)
-
 
     def update_accent_colors(self):
         acc = self.main_app.theme_manager.get_accent_hex()
