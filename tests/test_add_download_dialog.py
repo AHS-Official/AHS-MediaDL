@@ -524,6 +524,53 @@ class TestAddDownloadDialog(unittest.TestCase):
                 )
 
 
+    def test_queue_download_payload_normalizes_single_playlist_and_multi_url_jobs(self):
+        single_job = {"url": "https://example.test/video", "title": "Video"}
+        playlist_jobs = [
+            {"url": "https://example.test/one", "title": "One"},
+            {"url": "https://example.test/two", "title": "Two"},
+        ]
+        cases = (
+            (single_job, [single_job], False),
+            ({"jobs": playlist_jobs}, playlist_jobs, True),
+            (
+                {"jobs": playlist_jobs, "multi_url": True},
+                playlist_jobs,
+                False,
+            ),
+        )
+        for payload, expected_jobs, expected_is_playlist in cases:
+            with self.subTest(payload=payload):
+                dialog = self.create_dialog()
+                dialog._queue_jobs = Mock()
+                pixmap = object()
+                with patch.object(
+                    dialog,
+                    "_pixmap_from_data",
+                    return_value=pixmap,
+                ) as pixmap_factory:
+                    dialog._queue_download_payload(
+                        payload,
+                        b"thumbnail",
+                        is_playlist=True,
+                    )
+
+                pixmap_factory.assert_called_once_with(b"thumbnail")
+                dialog._queue_jobs.assert_called_once_with(
+                    expected_jobs,
+                    pixmap,
+                    is_playlist=expected_is_playlist,
+                )
+
+    def test_queue_download_payload_returns_to_input_when_payload_is_empty(self):
+        dialog = self.create_dialog()
+        dialog.show_input_page = Mock()
+
+        dialog._queue_download_payload(None, b"")
+
+        dialog.show_input_page.assert_called_once_with(clear_input=False)
+
+
     def test_single_and_playlist_advanced_tabs_share_the_same_settings_controls(self):
         settings = {
             "video_container": "mkv",

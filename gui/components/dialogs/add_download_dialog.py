@@ -430,11 +430,7 @@ class AddDownloadDialog(QDialog):
             payload = panel.download_payload
             panel.deleteLater()
             self._active_options_dialog = None
-            if payload:
-                pixmap = self._pixmap_from_data(thumbnail_data)
-                self._queue_jobs([payload], pixmap)
-            else:
-                self.show_input_page(clear_input=False)
+            self._queue_download_payload(payload, thumbnail_data)
             return
 
         panel.accepted.connect(
@@ -450,11 +446,7 @@ class AddDownloadDialog(QDialog):
         )
 
     def _on_single_preview_accepted(self, panel, thumbnail_data):
-        if panel.download_payload:
-            pixmap = self._pixmap_from_data(thumbnail_data or self._last_thumbnail_data)
-            self._queue_jobs([panel.download_payload], pixmap)
-        else:
-            self.show_input_page(clear_input=False)
+        self._queue_download_payload(panel.download_payload, thumbnail_data)
 
     def _apply_quick_single_options(self, dialog):
         options = self._quick_options or {}
@@ -577,18 +569,13 @@ class AddDownloadDialog(QDialog):
             panel.apply_quick_options(self._quick_options)
             panel._submit()
             payload = panel.download_payload
-            is_multi = panel.is_multi_url
             panel.deleteLater()
             self._active_options_dialog = None
-            if payload:
-                pixmap = self._pixmap_from_data(thumbnail_data)
-                self._queue_jobs(
-                    payload.get("jobs", []),
-                    pixmap,
-                    is_playlist=not is_multi,
-                )
-            else:
-                self.show_input_page(clear_input=False)
+            self._queue_download_payload(
+                payload,
+                thumbnail_data,
+                is_playlist=True,
+            )
             return
 
         panel.accepted.connect(
@@ -604,15 +591,11 @@ class AddDownloadDialog(QDialog):
         )
 
     def _on_playlist_preview_accepted(self, panel, thumbnail_data):
-        if panel.download_payload:
-            pixmap = self._pixmap_from_data(thumbnail_data or self._last_thumbnail_data)
-            self._queue_jobs(
-                panel.download_payload.get("jobs", []),
-                pixmap,
-                is_playlist=not panel.is_multi_url,
-            )
-        else:
-            self.show_input_page(clear_input=False)
+        self._queue_download_payload(
+            panel.download_payload,
+            thumbnail_data,
+            is_playlist=True,
+        )
 
     def _on_inspect_error(self, error):
         self.input_page.set_busy(False)
@@ -643,6 +626,31 @@ class AddDownloadDialog(QDialog):
         if data:
             pixmap.loadFromData(data)
         return pixmap
+
+    def _queue_download_payload(self, payload, thumbnail_data, *, is_playlist=False):
+        """Normalize single and grouped options-dialog payloads before queueing."""
+        if not payload:
+            self.show_input_page(clear_input=False)
+            return
+
+        if isinstance(payload, dict) and "jobs" in payload:
+            jobs = payload.get("jobs") or []
+            is_playlist = is_playlist and not payload.get("multi_url", False)
+        else:
+            jobs = [payload]
+
+        if not jobs:
+            self.show_input_page(clear_input=False)
+            return
+
+        thumbnail_pixmap = self._pixmap_from_data(
+            thumbnail_data or self._last_thumbnail_data
+        )
+        self._queue_jobs(
+            jobs,
+            thumbnail_pixmap,
+            is_playlist=is_playlist,
+        )
 
     def _queue_jobs(self, jobs, thumbnail_pixmap=None, is_playlist=False):
         if not jobs:
