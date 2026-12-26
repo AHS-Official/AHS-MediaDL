@@ -6,16 +6,30 @@ from typing import Any
 
 def clean_and_shorten_title(title: str, limit: int = 150) -> str:
     """
-    Cleans illegal OS filename characters from title and truncates if necessary.
+    Cleans illegal OS filename characters from title and truncates by UTF-8
+    byte length so multi-byte titles (Arabic, CJK, etc.) stay within OS limits
+    with headroom for extensions and temporary yt-dlp suffixes.
 
     :param title: Video/audio title string.
-    :param limit: Maximum allowed length.
+    :param limit: Maximum allowed length in UTF-8 bytes.
     :return: Sanitized title string.
     """
-    clean = re.sub(r'[\\/*?:"<>|]', "", title)
-    if len(clean) > limit:
-        return clean[: limit - 3] + "..."
-    return clean
+    clean = re.sub(r'[\\/*?:"<>|]', "", title).strip().rstrip(".")
+    if not clean or clean in {".", ".."}:
+        if limit <= 0:
+            return ""
+        clean = "download"
+    encoded = clean.encode("utf-8")
+    if len(encoded) <= limit:
+        return clean
+
+    suffix = "..."
+    if limit <= len(suffix):
+        return encoded[: max(limit, 0)].decode("utf-8", errors="ignore")
+
+    max_bytes = limit - len(suffix)
+    truncated = encoded[:max_bytes].decode("utf-8", errors="ignore")
+    return truncated + suffix
 
 
 def clean_ansi(text: Any) -> str:

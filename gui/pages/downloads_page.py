@@ -26,6 +26,7 @@ from gui.components.common import EmptyStateWidget
 from gui.download_state import get_download_filter_category, is_download_card_finished
 from gui.icons import get_colored_icon
 from utils.locales import tr
+from utils.media_urls import extract_media_url
 from utils.theme import hex_to_rgb
 
 
@@ -72,6 +73,7 @@ class DownloadsPage(QWidget):
             self.filter_buttons[key] = button
             filter_layout.addWidget(button)
         self.filter_buttons["all"].setChecked(True)
+        filter_layout.addStretch(1)
         self.search_edit = QLineEdit(self.filter_bar)
         self.search_edit.setObjectName("DownloadsSearch")
         self.search_edit.setClearButtonEnabled(True)
@@ -79,7 +81,6 @@ class DownloadsPage(QWidget):
         self.search_edit.setFixedWidth(230)
         self.search_edit.textChanged.connect(self._update_filter_view)
         filter_layout.addWidget(self.search_edit)
-        filter_layout.addStretch(1)
         queue_layout.addWidget(self.filter_bar)
 
         # ── 1. Top Summary Header & Control Toolbar ───────────────────────────
@@ -350,6 +351,8 @@ class DownloadsPage(QWidget):
         else:
             self.empty_state_widget.title_label.setText(tr("empty_downloads_title"))
             self.empty_state_widget.subtitle_label.setText(tr("empty_downloads_sub"))
+        if hasattr(self.empty_state_widget, "sync_label_heights"):
+            self.empty_state_widget.sync_label_heights()
 
     def _style_empty_state(self):
         """Use a restrained centered empty state instead of the older animated card."""
@@ -361,13 +364,16 @@ class DownloadsPage(QWidget):
 
         widget = self.empty_state_widget
         widget.glow_ring.hide()
-        widget.icon_stack.setFixedSize(116, 116)
-        widget.icon_label.setFixedSize(116, 116)
+        widget.icon_stack.setFixedSize(96, 96)
+        widget.icon_label.setFixedSize(96, 96)
         widget.icon_label.setPixmap(
             get_colored_icon(widget.icon_path, self.main_app.theme_manager.get_theme_color()).pixmap(
-                QSize(76, 76)
+                QSize(48, 48)
             )
         )
+        widget.icon_stack.updateGeometry()
+        if widget.container.layout() is not None:
+            widget.container.layout().invalidate()
         widget.title_label.setStyleSheet(
             f"color: {text_color}; background: transparent; font-size: 20px; "
             "font-weight: 700; letter-spacing: 0;"
@@ -376,6 +382,8 @@ class DownloadsPage(QWidget):
             widget.subtitle_label.setStyleSheet(
                 f"color: {sub_text_color}; background: transparent; font-size: 13px;"
             )
+        if hasattr(widget, "sync_label_heights"):
+            widget.sync_label_heights()
         if widget._action_btn:
             widget._action_btn.hide()
         if widget._hint_lbl:
@@ -384,15 +392,11 @@ class DownloadsPage(QWidget):
     def check_clipboard_link(self):
         try:
             cb = QApplication.clipboard()
-            text = cb.text().strip()
-            if (
-                text
-                and (text.startswith("http://") or text.startswith("https://"))
-                and len(text) > 10
-            ):
-                self._cached_clipboard_url = text
+            media_url = extract_media_url(cb.text())
+            if media_url:
+                self._cached_clipboard_url = media_url
                 if hasattr(self, "btn_clipboard_download"):
-                    short_url = text if len(text) < 42 else text[:39] + "..."
+                    short_url = media_url if len(media_url) < 42 else media_url[:39] + "..."
                     self.btn_clipboard_download.setText(
                         f"{tr('clipboard_quick_download')} ({short_url})"
                     )
@@ -487,20 +491,30 @@ class DownloadsPage(QWidget):
         self.btn_pause_all.setText(
             tr("btn_resume_all") if self._is_pausing_all else tr("btn_pause_all")
         )
+        manager = getattr(self.main_app, "download_manager", None)
+        if manager is not None:
+            if self._is_pausing_all:
+                manager.pause_all()
+            else:
+                manager.resume_all()
         for widget in self.get_download_cards():
             if not widget.btn_pause.isHidden():
+                worker = getattr(widget, "worker", None)
+                if worker and getattr(worker, "pause_reason", None) == "network":
+                    continue
                 is_widget_paused = getattr(widget, "_is_paused", False)
                 if self._is_pausing_all and not is_widget_paused:
-                    widget.btn_pause.click()
+                    widget.apply_paused_ui(True)
                 elif not self._is_pausing_all and is_widget_paused:
-                    widget.btn_pause.click()
+                    widget.apply_paused_ui(False)
 
     def action_cancel_all(self):
-        if hasattr(self.main_app, "download_manager"):
-            self.main_app.download_manager.waiting_workers.clear()
+        manager = getattr(self.main_app, "download_manager", None)
+        if manager is not None:
+            manager.cancel_all_downloads()
         for widget in self.get_download_cards():
             if widget.btn_cancel.isVisible():
-                widget.btn_cancel.click()
+                widget.apply_cancelled_ui()
         self.check_empty_state()
 
     def action_clear_all(self):
@@ -657,7 +671,7 @@ class DownloadsPage(QWidget):
     def update_icon_colors(self, icon_color):
         self.empty_state_widget.update_icon_color("assets/icons/download.svg", icon_color)
         self.empty_state_widget.icon_label.setPixmap(
-            get_colored_icon("assets/icons/download.svg", icon_color).pixmap(QSize(76, 76))
+            get_colored_icon("assets/icons/download.svg", icon_color).pixmap(QSize(48, 48))
         )
         if hasattr(self, "btn_pause_all"):
             is_pausing = self.btn_pause_all.text() == tr("btn_pause_all")

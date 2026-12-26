@@ -100,7 +100,7 @@ def run_ytdlp_with_retries(
         try:
             return operation()
         except Exception as error:
-            is_cancelled = "CANCELLED" in str(error).upper()
+            is_cancelled = str(error).strip().upper() in {"CANCELLED", "DOWNLOAD_CANCELLED"}
             if cancel_check is not None:
                 is_cancelled = is_cancelled or cancel_check()
             if (

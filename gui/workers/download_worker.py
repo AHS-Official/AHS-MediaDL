@@ -46,6 +46,7 @@ class DownloadWorker(QThread):
     progress_signal = Signal(int)
     finished_signal = Signal(str)
     thumb_loaded_signal = Signal(bytes)
+    metadata_loaded_signal = Signal(str, str)
     state_changed = Signal()
 
     MAX_DOWNLOAD_ATTEMPTS = 3
@@ -175,6 +176,11 @@ class DownloadWorker(QThread):
         self.download_state_changed.emit(state.value)
 
     def update_rate_limit(self, new_limit):
+        """Store the rate limit used when building the next yt-dlp command (-r).
+
+        Running yt-dlp subprocesses already received their command-line flags,
+        so updates apply to newly started workers or subsequent retries.
+        """
         self.current_limit = new_limit
 
     @staticmethod
@@ -304,6 +310,9 @@ class DownloadWorker(QThread):
                 # the process-group ID. Signal the group even if yt-dlp (the
                 # group leader) has exited but a child still holds resources.
                 os.killpg(pid, signal.SIGTERM)
+                # Wake SIGSTOP-paused groups so SIGTERM is delivered immediately
+                # instead of blocking until the SIGKILL deadline (AUDIT-004).
+                os.killpg(pid, signal.SIGCONT)
             except ProcessLookupError:
                 group_may_exist = False
             except OSError as e:
@@ -390,7 +399,68 @@ class DownloadWorker(QThread):
                 logger.warning("Could not inspect playlist subtitles for %s: %s", self.url, error)
             return {}
 
-    def _resolve_subtitles(self, video_title):
+    @staticmethod
+    def _format_duration_seconds(duration):
+        try:
+            seconds = max(0, int(duration or 0))
+        except (TypeError, ValueError):
+            return ""
+        if not seconds:
+            return ""
+        hours, remainder = divmod(seconds, 3600)
+        minutes, secs = divmod(remainder, 60)
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+
+    def _resolve_queued_metadata(self):
+        """Fetch title, duration, and thumbnail URL for quick-queued downloads."""
+        if not (
+            self.download_options
+            and self.download_options.get("resolve_metadata_in_queue")
+        ):
+            return None
+
+        self.set_download_state(DownloadState.INSPECTING)
+        self.status_signal.emit(tr("searching"))
+        try:
+            info = run_ytdlp_json(
+                ["--flat-playlist", self.url],
+                cancel_check=lambda: self.is_cancelled,
+                settings=self.settings,
+            )
+        except Exception as error:
+            if self._is_cancellation_error(error):
+                raise Exception("DOWNLOAD_CANCELLED") from error
+            logger.warning("Quick-download metadata fetch failed for %s: %s", self.url, error)
+            return None
+
+        if not isinstance(info, dict):
+            return None
+
+        resolved_title = str(info.get("title") or "").strip()
+        duration_text = self._format_duration_seconds(info.get("duration"))
+        thumbnail_url = str(info.get("thumbnail") or "").strip()
+        if thumbnail_url and not self.thumbnail_url:
+            self.thumbnail_url = thumbnail_url
+
+        if resolved_title:
+            from utils.formatting import clean_and_shorten_title
+
+            directory, current_filename = os.path.split(self.save_path)
+            _, ext = os.path.splitext(current_filename)
+            clean_name = clean_and_shorten_title(resolved_title)
+            if clean_name:
+                candidate = os.path.join(directory, f"{clean_name}{ext}")
+                counter = 1
+                while os.path.exists(candidate) and candidate != self.save_path:
+                    candidate = os.path.join(directory, f"{clean_name}_{counter}{ext}")
+                    counter += 1
+                self.save_path = candidate
+
+        if resolved_title or duration_text:
+            self.metadata_loaded_signal.emit(resolved_title, duration_text)
+        return info
+
+    def _resolve_subtitles(self, video_title, prefetched_info=None):
         playlist_policy = (
             self.download_options.get("playlist_subtitle_policy")
             if self.download_options is not None
@@ -404,7 +474,10 @@ class DownloadWorker(QThread):
                 self.subtitle_status = None
                 return
 
-            subtitles_dict = self._inspect_subtitle_catalog(log_errors=True)
+            if prefetched_info is not None:
+                subtitles_dict = select_subtitle_catalog_from_info(prefetched_info)
+            else:
+                subtitles_dict = self._inspect_subtitle_catalog(log_errors=True)
             selected_tracks = resolve_playlist_subtitle_tracks(
                 subtitles_dict,
                 policy=playlist_policy,
@@ -676,7 +749,7 @@ class DownloadWorker(QThread):
 
     def _is_cancellation_error(self, error):
         """Return whether an exception represents this worker's cancellation."""
-        return self.is_cancelled or "CANCELLED" in str(error).upper()
+        return self.is_cancelled or str(error).strip().upper() in {"CANCELLED", "DOWNLOAD_CANCELLED"}
 
     def _raise_if_cancelled(self):
         """Abort the current worker operation as soon as cancellation is requested."""
@@ -853,7 +926,11 @@ class DownloadWorker(QThread):
         video_title = os.path.splitext(os.path.basename(self.save_path))[0]
         try:
             self._raise_if_cancelled()
-            self._resolve_subtitles(video_title)
+            prefetched_info = self._resolve_queued_metadata()
+            self._raise_if_cancelled()
+            if prefetched_info and isinstance(prefetched_info.get("title"), str):
+                video_title = prefetched_info["title"].strip() or video_title
+            self._resolve_subtitles(video_title, prefetched_info=prefetched_info)
             self._raise_if_cancelled()
             base_path, _ = os.path.splitext(self.save_path)
             cli_args = self._build_cli_args(base_path)

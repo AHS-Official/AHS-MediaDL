@@ -30,6 +30,8 @@ if PYSIDE6_AVAILABLE:
             self.is_connection_error = False
             self.start_count = 1 if running else 0
             self._manager_started = running
+            self.current_limit = None
+            self.limit_at_start = None
 
         def isRunning(self):
             return self.is_running
@@ -40,7 +42,11 @@ if PYSIDE6_AVAILABLE:
         def wait(self, timeout=0):
             return not self.is_running
 
+        def update_rate_limit(self, new_limit):
+            self.current_limit = new_limit
+
         def start(self):
+            self.limit_at_start = self.current_limit
             self.start_count += 1
             self.is_running = True
             self._manager_started = True
@@ -151,6 +157,19 @@ class TestDownloadManager(unittest.TestCase):
 
         self.assertEqual(worker1.save_path, "/tmp/video.mp4")
         self.assertEqual(worker2.save_path, "/tmp/video_1.mp4")
+        self.assertEqual(len(self.dm.waiting_workers), 2)
+
+    def test_add_worker_increments_duplicate_base_paths_with_different_extensions(self):
+        video_worker = MagicMock()
+        video_worker.save_path = "/tmp/shared_title.mp4"
+        self.dm.add_worker(video_worker, start_immediately=False)
+
+        audio_worker = MagicMock()
+        audio_worker.save_path = "/tmp/shared_title.mp3"
+        self.dm.add_worker(audio_worker, start_immediately=False)
+
+        self.assertEqual(video_worker.save_path, "/tmp/shared_title.mp4")
+        self.assertEqual(audio_worker.save_path, "/tmp/shared_title_1.mp3")
         self.assertEqual(len(self.dm.waiting_workers), 2)
 
     def _use_single_download_slot(self):
@@ -326,6 +345,41 @@ class TestDownloadManager(unittest.TestCase):
         self.assertEqual(network.polling_intervals, [5000])
         self.assertEqual(pause_events, [True])
 
+    def test_connection_lost_signal_is_advisory_and_does_not_pause_queue(self):
+        manager, network = self._make_manager_with_fake_network()
+        self._use_single_download_slot()
+        queued_worker = FakeWorker("/tmp/queued-advisory.mp4")
+        manager.waiting_workers.append(queued_worker)
+
+        network.connection_lost.emit()
+        manager.process_queue()
+
+        self.assertFalse(manager.is_paused_by_network)
+        self.assertEqual(queued_worker.start_count, 1)
+
+    def test_offline_async_check_does_not_pause_queue_when_proxy_is_configured(self):
+        manager, network = self._make_manager_with_fake_network()
+        self.mock_settings.get.side_effect = lambda key, default=None: (
+            "1"
+            if key == "concurrent_type"
+            else "http://127.0.0.1:8080"
+            if key == "proxy"
+            else default
+        )
+        failed_worker = FakeWorker("/tmp/proxy-error.mp4")
+        queued_worker = FakeWorker("/tmp/queued-proxy.mp4")
+        manager.waiting_workers.append(queued_worker)
+        pause_events = []
+        manager.network_paused.connect(lambda: pause_events.append(True))
+
+        self._finish_worker_with_connection_error(manager, failed_worker)
+        network.resolve_check(False)
+
+        self.assertFalse(manager.is_paused_by_network)
+        self.assertEqual(pause_events, [])
+        self.assertEqual(network.polling_intervals, [])
+        self.assertEqual(queued_worker.start_count, 1)
+
     def test_multiple_connection_errors_share_one_pending_check(self):
         manager, network = self._make_manager_with_fake_network()
         first = FakeWorker("/tmp/first-connection-error.mp4")
@@ -386,6 +440,56 @@ class TestDownloadManager(unittest.TestCase):
         self.assertTrue(self.dm.is_path_active("/tmp/song.mp3"))
         self.assertFalse(self.dm.is_path_active("/tmp/other.mp3"))
 
+    def test_process_queue_sets_rate_limit_before_worker_start(self):
+        self.mock_settings.get.side_effect = lambda key, default=None: {
+            "concurrent_type": "2",
+            "speed_limit_type": "2M",
+        }.get(key, default)
+        first = FakeWorker("/tmp/limit-1.mp4")
+        second = FakeWorker("/tmp/limit-2.mp4")
+        self.dm.waiting_workers.extend([first, second])
+
+        self.dm.process_queue()
+
+        self.assertEqual(first.limit_at_start, 1024 * 1024)
+        self.assertEqual(second.limit_at_start, 1024 * 1024)
+        self.assertEqual(first.start_count, 1)
+        self.assertEqual(second.start_count, 1)
+
+
+    def test_cancel_all_downloads_cancels_queued_and_active_without_shutdown(self):
+        active = FakeWorker("/tmp/active-bulk.mp4", running=True)
+        queued = FakeWorker("/tmp/queued-bulk.mp4", running=False)
+        self.dm.active_workers.append(active)
+        self.dm.waiting_workers.append(queued)
+        queue_updates = []
+        self.dm.queue_updated.connect(lambda: queue_updates.append(True))
+
+        cancelled = self.dm.cancel_all_downloads()
+
+        self.assertEqual(cancelled, 2)
+        self.assertFalse(self.dm.is_shutting_down)
+        self.assertTrue(active.is_cancelled)
+        self.assertTrue(queued.is_cancelled)
+        self.assertEqual(self.dm.waiting_workers, [])
+        self.assertTrue(queue_updates)
+
+    def test_pause_all_and_resume_all_preserve_network_pause(self):
+        active = FakeWorker("/tmp/active-pause.mp4", running=True)
+        network_paused = FakeWorker(
+            "/tmp/network-paused.mp4", running=True, paused=True, pause_reason="network"
+        )
+        self.dm.active_workers.extend([active, network_paused])
+
+        self.assertEqual(self.dm.pause_all(), 1)
+        self.assertTrue(active.is_paused)
+        self.assertEqual(active.pause_reason, "manual")
+        self.assertEqual(network_paused.pause_reason, "network")
+
+        self.assertEqual(self.dm.resume_all(), 1)
+        self.assertFalse(active.is_paused)
+        self.assertTrue(network_paused.is_paused)
+        self.assertEqual(network_paused.pause_reason, "network")
 
 if __name__ == "__main__":
     unittest.main()

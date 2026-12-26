@@ -67,6 +67,7 @@ class TestDownloadWorkerProcessGroup(unittest.TestCase):
             [call.args for call in killpg.call_args_list],
             [
                 (24680, signal.SIGTERM),
+                (24680, signal.SIGCONT),
                 (24680, 0),
             ],
         )

@@ -1,6 +1,7 @@
 """Operating-system helpers without import-time platform side effects."""
 
 import os
+import shutil
 import sys
 import threading
 from typing import TypedDict
@@ -11,8 +12,32 @@ class _SystemThemeCache(TypedDict):
     ts: float
 
 
+_SYSTEM_THEME_CACHE_TTL = 30.0
 _system_theme_cache: _SystemThemeCache = {"theme": None, "ts": 0.0}
 _system_theme_lock = threading.Lock()
+
+
+def _detect_linux_theme_from_files_or_env() -> str | None:
+    """Fast, subprocess-free dark-theme check for GTK and KDE desktops."""
+    gtk_theme = os.environ.get("GTK_THEME", "")
+    if gtk_theme and "dark" in gtk_theme.lower():
+        return "dark"
+
+    kde_config = os.path.join(os.path.expanduser("~"), ".config", "kdeglobals")
+    if os.path.isfile(kde_config):
+        try:
+            with open(kde_config, encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    stripped = line.strip()
+                    if stripped.lower().startswith("colorscheme="):
+                        scheme = stripped.split("=", 1)[1].strip().lower()
+                        if "dark" in scheme:
+                            return "dark"
+                        if scheme:
+                            return "light"
+        except OSError:
+            pass
+    return None
 
 
 def detect_system_theme() -> str:
@@ -27,44 +52,40 @@ def detect_system_theme() -> str:
 
     with _system_theme_lock:
         now = time.monotonic()
-        # كاش لمدة 5 ثواني لتجنب بطء استدعاء gsettings المتكرر
+        # Cache the detected theme to avoid repeated desktop queries on the UI thread.
         cached_theme = _system_theme_cache["theme"]
-        if cached_theme is not None and now - _system_theme_cache["ts"] < 5.0:
+        if (
+            cached_theme is not None
+            and now - _system_theme_cache["ts"] < _SYSTEM_THEME_CACHE_TTL
+        ):
             return cached_theme
 
         if sys.platform.startswith("linux"):
-            is_dark = False
-            try:
+            fast_result = _detect_linux_theme_from_files_or_env()
+            if fast_result is not None:
+                result = fast_result
+            elif shutil.which("gsettings"):
+                is_dark = False
                 import subprocess
 
-                res = subprocess.run(
-                    ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
-                    capture_output=True,
-                    text=True,
-                    timeout=1,
-                )
-                if res.returncode == 0:
-                    val = res.stdout.strip().strip("'").strip('"')
-                    if "dark" in val.lower():
-                        is_dark = True
-            except Exception:
-                pass
-
-            if not is_dark:
-                try:
-                    res = subprocess.run(
-                        ["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"],
-                        capture_output=True,
-                        text=True,
-                        timeout=1,
-                    )
-                    if res.returncode == 0:
-                        val = res.stdout.strip().strip("'").strip('"')
-                        if "dark" in val.lower():
-                            is_dark = True
-                except Exception:
-                    pass
-            result = "dark" if is_dark else "light"
+                for key in ("color-scheme", "gtk-theme"):
+                    try:
+                        res = subprocess.run(
+                            ["gsettings", "get", "org.gnome.desktop.interface", key],
+                            capture_output=True,
+                            text=True,
+                            timeout=0.5,
+                        )
+                        if res.returncode == 0:
+                            val = res.stdout.strip().strip("'").strip('"')
+                            if "dark" in val.lower():
+                                is_dark = True
+                                break
+                    except Exception:
+                        pass
+                result = "dark" if is_dark else "light"
+            else:
+                result = "light"
         elif sys.platform == "win32":
             try:
                 import winreg

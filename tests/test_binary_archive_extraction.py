@@ -159,6 +159,7 @@ class TestAtomicYtDlpUpdate(unittest.TestCase):
                     return_value="https://example.test/yt-dlp",
                 ),
                 patch.object(BinaryManager, "get_local_version", return_value="2026.12.25"),
+                patch.object(BinaryManager, "verify_binary_executable", return_value=None),
                 patch(
                     "services.binary_manager.urllib.request.urlopen",
                     return_value=_FakeResponse(b"new-ytdlp-binary"),
@@ -172,6 +173,104 @@ class TestAtomicYtDlpUpdate(unittest.TestCase):
             self.assertFalse(Path(f"{binary_path}.tmp").exists())
             if os.name != "nt":
                 self.assertTrue(bool(binary_path.stat().st_mode & stat.S_IXUSR))
+
+    def test_truncated_download_is_rejected_and_preserves_existing_binary(self):
+        import io
+        import subprocess
+        from unittest.mock import patch
+
+        class _TruncatedResponse(io.BytesIO):
+            headers = {"content-length": "100"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            bin_dir = Path(temp_dir)
+            exe_name = BinaryManager.get_executable_name("yt-dlp")
+            binary_path = bin_dir / exe_name
+            binary_path.write_bytes(b"working-old-binary")
+
+            with (
+                patch.object(BinaryManager, "is_auto_download_supported", return_value=True),
+                patch.object(BinaryManager, "get_preferred_bin_dir", return_value=str(bin_dir)),
+                patch.object(
+                    BinaryManager,
+                    "get_yt_dlp_download_url",
+                    return_value="https://example.test/yt-dlp",
+                ),
+                patch(
+                    "services.binary_manager.subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        args=[str(binary_path), "-U"], returncode=1, stdout="", stderr="failed"
+                    ),
+                ),
+                patch(
+                    "services.binary_manager.urllib.request.urlopen",
+                    return_value=_TruncatedResponse(b"x" * 40),
+                ),
+            ):
+                ok, message = BinaryManager.update_yt_dlp_binary()
+
+            self.assertFalse(ok)
+            self.assertIn("Incomplete", message)
+            self.assertEqual(binary_path.read_bytes(), b"working-old-binary")
+            self.assertFalse(Path(f"{binary_path}.tmp").exists())
+
+    def test_unverifiable_binary_is_rejected_and_preserves_existing_binary(self):
+        import io
+        import subprocess
+        from unittest.mock import patch
+
+        class _FakeResponse(io.BytesIO):
+            headers = {"content-length": "10"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            bin_dir = Path(temp_dir)
+            exe_name = BinaryManager.get_executable_name("yt-dlp")
+            binary_path = bin_dir / exe_name
+            binary_path.write_bytes(b"working-old-binary")
+
+            with (
+                patch.object(BinaryManager, "is_auto_download_supported", return_value=True),
+                patch.object(BinaryManager, "get_preferred_bin_dir", return_value=str(bin_dir)),
+                patch.object(
+                    BinaryManager,
+                    "get_yt_dlp_download_url",
+                    return_value="https://example.test/yt-dlp",
+                ),
+                patch.object(
+                    BinaryManager,
+                    "verify_binary_executable",
+                    side_effect=ValueError("failed validation"),
+                ),
+                patch(
+                    "services.binary_manager.subprocess.run",
+                    return_value=subprocess.CompletedProcess(
+                        args=[str(binary_path), "-U"], returncode=1, stdout="", stderr="failed"
+                    ),
+                ),
+                patch(
+                    "services.binary_manager.urllib.request.urlopen",
+                    return_value=_FakeResponse(b"0123456789"),
+                ),
+            ):
+                ok, message = BinaryManager.update_yt_dlp_binary()
+
+            self.assertFalse(ok)
+            self.assertIn("failed validation", message)
+            self.assertEqual(binary_path.read_bytes(), b"working-old-binary")
+            self.assertFalse(Path(f"{binary_path}.tmp").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

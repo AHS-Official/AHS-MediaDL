@@ -12,6 +12,7 @@ try:
         _embed_selected_subtitles,
         _embed_subtitles_to_video,
         _handle_subtitles_rename,
+        _is_cancellation_error,
         _process_audio_subtitles,
         _terminate_process_tree,
         run_with_cancellation,
@@ -291,6 +292,18 @@ class TestFFmpegCancellationPropagation(unittest.TestCase):
         self.assertTrue(os.path.isfile(self.video_path))
         self.assertTrue(os.path.isfile(self.subtitle_path))
         self.assertFalse(os.path.exists(self.video_path + ".temp.mp4"))
+
+
+    def test_cancellation_error_check_requires_exact_marker(self):
+        self.assertTrue(_is_cancellation_error(RuntimeError("DOWNLOAD_CANCELLED")))
+        self.assertTrue(_is_cancellation_error(RuntimeError("CANCELLED")))
+        self.assertFalse(_is_cancellation_error(RuntimeError("This live event was cancelled")))
+        self.assertTrue(
+            _is_cancellation_error(
+                RuntimeError("This live event was cancelled"),
+                cancel_check=lambda: True,
+            )
+        )
 
 
 if __name__ == "__main__":

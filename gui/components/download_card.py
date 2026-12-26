@@ -304,29 +304,39 @@ class DownloadCard(QFrame):
                 get_colored_icon(self.current_status_icon_path, icon_color).pixmap(14, 14)
             )
 
-    def action_cancel(self):
+    def apply_cancelled_ui(self):
+        """Update card controls to reflect a cancelled download."""
         self.status_label.setText(tr("status_cancelled"))
         self.btn_pause.hide()
         self.btn_cancel.hide()
         self.btn_reload.show()
         self._is_paused = False
+
+    def apply_paused_ui(self, paused: bool):
+        """Update card controls to reflect a paused or resumed download."""
+        icon_color = self.theme_manager.get_theme_color()
+        self._is_paused = bool(paused)
+        if self._is_paused:
+            self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
+            self.btn_pause.setToolTip(tr("tooltip_resume"))
+            self.status_label.setText(tr("status_paused"))
+        else:
+            self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
+            self.btn_pause.setToolTip(tr("tooltip_pause"))
+            self.status_label.setText(tr("status_resuming"))
+
+    def action_cancel(self):
+        self.apply_cancelled_ui()
         if hasattr(self, "worker") and self.worker:
             self.worker.cancel()
 
     def action_pause_resume(self):
-        icon_color = self.theme_manager.get_theme_color()
         if not self._is_paused:
-            self._is_paused = True
-            self.btn_pause.setIcon(get_colored_icon("assets/icons/play.svg", icon_color))
-            self.btn_pause.setToolTip(tr("tooltip_resume"))
-            self.status_label.setText(tr("status_paused"))
+            self.apply_paused_ui(True)
             if hasattr(self, "worker") and self.worker:
                 self.worker.pause()
         else:
-            self._is_paused = False
-            self.btn_pause.setIcon(get_colored_icon("assets/icons/pause.svg", icon_color))
-            self.btn_pause.setToolTip(tr("tooltip_pause"))
-            self.status_label.setText(tr("status_resuming"))
+            self.apply_paused_ui(False)
             if hasattr(self, "worker") and self.worker:
                 self.worker.resume()
 
@@ -450,12 +460,25 @@ class DownloadCard(QFrame):
         if initial_state is not None:
             self.update_download_state(initial_state)
 
+        metadata_signal = getattr(worker, "metadata_loaded_signal", None)
+        if metadata_signal is not None:
+            self._worker_connections.append(
+                metadata_signal.connect(self.update_metadata)
+            )
+
         thumbnail_signal = getattr(worker, "thumb_loaded_signal", None)
         if not getattr(self, "has_real_thumbnail", False) and thumbnail_signal is not None:
             self._worker_connections.append(
                 thumbnail_signal.connect(self.update_thumbnail_from_bytes)
             )
             worker.needs_thumbnail = True
+
+    def update_metadata(self, title, duration=""):
+        if title:
+            self.title_label.setText(title)
+            self.title_label.setToolTip(f"{title}\n{tr('queue_drag_hint')}")
+        if duration:
+            self.duration = duration
 
     def update_thumbnail_from_bytes(self, image_data):
         if image_data:

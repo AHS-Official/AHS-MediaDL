@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from core.downloads.recovery import (
     get_persisted_pause_reason,
+    is_valid_recovery_record,
     should_restore_manual_pause,
 )
 
@@ -28,6 +29,26 @@ class TestDownloadRecoveryState(unittest.TestCase):
 
     def test_invalid_record_does_not_restore_pause(self):
         self.assertFalse(should_restore_manual_pause(None))
+
+    def test_validates_required_recovery_record_fields(self):
+        self.assertTrue(
+            is_valid_recovery_record(
+                {
+                    "url": "https://example.test/video",
+                    "format_code": "best",
+                    "save_path": "/tmp/video.mp4",
+                }
+            )
+        )
+        for invalid in (
+            None,
+            "not-a-dict",
+            {"url": "https://example.test", "format_code": "best"},
+            {"url": "", "format_code": "best", "save_path": "/tmp/video.mp4"},
+            {"url": "https://example.test", "format_code": "  ", "save_path": "/tmp/v.mp4"},
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(is_valid_recovery_record(invalid))
 
 
 if __name__ == "__main__":

@@ -295,7 +295,11 @@ def get_style_sheet(
     /* ═══════════════════════════════════════════
        CARD LABELS
     ═══════════════════════════════════════════ */
-    DownloadCard QLabel, HistoryCard QLabel, QFrame#MediaInfoCard QLabel, QFrame#DownloadSettingsCard QLabel {{
+    DownloadCard QLabel, HistoryCard QLabel, QFrame#MediaInfoCard QLabel, QFrame#DownloadSettingsCard QLabel,
+    QPushButton#SettingsCategoryCard QWidget#SettingsCardText,
+    QFrame#SettingsResetPanel QWidget#SettingsResetText,
+    QPushButton#SettingsCategoryCard QLabel,
+    QFrame#SettingsResetPanel QLabel {{
         background-color: transparent;
     }}
 

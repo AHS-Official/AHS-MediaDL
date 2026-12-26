@@ -371,6 +371,8 @@ class EmptyStateWidget(QWidget):
 
         self.container = QFrame()
         self.container.setObjectName("EmptyStateContainer")
+        self.container.setMinimumWidth(380)
+        self.container.setMaximumWidth(480)
         container_layout = QVBoxLayout(self.container)
         container_layout.setContentsMargins(40, 40, 40, 40)
         container_layout.setSpacing(14)
@@ -385,6 +387,7 @@ class EmptyStateWidget(QWidget):
         # ── Icon stack: glow ring + icon label ───────────────────────────────
         self.icon_stack = QWidget()
         self.icon_stack.setFixedSize(96, 96)
+        self.icon_stack.setMinimumSize(96, 96)
         self.icon_stack.setStyleSheet("background: transparent;")
 
         self.glow_ring = PulsingGlowRing(size=96, accent=acc, parent=self.icon_stack)
@@ -431,8 +434,22 @@ class EmptyStateWidget(QWidget):
         container_layout.addLayout(self._btn_area)
 
         main_layout.addStretch(1)
-        main_layout.addWidget(self.container, 0, Qt.AlignmentFlag.AlignCenter)
+        main_layout.addWidget(self.container, 0, Qt.AlignmentFlag.AlignHCenter)
         main_layout.addStretch(1)
+        self.sync_label_heights()
+
+    def sync_label_heights(self):
+        """Reserve wrapped label height so QBoxLayout never overlaps the icon badge."""
+        content_width = max(240, self.container.minimumWidth() - 80)
+        for label in (getattr(self, "title_label", None), getattr(self, "subtitle_label", None)):
+            if label is None:
+                continue
+            label.ensurePolished()
+            if label.hasHeightForWidth():
+                label.setMinimumHeight(max(0, label.heightForWidth(content_width)))
+        if self.container.layout() is not None:
+            self.container.layout().invalidate()
+        self.container.updateGeometry()
 
     def set_action(self, btn_text, callback, hint_text=""):
         """يضيف زر أكشن تحت الـ empty state مع hint text اختياري."""

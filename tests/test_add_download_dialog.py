@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 try:
-    from PySide6.QtWidgets import QApplication, QWidget
+    from PySide6.QtWidgets import QApplication, QDialog, QWidget
 
     from gui.components.dialogs.add_download_dialog import AddDownloadDialog
 
@@ -25,6 +25,7 @@ class TestAddDownloadDialog(unittest.TestCase):
     def setUp(self):
         self.host = QWidget()
         self.host.settings_manager = Mock()
+        self.host.settings_manager.get.side_effect = lambda _key, default=None: default
         self.host.theme_manager = None
 
     def create_dialog(self):
@@ -32,7 +33,7 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.addCleanup(dialog.deleteLater)
         return dialog
 
-    def test_dialog_owns_input_and_status_pages_without_legacy_search_page(self):
+    def test_dialog_uses_compact_responsive_size_and_stack_pages(self):
         dialog = self.create_dialog()
 
         self.assertFalse(hasattr(dialog, "search_page"))
@@ -40,17 +41,24 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.assertIs(dialog.content_stack.widget(0), dialog.input_page)
         self.assertIs(dialog.content_stack.widget(1), dialog.status_page)
         self.assertIs(dialog.content_stack.currentWidget(), dialog.input_page)
-        self.assertEqual(dialog.minimumWidth(), 760)
-        self.assertEqual(dialog.minimumHeight(), 560)
+        self.assertLessEqual(dialog.width(), 680)
+        self.assertLessEqual(dialog.minimumWidth(), 550)
+        self.assertGreaterEqual(dialog.height(), 420)
 
-    def test_dialog_builds_a_dedicated_header_and_close_control(self):
+    def test_dialog_uses_frameless_header_with_close_only(self):
+        from PySide6.QtCore import Qt
+
         dialog = self.create_dialog()
 
         self.assertEqual(dialog.objectName(), "AddDownloadDialog")
+        self.assertTrue(bool(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint))
         self.assertEqual(dialog.title_label.objectName(), "AddDownloadTitle")
         self.assertEqual(dialog.subtitle_label.objectName(), "AddDownloadSubtitle")
         self.assertEqual(dialog.close_button.objectName(), "AddDownloadClose")
-        self.assertTrue(dialog.close_button.isEnabled())
+        self.assertFalse(dialog.header.isHidden())
+        self.assertFalse(dialog.close_button.isHidden())
+        self.assertFalse(dialog.icon_well.isHidden())
+        self.assertFalse(dialog.subtitle_label.isHidden())
         self.assertTrue(dialog.back_button.isHidden())
 
     def test_dialog_can_retranslate_and_refresh_its_theme(self):
@@ -62,16 +70,17 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.assertEqual(dialog.windowTitle(), dialog.title_label.text())
         self.assertTrue(dialog.title_label.styleSheet())
         self.assertTrue(dialog.close_button.styleSheet())
-        self.assertTrue(dialog.input_page.action_button.styleSheet())
+        self.assertTrue(dialog.input_page.download_button.styleSheet())
+        self.assertTrue(dialog.input_page.preview_button.styleSheet())
 
-    def test_single_url_submission_starts_inspection_without_search_page(self):
+    def test_single_url_submission_starts_inspection_and_disables_buttons(self):
         dialog = self.create_dialog()
         worker = object()
         dialog.inspection_workflow_controller.start_inspection = Mock(return_value=worker)
 
         dialog._on_submit(
             ["https://www.youtube.com/watch?v=example"],
-            {"mode": "scan", "input_mode": "single"},
+            {"intent": "preview", "mode": "video", "input_mode": "single"},
         )
 
         dialog.inspection_workflow_controller.start_inspection.assert_called_once_with(
@@ -79,6 +88,8 @@ class TestAddDownloadDialog(unittest.TestCase):
         )
         self.assertIs(dialog.content_stack.currentWidget(), dialog.status_page)
         self.assertFalse(dialog.back_button.isHidden())
+        self.assertFalse(dialog.input_page.download_button.isEnabled())
+        self.assertFalse(dialog.input_page.preview_button.isEnabled())
 
     def test_multiple_url_submission_passes_a_list_to_inspection(self):
         dialog = self.create_dialog()
@@ -87,11 +98,80 @@ class TestAddDownloadDialog(unittest.TestCase):
 
         dialog._on_submit(
             urls,
-            {"mode": "scan", "input_mode": "multi"},
+            {"intent": "preview", "mode": "video", "input_mode": "multi"},
         )
 
         dialog.inspection_workflow_controller.start_inspection.assert_called_once_with(urls)
 
+    def test_preview_mounts_single_options_inline_without_exec_dialog(self):
+        dialog = self.create_dialog()
+        url = "https://www.youtube.com/watch?v=example"
+        dialog._inspection_target = url
+        dialog._quick_options = None
+        dialog._pending_options = {
+            "intent": "preview",
+            "download_subtitles": True,
+            "embed_thumbnail": False,
+            "embed_metadata": True,
+        }
+        format_options = [
+            {"has_video": True, "has_audio": False, "format_id": "v1080", "height": 1080},
+            {"has_video": False, "has_audio": True, "format_id": "a128", "abr": 128},
+        ]
+
+        with patch.object(QDialog, "exec", side_effect=AssertionError("exec must not be called")):
+            dialog._open_single_options(
+                "Sample Video",
+                125,
+                b"",
+                {"en": {"type": "Manual"}},
+                {"format_options": format_options},
+            )
+
+        preview_widget = dialog.content_stack.currentWidget()
+        self.assertIs(preview_widget, dialog._preview_page)
+        self.assertTrue(preview_widget.embedded)
+        self.assertFalse(preview_widget.isModal())
+        self.assertTrue(preview_widget.subtitles_enabled.isChecked())
+        self.assertFalse(preview_widget.embed_thumbnail.isChecked())
+        self.assertTrue(preview_widget.embed_metadata.isChecked())
+
+        # Going back preserves input state and cached preview page
+        dialog.input_page.url_entry.setText(url)
+        dialog.input_page.quality_combo.setCurrentIndex(
+            dialog.input_page.quality_combo.findData(720)
+        )
+        dialog.show_input_page(clear_input=False)
+        self.assertIs(dialog.content_stack.currentWidget(), dialog.input_page)
+        self.assertEqual(dialog.input_page.url_entry.text(), url)
+        self.assertEqual(dialog.input_page.quality_combo.currentData(), 720)
+        self.assertIsNotNone(dialog._preview_page)
+
+    def test_preview_mounts_playlist_options_inline_without_exec_dialog(self):
+        dialog = self.create_dialog()
+        url = "https://www.youtube.com/playlist?list=PL123"
+        dialog._inspection_target = url
+        dialog._quick_options = None
+        dialog._pending_options = {
+            "intent": "preview",
+            "download_subtitles": True,
+            "embed_thumbnail": True,
+            "embed_metadata": False,
+        }
+        entries = [
+            {"title": "Episode 1", "url": "https://example.com/1", "duration": 60},
+            {"title": "Episode 2", "url": "https://example.com/2", "duration": 90},
+        ]
+
+        with patch.object(QDialog, "exec", side_effect=AssertionError("exec must not be called")):
+            dialog._open_playlist_options("My Playlist", b"", entries)
+
+        preview_widget = dialog.content_stack.currentWidget()
+        self.assertIs(preview_widget, dialog._preview_page)
+        self.assertTrue(preview_widget.embedded)
+        self.assertTrue(preview_widget.playlist_subtitles_enabled.isChecked())
+        self.assertTrue(preview_widget.embed_thumbnail.isChecked())
+        self.assertFalse(preview_widget.embed_metadata.isChecked())
 
     def test_prepare_single_url_asks_before_separating_video_and_playlist(self):
         video_button = object()
@@ -199,6 +279,67 @@ class TestAddDownloadDialog(unittest.TestCase):
         self.assertEqual(options.video_combo.current, "v720")
         self.assertEqual(options.audio_combo.current, "bestaudio")
 
+    def test_quick_video_quality_falls_back_cleanly_when_requested_height_missing(self):
+        class Combo:
+            def __init__(self, values):
+                self.values = list(values)
+                self.current = None
+
+            def findData(self, value):
+                try:
+                    return self.values.index(value)
+                except ValueError:
+                    return -1
+
+            def setCurrentIndex(self, index):
+                self.current = self.values[index]
+
+        class Options:
+            format_options = [
+                {"has_video": True, "has_audio": False, "format_id": "v720", "height": 720},
+                {"has_video": True, "has_audio": False, "format_id": "v480", "height": 480},
+            ]
+            video_combo = Combo(["bestvideo", "none", "v720", "v480"])
+            audio_combo = Combo(["bestaudio", "none"])
+
+        dialog = self.create_dialog()
+        dialog._quick_options = {"mode": "video", "video_quality": 2160}
+
+        options = Options()
+        self.assertTrue(dialog._apply_quick_single_options(options))
+        self.assertEqual(options.video_combo.current, "v720")
+        self.assertEqual(options.audio_combo.current, "bestaudio")
+
+    def test_quick_audio_only_selects_audio_extraction_path(self):
+        class Combo:
+            def __init__(self, values):
+                self.values = list(values)
+                self.current = None
+
+            def findData(self, value):
+                try:
+                    return self.values.index(value)
+                except ValueError:
+                    return -1
+
+            def setCurrentIndex(self, index):
+                self.current = self.values[index]
+
+        class Options:
+            format_options = [
+                {"has_video": False, "has_audio": True, "format_id": "a160", "abr": 160},
+            ]
+            video_combo = Combo(["bestvideo", "none"])
+            audio_combo = Combo(["bestaudio", "none", "a160"])
+
+        dialog = self.create_dialog()
+        dialog._quick_options = {"mode": "audio", "audio_quality": "best"}
+        options = Options()
+
+        self.assertTrue(dialog._apply_quick_single_options(options))
+        self.assertEqual(options.video_combo.current, "none")
+        self.assertEqual(options.audio_combo.current, "bestaudio")
+
     def test_quick_audio_worst_selects_the_lowest_available_bitrate(self):
         class Combo:
             def __init__(self, values):
@@ -237,6 +378,81 @@ class TestAddDownloadDialog(unittest.TestCase):
         dialog.close()
 
         dialog.inspection_workflow_controller.cancel_active_workers.assert_called_once_with()
+
+    def test_quick_download_single_url_queues_immediately_without_inspect_page(self):
+        self.host.download_controller = Mock()
+        self.host.page_downloads = Mock()
+        self.host.download_manager = Mock()
+        dialog = self.create_dialog()
+        dialog.inspection_workflow_controller.start_inspection = Mock()
+        dialog.accept = Mock()
+
+        url = "https://www.youtube.com/watch?v=fast123"
+        dialog._on_submit(
+            [url],
+            {
+                "intent": "download",
+                "mode": "video",
+                "input_mode": "single",
+                "video_quality": 720,
+                "download_subtitles": True,
+                "embed_thumbnail": False,
+                "embed_metadata": True,
+            },
+        )
+
+        dialog.inspection_workflow_controller.start_inspection.assert_not_called()
+        self.assertIsNot(dialog.content_stack.currentWidget(), dialog.status_page)
+        self.host.download_controller.create_download_card.assert_called_once()
+        kwargs = self.host.download_controller.create_download_card.call_args.kwargs
+        self.assertEqual(kwargs["url"], url)
+        self.assertEqual(
+            kwargs["format_code"],
+            "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+        )
+        self.assertEqual(kwargs["media_type"], "video")
+        self.assertTrue(kwargs["is_playlist_sub"])
+        self.assertTrue(kwargs["download_options"]["resolve_metadata_in_queue"])
+        self.assertFalse(kwargs["download_options"]["embed_thumbnail"])
+        self.assertTrue(kwargs["download_options"]["embed_metadata"])
+        self.assertIn("playlist_subtitle_policy", kwargs["download_options"])
+        self.host.download_manager.process_queue.assert_called_once_with()
+        dialog.accept.assert_called_once_with()
+
+    def test_quick_download_multiple_urls_audio_queues_all_without_inspect_page(self):
+        self.host.download_controller = Mock()
+        self.host.page_downloads = Mock()
+        self.host.download_manager = Mock()
+        dialog = self.create_dialog()
+        dialog.inspection_workflow_controller.start_inspection = Mock()
+        dialog.accept = Mock()
+
+        urls = ["https://example.com/a", "https://example.com/b"]
+        dialog._on_submit(
+            urls,
+            {
+                "intent": "download",
+                "mode": "audio",
+                "input_mode": "multi",
+                "video_quality": None,
+                "download_subtitles": False,
+                "embed_thumbnail": True,
+                "embed_metadata": True,
+            },
+        )
+
+        dialog.inspection_workflow_controller.start_inspection.assert_not_called()
+        self.assertEqual(self.host.download_controller.create_download_card.call_count, 2)
+        for call, expected_url in zip(
+            self.host.download_controller.create_download_card.call_args_list,
+            urls,
+            strict=True,
+        ):
+            self.assertEqual(call.kwargs["url"], expected_url)
+            self.assertEqual(call.kwargs["media_type"], "audio")
+            self.assertEqual(call.kwargs["format_code"], "audio:bestaudio:m4a:128")
+        self.host.download_manager.process_queue.assert_called_once_with()
+        dialog.accept.assert_called_once_with()
 
 
 if __name__ == "__main__":

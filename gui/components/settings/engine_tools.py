@@ -1,5 +1,6 @@
 """Settings section for checking and updating external media tools."""
 
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -14,6 +15,27 @@ from PySide6.QtWidgets import (
 from gui.workers.binary_downloader import BinaryDownloaderWorker, BinaryUpdateCheckWorker
 from services.binary_manager import BinaryManager
 from utils.locales import tr
+
+
+class _ProbeSignals(QObject):
+    result = Signal(object)
+
+
+class _ProbeRunnable(QRunnable):
+    def __init__(self, fn):
+        super().__init__()
+        self._fn = fn
+        self.signals = _ProbeSignals()
+
+    def run(self):
+        try:
+            payload = self._fn()
+        except Exception:
+            payload = None
+        try:
+            self.signals.result.emit(payload)
+        except RuntimeError:
+            pass
 
 
 class EngineToolsWidget(QFrame):
@@ -45,6 +67,9 @@ class EngineToolsWidget(QFrame):
         self._workers = {}
         self._check_workers = {}
         self._tool_widgets = {}
+        self._version_requests = {}
+        self._runtime_request_id = 0
+        self._active_probes = set()
         self._build_ui()
 
     def _build_ui(self):
@@ -74,6 +99,11 @@ class EngineToolsWidget(QFrame):
     def _create_tool_section(self, tool_name):
         config = self._TOOL_CONFIG[tool_name]
         section = QFrame(self)
+        section.setObjectName("EngineToolSection")
+        section.setStyleSheet(
+            "QFrame#EngineToolSection { background: transparent; border: none; }"
+            "QFrame#EngineToolSection QLabel { background: transparent; border: none; }"
+        )
         section_layout = QVBoxLayout(section)
         section_layout.setContentsMargins(0, 0, 0, 0)
         section_layout.setSpacing(6)
@@ -82,7 +112,7 @@ class EngineToolsWidget(QFrame):
         title.setStyleSheet("font-weight: bold; font-size: 13px;")
         section_layout.addWidget(title)
 
-        version = self._get_local_version(tool_name)
+        version = tr("engine_checking")
         path = BinaryManager.get_binary_path(tool_name) or tr("tools_status_missing")
 
         info_layout = QHBoxLayout()
@@ -115,8 +145,8 @@ class EngineToolsWidget(QFrame):
         section_layout.addLayout(source_layout)
 
         action_layout = QHBoxLayout()
-        update_button = QPushButton(tr("tools_btn_check_update"), section)
-        update_button.setFixedWidth(140)
+        update_button = QPushButton(tr("tools_btn_check_update").replace("&", "&&"), section)
+        update_button.setMinimumWidth(140)
         status_label = QLabel("", section)
         status_label.setStyleSheet("color: gray; font-size: 11px;")
         update_button.clicked.connect(
@@ -149,22 +179,53 @@ class EngineToolsWidget(QFrame):
         ):
             combo.addItem(tr(key), value)
 
+    def _start_probe(self, fn, on_result):
+        thread_pool = QThreadPool.globalInstance()
+        if thread_pool is None:
+            on_result(fn())
+            return
+        runnable = _ProbeRunnable(fn)
+        self._active_probes.add(runnable)
+
+        def _handle(payload):
+            self._active_probes.discard(runnable)
+            on_result(payload)
+
+        runnable.signals.result.connect(_handle)
+        thread_pool.start(runnable)
+
     def _refresh_tool_section(self, tool_name):
         widgets = self._tool_widgets.get(tool_name)
         if not widgets:
             return
         path = BinaryManager.get_binary_path(tool_name)
-        version = self._get_local_version(tool_name)
         source = BinaryManager.get_binary_source(tool_name)
         source_text = {
             "managed": tr("tools_source_managed"),
             "system": tr("tools_source_system"),
             "missing": tr("tools_status_missing"),
         }.get(source, tr("tools_status_missing"))
-        widgets["version"].setText(tr("tools_current_version").format(version))
+        widgets["version"].setText(tr("tools_current_version").format(tr("engine_checking")))
         widgets["path"].setText(
             tr("tools_path_details").format(path or tr("tools_status_missing"), source_text)
         )
+        req_id = self._version_requests.get(tool_name, 0) + 1
+        self._version_requests[tool_name] = req_id
+        self._start_probe(
+            lambda name=tool_name: self._get_local_version(name),
+            lambda version, name=tool_name, rid=req_id: self._on_tool_version_loaded(
+                name, rid, version
+            ),
+        )
+
+    def _on_tool_version_loaded(self, tool_name, req_id, version):
+        if req_id != self._version_requests.get(tool_name):
+            return
+        widgets = self._tool_widgets.get(tool_name)
+        if not widgets:
+            return
+        display_version = version if version is not None else tr("tools_version_unknown")
+        widgets["version"].setText(tr("tools_current_version").format(display_version))
 
     def _on_source_changed(self, tool_name):
         widgets = self._tool_widgets.get(tool_name)
@@ -243,7 +304,28 @@ class EngineToolsWidget(QFrame):
         self.refresh_runtime_status()
 
     def refresh_runtime_status(self):
-        runtimes = BinaryManager.get_javascript_runtime_status()
+        self._runtime_request_id += 1
+        req_id = self._runtime_request_id
+        self.runtime_summary.setText(tr("engine_checking"))
+        if hasattr(self, "refresh_runtime_button"):
+            self.refresh_runtime_button.setEnabled(False)
+        self._start_probe(
+            lambda: (
+                BinaryManager.get_javascript_runtime_status(),
+                BinaryManager.get_ytdlp_ejs_status(),
+            ),
+            lambda payload, rid=req_id: self._apply_runtime_status(rid, payload),
+        )
+
+    def _apply_runtime_status(self, req_id, payload):
+        if req_id != self._runtime_request_id:
+            return
+        if hasattr(self, "refresh_runtime_button"):
+            self.refresh_runtime_button.setEnabled(True)
+        if not payload:
+            self.runtime_summary.setText(tr("tools_version_unknown"))
+            return
+        runtimes, ejs = payload
         lines = []
         for name in ("deno", "node", "quickjs", "bun"):
             item = runtimes.get(name, {})
@@ -253,7 +335,6 @@ class EngineToolsWidget(QFrame):
                 f"{name}: {version or tr('tools_version_unknown')} ({path})"
                 if path else f"{name}: {tr('tools_status_missing')}"
             )
-        ejs = BinaryManager.get_ytdlp_ejs_status()
         if ejs.get("installed"):
             lines.append(
                 tr("tools_ejs_python_installed").format(ejs.get("version"), ejs.get("location"))
@@ -275,7 +356,7 @@ class EngineToolsWidget(QFrame):
     @staticmethod
     def _get_local_version(tool_name):
         version = BinaryManager.get_local_version(tool_name)
-        if version == "Not Installed":
+        if version in {"Not Installed", tr("tools_version_not_installed")}:
             return tr("tools_status_missing")
         return version
 
@@ -455,7 +536,7 @@ class EngineToolsWidget(QFrame):
         for tool_name, widgets in self._tool_widgets.items():
             config = self._TOOL_CONFIG[tool_name]
             widgets["title"].setText(tr(config["title_key"]))
-            widgets["button"].setText(tr("tools_btn_check_update"))
+            widgets["button"].setText(tr("tools_btn_check_update").replace("&", "&&"))
             widgets["source_label"].setText(tr("tools_source_label"))
             combo = widgets["source_combo"]
             current_source = combo.currentData()

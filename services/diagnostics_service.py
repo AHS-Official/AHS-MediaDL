@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+import os
 import platform
 import re
 import subprocess
@@ -23,6 +24,18 @@ def _application_version() -> str:
             return "source checkout"
         match = re.search(r'(?m)^version\s*=\s*"([^"]+)"', project_text)
         return match.group(1) if match else "source checkout"
+
+
+def _redact_path(path: str | None) -> str:
+    """Replace the current user's home directory prefix with '~' in diagnostics."""
+    if not path:
+        return "not found"
+    home = os.path.expanduser("~").rstrip("/\\")
+    if home and path == home:
+        return "~"
+    if home and (path.startswith(home + "/") or path.startswith(home + "\\")):
+        return "~" + path[len(home) :]
+    return path
 
 
 def _binary_version(path: str | None, tool_name: str) -> str:
@@ -74,7 +87,7 @@ def build_diagnostics_text(
         version = _binary_version(path, tool_name)
         lines.append(f"{tool_name}: {version}")
         lines.append(f"  source: {source}")
-        lines.append(f"  path: {path or 'not found'}")
+        lines.append(f"  path: {_redact_path(path)}")
 
     lines.extend(["", "JavaScript runtimes", "-------------------"])
     runtimes = BinaryManager.get_javascript_runtime_status()
@@ -82,7 +95,8 @@ def build_diagnostics_text(
         info = runtimes.get(runtime_name, {})
         if info.get("path"):
             lines.append(
-                f"{runtime_name}: {info.get('version') or 'unknown'} ({info.get('path')})"
+                f"{runtime_name}: {info.get('version') or 'unknown'} "
+                f"({_redact_path(info.get('path'))})"
             )
         else:
             lines.append(f"{runtime_name}: not found")

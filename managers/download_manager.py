@@ -31,7 +31,8 @@ class DownloadManager(QObject):
         self.update_max_concurrent()
 
         self.network.connection_restored.connect(self._on_connection_restored)
-        self.network.connection_lost.connect(self._on_connection_lost)
+        # Background TCP probes to fixed DNS hosts are advisory only and must
+        # not block downloads in restricted or proxy-only networks (AUDIT-001).
 
     def update_max_concurrent(self):
         c_type = self.settings.get("concurrent_type", "3")
@@ -42,6 +43,41 @@ class DownloadManager(QObject):
                 self.max_concurrent = int(c_type)
             except Exception:
                 self.max_concurrent = 3
+
+    def get_total_rate_limit_bps(self) -> int | None:
+        """Return the configured aggregate download speed limit in bytes/sec."""
+        speed_type = self.settings.get("speed_limit_type", "unlimited")
+        if speed_type == "2M":
+            return 2 * 1024 * 1024
+        if speed_type == "1M":
+            return 1024 * 1024
+        if speed_type == "500K":
+            return 500 * 1024
+        if speed_type == "custom":
+            val = self.settings.get("custom_speed_value", 100)
+            unit = self.settings.get("custom_speed_unit", "KB")
+            mult = 1024 * 1024 if unit == "MB" else 1024
+            try:
+                parsed = int(val * mult)
+            except (TypeError, ValueError):
+                return None
+            return parsed if parsed > 0 else None
+        return None
+
+    def _apply_rate_limit_before_start(self, worker) -> None:
+        """Assign the per-worker rate limit before launching yt-dlp (AUDIT-021)."""
+        updater = getattr(worker, "update_rate_limit", None)
+        if not callable(updater):
+            return
+        limit_bps = self.get_total_rate_limit_bps()
+        if limit_bps is None:
+            updater(None)
+            return
+        projected_active = max(
+            len(self.active_workers),
+            min(self.max_concurrent, len(self.active_workers) + len(self.waiting_workers)),
+        )
+        updater(int(limit_bps / max(1, projected_active)))
 
     def restart_download(
         self,
@@ -247,10 +283,12 @@ class DownloadManager(QObject):
         new_path = worker.save_path
 
         def is_path_in_use(path):
-            norm_p = os.path.normpath(path)
+            # yt-dlp temporary/sidecar files are keyed off base_path, so enforce
+            # uniqueness across active/waiting workers ignoring the extension (AUDIT-005).
+            norm_base = os.path.normpath(os.path.splitext(path)[0])
             for w in self.active_workers + self.waiting_workers:
                 w_p = getattr(w, "save_path", None)
-                if w_p and os.path.normpath(w_p) == norm_p:
+                if w_p and os.path.normpath(os.path.splitext(w_p)[0]) == norm_base:
                     return True
             return False
 
@@ -296,6 +334,7 @@ class DownloadManager(QObject):
                 is_running = False
 
             if not is_running:
+                self._apply_rate_limit_before_start(worker)
                 worker._manager_started = True
                 worker.start()
 
@@ -336,7 +375,8 @@ class DownloadManager(QObject):
         if self.is_shutting_down:
             return
 
-        if not is_connected:
+        has_proxy = bool(str(self.settings.get("proxy", "") or "").strip())
+        if not is_connected and not has_proxy:
             if not self.is_paused_by_network:
                 self.is_paused_by_network = True
                 self.network_paused.emit()
@@ -378,6 +418,73 @@ class DownloadManager(QObject):
         # probe. Let that callback perform the single queue restart.
         if not self._connection_check_pending:
             self.process_queue()
+
+    def pause_all(self) -> int:
+        """Manually pause every running active worker and notify queue listeners."""
+        updated = 0
+        for worker in list(self.active_workers):
+            try:
+                if not Shiboken.isValid(worker) or getattr(worker, "is_cancelled", False):
+                    continue
+                if not getattr(worker, "is_paused", False):
+                    worker.pause(reason="manual")
+                    updated += 1
+            except (RuntimeError, TypeError):
+                continue
+        if updated:
+            self.queue_updated.emit()
+        return updated
+
+    def resume_all(self) -> int:
+        """Resume manually paused active workers without overriding network pauses."""
+        updated = 0
+        for worker in list(self.active_workers):
+            try:
+                if not Shiboken.isValid(worker) or getattr(worker, "is_cancelled", False):
+                    continue
+                if worker.resume(expected_reason="manual"):
+                    updated += 1
+            except (RuntimeError, TypeError):
+                continue
+        if updated:
+            self.queue_updated.emit()
+        return updated
+
+    def cancel_all_downloads(self, preserve_partial_files: bool = False) -> int:
+        """Cancel all queued and active downloads without shutting down the manager."""
+        had_waiting = bool(self.waiting_workers)
+        workers = []
+        seen = set()
+        for group in (self.waiting_workers, self.active_workers):
+            for worker in list(group):
+                worker_id = id(worker)
+                if worker_id not in seen:
+                    seen.add(worker_id)
+                    workers.append(worker)
+
+        # Clear waiting queue first so cancelling an active worker does not launch the next one.
+        self.waiting_workers.clear()
+
+        cancelled = 0
+        for worker in workers:
+            try:
+                if not Shiboken.isValid(worker):
+                    self.remove_worker(worker)
+                    continue
+                worker.cancel(preserve_partial_files=preserve_partial_files)
+                cancelled += 1
+                try:
+                    is_running = worker.isRunning()
+                except (AttributeError, RuntimeError):
+                    is_running = False
+                if not is_running:
+                    self.remove_worker(worker)
+            except (RuntimeError, TypeError):
+                self.remove_worker(worker)
+
+        if had_waiting or cancelled:
+            self.queue_updated.emit()
+        return cancelled
 
     def cancel_all(self, preserve_partial_files=True):
         """Cancel every queued/running worker and retain live QThreads until exit.

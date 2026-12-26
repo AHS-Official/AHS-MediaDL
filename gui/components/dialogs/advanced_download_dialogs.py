@@ -37,21 +37,33 @@ from utils.subtitles import (
 class _OptionsDialog(QDialog):
     """Shared themed shell used by the single-video and playlist dialogs."""
 
-    def __init__(self, main_app, title, image_data=b"", parent=None):
+    def __init__(self, main_app, title, image_data=b"", parent=None, *, embedded=False):
         super().__init__(parent)
         self.main_app = main_app
+        self.embedded = bool(embedded)
         self.media_title = title or tr("unknown_title")
-        self.setModal(True)
-        self.setWindowFlags(self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint)
+        if self.embedded:
+            self.setModal(False)
+            self.setWindowFlags(Qt.WindowType.Widget)
+            self.setMinimumSize(0, 0)
+        else:
+            self.setModal(True)
+            self.setWindowFlags(
+                self.windowFlags() & ~Qt.WindowType.WindowContextHelpButtonHint
+            )
+            self.setMinimumSize(720, 560)
+            self.resize(780, 680)
         self.setLayoutDirection(main_app.layoutDirection())
-        self.setMinimumSize(720, 560)
-        self.resize(780, 680)
         self.setWindowTitle(self.media_title)
         self._apply_theme()
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(22, 18, 22, 18)
-        root.setSpacing(14)
+        if self.embedded:
+            root.setContentsMargins(6, 6, 6, 6)
+            root.setSpacing(10)
+        else:
+            root.setContentsMargins(22, 18, 22, 18)
+            root.setSpacing(14)
 
         header = QHBoxLayout()
         header.setSpacing(14)
@@ -92,8 +104,13 @@ class _OptionsDialog(QDialog):
 
         footer = QHBoxLayout()
         footer.addStretch()
-        self.cancel_button = QPushButton(tr("btn_cancel"), self)
-        self.start_button = QPushButton(tr("start_download"), self)
+        self.cancel_button = QPushButton(
+            tr("btn_back") if self.embedded else tr("btn_cancel"), self
+        )
+        self.start_button = QPushButton(
+            tr("add_dialog_download_action") if self.embedded else tr("start_download"),
+            self,
+        )
         self.start_button.setObjectName("PrimaryAction")
         footer.addWidget(self.cancel_button)
         footer.addWidget(self.start_button)
@@ -101,8 +118,9 @@ class _OptionsDialog(QDialog):
         self.cancel_button.clicked.connect(self.reject)
 
     def _apply_theme(self):
-        dark = self.main_app.theme_manager.is_dark()
-        accent = self.main_app.theme_manager.get_accent_hex()
+        manager = getattr(self.main_app, "theme_manager", None)
+        dark = manager.is_dark() if manager is not None else True
+        accent = manager.get_accent_hex() if manager is not None else "#3584e4"
         background = "#101827" if dark else "#ffffff"
         panel = "#172235" if dark else "#f8fafc"
         border = "#2a3a50" if dark else "#dbe3ec"
@@ -245,8 +263,10 @@ class FormatOptionsDialog(_OptionsDialog):
         subtitles,
         extra_info=None,
         parent=None,
+        *,
+        embedded=False,
     ):
-        super().__init__(main_app, title, image_data, parent)
+        super().__init__(main_app, title, image_data, parent, embedded=embedded)
         self.url = url
         self.duration = duration
         self.format_options = format_options or []
@@ -573,6 +593,20 @@ class FormatOptionsDialog(_OptionsDialog):
                 )
         return tracks
 
+    def apply_initial_download_options(self, options):
+        """Apply subtitle, cover art, and metadata toggles from the input page."""
+        if not options:
+            return
+        if "download_subtitles" in options:
+            enabled = bool(options["download_subtitles"])
+            self.subtitles_enabled.setChecked(enabled)
+            if enabled and self.recommended_tracks:
+                self._select_recommended()
+        if "embed_metadata" in options:
+            self.embed_metadata.setChecked(bool(options["embed_metadata"]))
+        if "embed_thumbnail" in options:
+            self.embed_thumbnail.setChecked(bool(options["embed_thumbnail"]))
+
     def _submit(self):
         video_choice = self.video_combo.currentData()
         audio_choice = self.audio_combo.currentData()
@@ -659,8 +693,10 @@ class PlaylistOptionsDialog(_OptionsDialog):
         entries,
         extra_info=None,
         parent=None,
+        *,
+        embedded=False,
     ):
-        super().__init__(main_app, title, image_data, parent)
+        super().__init__(main_app, title, image_data, parent, embedded=embedded)
         self.url = url
         self.entries = list(entries or [])
         self.extra_info = extra_info or {}
@@ -1292,6 +1328,19 @@ class PlaylistOptionsDialog(_OptionsDialog):
                 }
             )
         return jobs
+
+    def apply_initial_download_options(self, options):
+        """Apply subtitle, cover art, and metadata toggles from the input page."""
+        if not options:
+            return
+        if "download_subtitles" in options:
+            self.playlist_subtitles_enabled.setChecked(
+                bool(options["download_subtitles"])
+            )
+        if "embed_metadata" in options:
+            self.embed_metadata.setChecked(bool(options["embed_metadata"]))
+        if "embed_thumbnail" in options:
+            self.embed_thumbnail.setChecked(bool(options["embed_thumbnail"]))
 
     def _submit(self):
         selected_indexes = [

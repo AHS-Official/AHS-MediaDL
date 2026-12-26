@@ -80,3 +80,40 @@ def test_diagnostics_excludes_cookie_paths_and_secrets():
     assert "custom_cookies_path" not in report
     assert "cookies_type" not in report
     assert "credentials" in report
+
+
+def test_diagnostics_redacts_home_directory_from_paths():
+    home = "/home/alice"
+    with (
+        patch("services.diagnostics_service.os.path.expanduser", return_value=home),
+        patch(
+            "services.diagnostics_service.BinaryManager.get_binary_path",
+            return_value="/home/alice/.local/share/AHS-MediaDL/bin/yt-dlp",
+        ),
+        patch(
+            "services.diagnostics_service.BinaryManager.get_binary_source",
+            return_value="bundled",
+        ),
+        patch(
+            "services.diagnostics_service._binary_version",
+            return_value="2026.01.01",
+        ),
+        patch(
+            "services.diagnostics_service.BinaryManager.get_javascript_runtime_status",
+            return_value={
+                "deno": {"path": "/home/alice/.deno/bin/deno", "version": "deno 2.3.0"},
+                "node": {"path": None, "version": None},
+                "quickjs": {"path": None, "version": None},
+                "bun": {"path": None, "version": None},
+            },
+        ),
+        patch(
+            "services.diagnostics_service.BinaryManager.get_ytdlp_ejs_status",
+            return_value={"installed": False},
+        ),
+    ):
+        report = build_diagnostics_text(SettingsStub())
+
+    assert "/home/alice" not in report
+    assert "~/.local/share/AHS-MediaDL/bin/yt-dlp" in report
+    assert "~/.deno/bin/deno" in report

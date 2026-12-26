@@ -1,7 +1,7 @@
 """About dialog with copyable, privacy-conscious diagnostics."""
 
 import PySide6
-from PySide6.QtCore import qVersion
+from PySide6.QtCore import QThread, Signal, qVersion
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,6 +15,24 @@ from PySide6.QtWidgets import (
 
 from services.diagnostics_service import build_diagnostics_text
 from utils.locales import tr
+
+
+class _DiagnosticsWorker(QThread):
+    """Collect diagnostics off the GUI thread so the About dialog opens immediately."""
+
+    report_ready = Signal(str)
+
+    def __init__(self, settings_manager, ui_runtime_info, parent=None):
+        super().__init__(parent)
+        self._settings_manager = settings_manager
+        self._ui_runtime_info = dict(ui_runtime_info)
+
+    def run(self):
+        report = build_diagnostics_text(
+            self._settings_manager,
+            ui_runtime_info=self._ui_runtime_info,
+        )
+        self.report_ready.emit(report)
 
 
 class AboutDialog(QDialog):
@@ -50,15 +68,7 @@ class AboutDialog(QDialog):
         self.report = QTextEdit(self)
         self.report.setReadOnly(True)
         self.report.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
-        self.report.setPlainText(
-            build_diagnostics_text(
-                getattr(parent, "settings_manager", None),
-                ui_runtime_info={
-                    "PySide6": getattr(PySide6, "__version__", "unknown"),
-                    "Qt": qVersion(),
-                },
-            )
-        )
+        self.report.setPlainText("AHS-MediaDL diagnostics...")
         layout.addWidget(self.report, 1)
 
         self.status_label = QLabel("", self)
@@ -68,6 +78,7 @@ class AboutDialog(QDialog):
         actions = QHBoxLayout()
         actions.addStretch()
         self.copy_button = QPushButton(tr("about_copy_diagnostics"), self)
+        self.copy_button.setEnabled(False)
         self.copy_button.clicked.connect(self._copy_diagnostics)
         self.close_button = QPushButton(tr("about_close"), self)
         self.close_button.clicked.connect(self.accept)
@@ -76,6 +87,26 @@ class AboutDialog(QDialog):
         layout.addLayout(actions)
 
         self._apply_theme()
+        self._diagnostics_worker = _DiagnosticsWorker(
+            getattr(parent, "settings_manager", None),
+            {
+                "PySide6": getattr(PySide6, "__version__", "unknown"),
+                "Qt": qVersion(),
+            },
+            parent=self,
+        )
+        self._diagnostics_worker.report_ready.connect(self._on_diagnostics_ready)
+        self.finished.connect(self._stop_diagnostics_worker)
+        self._diagnostics_worker.start()
+
+    def _on_diagnostics_ready(self, report: str):
+        self.report.setPlainText(report)
+        self.copy_button.setEnabled(True)
+
+    def _stop_diagnostics_worker(self):
+        worker = getattr(self, "_diagnostics_worker", None)
+        if worker is not None and worker.isRunning():
+            worker.wait(250)
 
     def _copy_diagnostics(self):
         QApplication.clipboard().setText(self.report.toPlainText())

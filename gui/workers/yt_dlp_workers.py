@@ -84,6 +84,18 @@ class InspectWorker(QThread):
             )
         return normalized
 
+    @staticmethod
+    def _fetch_thumbnail_bytes(thumbnail_url: str, max_bytes: int = 5 * 1024 * 1024) -> bytes:
+        """Download an http/https thumbnail safely with a bounded size."""
+        from urllib.parse import urlparse
+
+        parsed = urlparse(thumbnail_url)
+        if parsed.scheme.lower() not in {"http", "https"}:
+            raise ValueError(f"Unsupported thumbnail URL scheme: {parsed.scheme!r}")
+        req = urllib.request.Request(thumbnail_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.read(max_bytes)
+
     def run(self):
         if self._is_cancelled:
             return
@@ -156,7 +168,11 @@ class InspectWorker(QThread):
                 self.playlist_signal.emit(title, b"", entries)
             return
 
-        limit = self.settings.get("mix_playlist_limit", 50)
+        raw_limit = self.settings.get("mix_playlist_limit", 50)
+        try:
+            limit = int(raw_limit)
+        except (TypeError, ValueError):
+            limit = 50
         is_auto_playlist = is_youtube_auto_playlist_url(self.url)
 
         extra_args = ["--flat-playlist", "--lazy-playlist"]
@@ -307,11 +323,7 @@ class InspectWorker(QThread):
                 self.playlist_signal.emit(title, b"", entries)
                 if thumbnail_url and show_thumbnails and not self._is_cancelled:
                     try:
-                        req = urllib.request.Request(
-                            thumbnail_url,
-                            headers={"User-Agent": "Mozilla/5.0"},
-                        )
-                        image_data = urllib.request.urlopen(req, timeout=5).read()
+                        image_data = self._fetch_thumbnail_bytes(thumbnail_url)
                         if image_data:
                             self.thumbnail_signal.emit(image_data)
                     except Exception as err:
@@ -454,10 +466,7 @@ class InspectWorker(QThread):
             self.result_signal.emit(title, duration, b"", format_list, subtitles_dict, extra_info)
             if thumbnail_url and show_thumbnails and not self._is_cancelled:
                 try:
-                    req = urllib.request.Request(
-                        thumbnail_url, headers={"User-Agent": "Mozilla/5.0"}
-                    )
-                    image_data = urllib.request.urlopen(req, timeout=5).read()
+                    image_data = self._fetch_thumbnail_bytes(thumbnail_url)
                     if image_data:
                         self.thumbnail_signal.emit(image_data)
                 except Exception as e:

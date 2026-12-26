@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from services import platform_integration
+from utils import platform as platform_utils
 
 
 class FakeThemeManager:
@@ -101,6 +102,36 @@ class TestLinuxStartupIntegration(unittest.TestCase):
         self.assertEqual(updated_stops[0].get("stop-color"), "#10b981")
         self.assertEqual(updated_stops[-1].get("stop-color"), "#064e3b")
 
+
+
+class TestSystemThemeDetection(unittest.TestCase):
+    def setUp(self):
+        self.temp_home = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_home.cleanup)
+        platform_utils._system_theme_cache["theme"] = None
+        platform_utils._system_theme_cache["ts"] = 0.0
+
+    def test_detects_dark_theme_from_gtk_env_without_subprocess(self):
+        with (
+            patch.object(platform_utils.sys, "platform", "linux"),
+            patch.dict(os.environ, {"HOME": self.temp_home.name, "GTK_THEME": "Adwaita:dark"}),
+            patch("subprocess.run") as run_mock,
+        ):
+            self.assertEqual(platform_utils.detect_system_theme(), "dark")
+            run_mock.assert_not_called()
+
+    def test_detects_dark_theme_from_kdeglobals_without_subprocess(self):
+        kdeglobals = Path(self.temp_home.name) / ".config" / "kdeglobals"
+        kdeglobals.parent.mkdir(parents=True, exist_ok=True)
+        kdeglobals.write_text("[General]\nColorScheme=BreezeDark\n", encoding="utf-8")
+        with (
+            patch.object(platform_utils.sys, "platform", "linux"),
+            patch.dict(os.environ, {"HOME": self.temp_home.name}, clear=False),
+            patch("subprocess.run") as run_mock,
+        ):
+            os.environ.pop("GTK_THEME", None)
+            self.assertEqual(platform_utils.detect_system_theme(), "dark")
+            run_mock.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

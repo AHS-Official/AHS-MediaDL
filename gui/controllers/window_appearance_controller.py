@@ -55,6 +55,10 @@ class MainWindowAppearanceController:
             QPushButton#btn_add_download:pressed {{
                 background-color: {accent};
             }}
+            QPushButton#btn_add_download:focus {{
+                border: 2px solid rgba(255, 255, 255, 0.75);
+                outline: none;
+            }}
             """
         )
 

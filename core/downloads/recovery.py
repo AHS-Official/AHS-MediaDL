@@ -17,3 +17,14 @@ def get_persisted_pause_reason(worker: Any) -> str | None:
 def should_restore_manual_pause(record: Any) -> bool:
     """Return whether a recovery record represents a user-paused download."""
     return isinstance(record, dict) and record.get("pause_reason") == "manual"
+
+
+def is_valid_recovery_record(record: Any) -> bool:
+    """Return whether a recovery record has the required fields to recreate a download."""
+    if not isinstance(record, dict):
+        return False
+    for field in ("url", "format_code", "save_path"):
+        value = record.get(field)
+        if not isinstance(value, str) or not value.strip():
+            return False
+    return True

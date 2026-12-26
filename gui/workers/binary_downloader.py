@@ -1,7 +1,6 @@
 """Qt workers for checking, downloading, and installing external media tools."""
 
 import os
-import shutil
 import time
 import urllib.request
 
@@ -95,13 +94,9 @@ class BinaryDownloaderWorker(QThread):
                 temp_paths.append(temp_file)
                 self._download_file(ytdlp_url, temp_file, weight=30, base_pct=5)
                 if os.path.exists(temp_file):
-                    if os.path.exists(dest_file):
-                        try:
-                            os.remove(dest_file)
-                        except Exception:
-                            pass
-                    shutil.move(temp_file, dest_file)
-                    BinaryManager.ensure_executable(dest_file)
+                    BinaryManager.ensure_executable(temp_file)
+                    BinaryManager.verify_binary_executable(temp_file)
+                    os.replace(temp_file, dest_file)
                 self.step_finished_signal.emit("yt-dlp")
 
             # 2. Download FFmpeg Archive (.zip on Windows, .tar.xz on Linux)
@@ -145,7 +140,7 @@ class BinaryDownloaderWorker(QThread):
         headers = {"User-Agent": "Mozilla/5.0"}
         req = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(req, timeout=30) as resp:
-            total_size = int(resp.headers.get("content-length", 0))
+            total_size = BinaryManager._parse_content_length(getattr(resp, "headers", None)) or 0
             downloaded = 0
             block_size = 64 * 1024  # 64 KB
             start_time = time.time()
@@ -169,6 +164,12 @@ class BinaryDownloaderWorker(QThread):
                             downloaded=mb_down, total=mb_total, speed=speed_mb
                         )
                         self.progress_signal.emit(min(95, current_pct), status_str)
+            if total_size > 0 and downloaded != total_size:
+                raise ValueError(
+                    f"Incomplete download: expected {total_size} bytes, got {downloaded}"
+                )
+            if downloaded == 0:
+                raise ValueError("Downloaded file is empty")
 
     def _extract_ffmpeg_archive(self, archive_path: str, archive_type: str, target_dir: str):
         """Delegate FFmpeg archive extraction to the Qt-free BinaryManager service."""

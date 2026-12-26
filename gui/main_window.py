@@ -136,7 +136,7 @@ class VideoDownloader(QWidget):
         sidebar_layout.addSpacing(10)
         icon_color = self.theme_manager.get_theme_color()
         # The add action opens the dedicated URL inspection and download workflow.
-        self.btn_nav_home = SidebarNavButton(tr("add_new_download"), self.sidebar)
+        self.btn_nav_home = SidebarNavButton(tr("nav_add"), self.sidebar)
         self.btn_nav_home.setObjectName("btn_add_download")
         self.btn_nav_home.setIcon(get_colored_icon("assets/icons/plus.svg", "#ffffff"))
         self.btn_nav_home.setIconSize(QSize(18, 18))
@@ -375,42 +375,53 @@ class VideoDownloader(QWidget):
                 os.remove(inc_file)
                 return
 
-            from core.downloads.recovery import should_restore_manual_pause
+            from core.downloads.recovery import (
+                is_valid_recovery_record,
+                should_restore_manual_pause,
+            )
 
-            self.navigation_controller.change_page(1)
+            restored_count = 0
+            for index, item in enumerate(incomplete):
+                if not is_valid_recovery_record(item):
+                    logger.warning(
+                        "Skipping invalid incomplete download recovery record at index %s",
+                        index,
+                    )
+                    continue
+                try:
+                    if restored_count == 0:
+                        self.navigation_controller.change_page(1)
 
-            for item in incomplete:
-                url = item.get("url")
-                format_code = item.get("format_code")
-                save_path = item.get("save_path")
-                sub_lang = item.get("sub_lang")
-                is_playlist_sub = item.get("is_playlist_sub", False)
-                title = item.get("title", "Video")
-                media_type = item.get("media_type", "video")
-                duration = item.get("duration", "00:00")
+                    card, _worker = self.download_controller.create_download_card(
+                        url=item["url"],
+                        title=item.get("title", "Video"),
+                        format_code=item["format_code"],
+                        save_path=item["save_path"],
+                        sub_lang=item.get("sub_lang"),
+                        is_playlist_sub=item.get("is_playlist_sub", False),
+                        media_type=item.get("media_type", "video"),
+                        duration=item.get("duration", "00:00"),
+                        thumbnail_pixmap=None,
+                        thumbnail_url=item.get("thumbnail_url"),
+                        download_options=item.get("download_options"),
+                    )
 
-                card, _worker = self.download_controller.create_download_card(
-                    url=url,
-                    title=title,
-                    format_code=format_code,
-                    save_path=save_path,
-                    sub_lang=sub_lang,
-                    is_playlist_sub=is_playlist_sub,
-                    media_type=media_type,
-                    duration=duration,
-                    thumbnail_pixmap=None,
-                    thumbnail_url=item.get("thumbnail_url"),
-                    download_options=item.get("download_options"),
-                )
+                    # Restore an explicit user pause before the queue is allowed to start.
+                    if should_restore_manual_pause(item):
+                        card.action_pause_resume()
+                    restored_count += 1
+                except Exception as item_error:
+                    logger.warning(
+                        "Failed to restore incomplete download at index %s: %s",
+                        index,
+                        item_error,
+                    )
 
-                # Restore an explicit user pause before the queue is allowed to start.
-                if should_restore_manual_pause(item):
-                    card.action_pause_resume()
+            if restored_count:
+                self.download_manager.process_queue()
 
-            self.download_manager.process_queue()
-
-            # Remove the recovery file only after all records were restored.
-            os.remove(inc_file)
+            # Atomically replace (or remove) the recovery file with the live snapshot.
+            MainWindowShutdownController.save_incomplete_downloads(self)
         except Exception as e:
             logger.warning(f"Error loading incomplete downloads: {e}")
 
@@ -472,20 +483,8 @@ class VideoDownloader(QWidget):
         self.update_active_speed_limits()
 
     def update_active_speed_limits(self):
-        """🧠 إدارة النطاق الترددي التفاعلية من الذاكرة مباشرة دون قراءة القرص"""
-        limit_bps = None
-        speed_type = self.settings_manager.get("speed_limit_type", "unlimited")
-        if speed_type == "2M":
-            limit_bps = 2 * 1024 * 1024
-        elif speed_type == "1M":
-            limit_bps = 1024 * 1024
-        elif speed_type == "500K":
-            limit_bps = 500 * 1024
-        elif speed_type == "custom":
-            val = self.settings_manager.get("custom_speed_value", 100)
-            unit = self.settings_manager.get("custom_speed_unit", "KB")
-            mult = 1024 * 1024 if unit == "MB" else 1024
-            limit_bps = int(val * mult)
+        """Update worker rate limits in memory for future yt-dlp launches/retries."""
+        limit_bps = self.download_manager.get_total_rate_limit_bps()
 
         active = self._get_live_active_workers()
         num_active = len(active)
@@ -571,7 +570,7 @@ class VideoDownloader(QWidget):
         # Refresh QSS too: its sidebar text alignment and border side depend on RTL/LTR.
         self._refresh_directional_stylesheet(is_rtl)
 
-        self.btn_nav_home.setText(tr("add_new_download"))
+        self.btn_nav_home.setText(tr("nav_add"))
         self.btn_nav_downloads.setText(tr("nav_downloads"))
         self.btn_nav_history.setText(tr("nav_history"))
         self.btn_nav_settings.setText(tr("nav_settings"))

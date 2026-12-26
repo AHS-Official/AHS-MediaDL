@@ -127,6 +127,10 @@ class SettingsManager(QObject):
                         shutil.copy2(self.settings_file, bak_file)
                     except Exception:
                         pass
+                    try:
+                        self._last_mtime = os.path.getmtime(self.settings_file)
+                    except OSError:
+                        pass
                     self.data = copy.deepcopy(self.defaults)
                     return
                 except PermissionError as e:

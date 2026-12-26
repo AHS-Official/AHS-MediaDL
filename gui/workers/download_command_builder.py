@@ -10,6 +10,23 @@ from services.yt_dlp_service import get_custom_ytdlp_args, get_ytdlp_cli_args
 from utils.locales import tr
 from utils.settings_protocol import SettingsProvider
 
+DEFAULT_FILENAME_TEMPLATE = "%(title)s.%(ext)s"
+
+
+def is_valid_filename_template(template: str) -> bool:
+    """Return True when a custom yt-dlp filename template stays relative."""
+    normalized_template = str(template or "").strip().replace("\\", "/")
+    if not normalized_template or normalized_template == DEFAULT_FILENAME_TEMPLATE:
+        return True
+    is_windows_absolute = (
+        len(normalized_template) >= 3 and normalized_template[1:3] == ":/"
+    )
+    return not (
+        normalized_template.startswith("/")
+        or is_windows_absolute
+        or any(part == ".." for part in normalized_template.split("/"))
+    )
+
 
 def build_download_cli_args(
     *,
@@ -28,27 +45,18 @@ def build_download_cli_args(
     """Build a yt-dlp argument list from the current download's explicit options."""
     args = get_ytdlp_cli_args(settings)
     filename_template = str(
-        settings.get("filename_template", "%(title)s.%(ext)s") or ""
+        settings.get("filename_template", DEFAULT_FILENAME_TEMPLATE) or ""
     ).strip()
-    default_template = "%(title)s.%(ext)s"
     output_directory = os.path.dirname(os.path.abspath(base_path))
     if output_directory:
         os.makedirs(output_directory, exist_ok=True)
-    output_template = f"{base_path}.%(ext)s"
+    output_template = f"{base_path.replace('%', '%%')}.%(ext)s"
     use_custom_template = bool(
-        filename_template and filename_template != default_template
+        filename_template and filename_template != DEFAULT_FILENAME_TEMPLATE
     )
     if use_custom_template:
         normalized_template = filename_template.replace("\\", "/")
-        is_windows_absolute = (
-            len(normalized_template) >= 3
-            and normalized_template[1:3] == ":/"
-        )
-        if (
-            normalized_template.startswith("/")
-            or is_windows_absolute
-            or any(part == ".." for part in normalized_template.split("/"))
-        ):
+        if not is_valid_filename_template(filename_template):
             raise ValueError(tr("filename_template_invalid"))
         filename_prefix = str((download_options or {}).get("filename_prefix") or "")
         if filename_prefix:

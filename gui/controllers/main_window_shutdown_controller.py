@@ -2,6 +2,8 @@
 
 import json
 import os
+import subprocess
+import time
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
@@ -83,6 +85,7 @@ class MainWindowShutdownController:
             # The tray Exit action bypasses run-in-background; reset it when the
             # user cancels the confirmation so the next close behaves normally.
             window.bypass_close_event = False
+            window._restart_command = None
             return
 
         window.is_exiting = True
@@ -172,6 +175,7 @@ class MainWindowShutdownController:
         ):
             window.is_exiting = False
             window.bypass_close_event = False
+            window._restart_command = None
             return
 
         # Stop sources that could enqueue more work during shutdown.
@@ -193,6 +197,7 @@ class MainWindowShutdownController:
         if hasattr(window, "download_manager"):
             window.download_manager.cancel_all(preserve_partial_files=True)
 
+        window._shutdown_deadline = time.monotonic() + 10.0
         window._shutdown_timer = QTimer(window)
         window._shutdown_timer.setInterval(100)
         window._shutdown_timer.timeout.connect(window._poll_graceful_shutdown)
@@ -201,8 +206,12 @@ class MainWindowShutdownController:
     @staticmethod
     def _poll_graceful_shutdown(window):
         manager = getattr(window, "download_manager", None)
-        if manager is not None and manager.has_running_workers():
+        deadline = getattr(window, "_shutdown_deadline", None)
+        timed_out = deadline is not None and time.monotonic() >= deadline
+        if manager is not None and manager.has_running_workers() and not timed_out:
             return
+        if timed_out:
+            logger.warning("Graceful shutdown timed out with workers still running; forcing exit")
 
         if window._shutdown_timer is not None:
             window._shutdown_timer.stop()
@@ -219,6 +228,14 @@ class MainWindowShutdownController:
                 logger.exception("Unexpected error while flushing network-usage statistics")
             finally:
                 tracker.save_timer.stop()
+
+        restart_command = getattr(window, "_restart_command", None)
+        if restart_command:
+            window._restart_command = None
+            try:
+                subprocess.Popen(restart_command)
+            except Exception:
+                logger.exception("Failed to launch replacement process during restart")
 
         window._shutdown_complete = True
         window.close()

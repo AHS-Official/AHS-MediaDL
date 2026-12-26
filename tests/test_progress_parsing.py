@@ -118,6 +118,37 @@ class TestParseDownloadProgressLine(unittest.TestCase):
         self.assertIsNone(update.percent)
         self.assertEqual(update.last_update_time, 10.0)
 
+    def test_ignores_subtitle_substrings_in_media_filenames(self):
+        for filename in (
+            "Intro.Assembly basics.f137.mp4",
+            "Python.assert tips.webm",
+            "Lecture 3.mp4.part",
+            "notes.srt.mp4",
+        ):
+            with self.subTest(filename=filename):
+                update = parse_download_progress_line(
+                    f"download-progress:50%|1MiB/s|00:10|5MiB|10MiB|downloading|{filename}",
+                    format_code="best",
+                    last_percent=0,
+                    last_update_time=0.0,
+                    now=1.0,
+                )
+                self.assertIsNotNone(update)
+                self.assertEqual(update.kind, "downloading")
+                self.assertEqual(update.percent, 50)
+                self.assertEqual(update.state, DownloadState.DOWNLOADING)
+
+        for filename in ("video.ar.vtt.part", "video.en.ass", "track.lrc"):
+            with self.subTest(filename=filename):
+                update = parse_download_progress_line(
+                    f"download-progress:100%|10KiB/s|00:00|1KiB|1KiB|downloading|{filename}",
+                    last_percent=0,
+                )
+                self.assertIsNotNone(update)
+                self.assertEqual(update.kind, "subtitle")
+                self.assertEqual(update.percent, 1)
+                self.assertEqual(update.status_key, "status_downloading_subs")
+
 
 if __name__ == "__main__":
     unittest.main()

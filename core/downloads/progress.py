@@ -1,5 +1,6 @@
 """Qt-free parsing and phase tracking for yt-dlp download progress lines."""
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -29,6 +30,17 @@ class ProgressUpdate:
     eta_str: str | None = None
     eta_seconds: int | None = None
     reset_speed: bool = False
+
+
+def _is_subtitle_filename(filename: str) -> bool:
+    """Return True when the filename's actual extension is a subtitle format."""
+    cleaned = filename.strip().lower()
+    if not cleaned:
+        return False
+    stem, ext = os.path.splitext(cleaned)
+    if ext == ".part":
+        _, ext = os.path.splitext(stem)
+    return ext in SUBTITLE_EXTENSIONS
 
 
 def parse_download_progress_line(
@@ -73,8 +85,7 @@ def parse_download_progress_line(
     percent_raw = max(0.0, min(100.0, percent_raw))
 
     filename_clean = parts[6] if len(parts) > 6 else ""
-    fn_lower = filename_clean.lower()
-    if any(ext in fn_lower for ext in SUBTITLE_EXTENSIONS):
+    if _is_subtitle_filename(filename_clean):
         sub_percent = min(1, max(0, int(percent_raw * 0.01)))
         emit_percent = sub_percent > last_percent
         new_last_percent = sub_percent if emit_percent else last_percent

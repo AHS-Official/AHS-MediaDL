@@ -6,7 +6,10 @@ from unittest.mock import patch
 
 import pytest
 
-from gui.workers.download_command_builder import build_download_cli_args
+from gui.workers.download_command_builder import (
+    build_download_cli_args,
+    is_valid_filename_template,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -120,3 +123,13 @@ def test_command_builder_has_no_qt_or_download_worker_dependency():
     )
     assert "gui.workers.download_worker" not in builder_imports
     assert "gui.workers.download_command_builder" in worker_imports
+
+
+def test_is_valid_filename_template():
+    assert is_valid_filename_template("")
+    assert is_valid_filename_template("%(title)s.%(ext)s")
+    assert is_valid_filename_template("channel/%(title)s [%(id)s].%(ext)s")
+    assert not is_valid_filename_template("/tmp/%(title)s.%(ext)s")
+    assert not is_valid_filename_template("C:\\temp\\%(title)s.%(ext)s")
+    assert not is_valid_filename_template("../%(title)s.%(ext)s")
+    assert not is_valid_filename_template("sub/../%(title)s.%(ext)s")

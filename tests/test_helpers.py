@@ -31,6 +31,31 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(len(shortened), 50)
         self.assertTrue(shortened.endswith("..."))
 
+    def test_clean_and_shorten_title_truncates_multibyte_utf8_by_bytes(self):
+        arabic_title = "شرح_" * 50
+        shortened = clean_and_shorten_title(arabic_title, limit=150)
+        self.assertLessEqual(len(shortened.encode("utf-8")), 150)
+        self.assertTrue(shortened.endswith("..."))
+
+        cjk_title = "動画タイトル" * 30
+        cjk_shortened = clean_and_shorten_title(cjk_title, limit=150)
+        self.assertLessEqual(len(cjk_shortened.encode("utf-8")), 150)
+        self.assertTrue(cjk_shortened.endswith("..."))
+
+        emoji_title = "🎬" * 50
+        emoji_shortened = clean_and_shorten_title(emoji_title, limit=20)
+        self.assertLessEqual(len(emoji_shortened.encode("utf-8")), 20)
+        self.assertTrue(emoji_shortened.endswith("..."))
+
+    def test_clean_and_shorten_title_rejects_empty_and_dot_segments(self):
+        for raw in ("", "   ", ".", "..", "...", "/*?:", "  ../  "):
+            with self.subTest(raw=raw):
+                self.assertEqual(clean_and_shorten_title(raw), "download")
+
+    def test_clean_and_shorten_title_small_limit(self):
+        self.assertLessEqual(len(clean_and_shorten_title("مرحبا", limit=3).encode("utf-8")), 3)
+        self.assertEqual(clean_and_shorten_title("مرحبا", limit=0), "")
+
     def test_get_app_root_dir(self):
         root = get_app_root_dir()
         self.assertTrue(isinstance(root, str))

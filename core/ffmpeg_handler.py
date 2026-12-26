@@ -208,7 +208,10 @@ def _raise_if_cancelled(cancel_check) -> None:
 
 def _is_cancellation_error(error: Exception, cancel_check=None) -> bool:
     """Identify cancellation errors even when a helper wrapped the original exception."""
-    return "CANCELLED" in str(error).upper() or _cancellation_requested(cancel_check)
+    return (
+        str(error).strip().upper() in {"CANCELLED", "DOWNLOAD_CANCELLED"}
+        or _cancellation_requested(cancel_check)
+    )
 
 
 def _process_group_exists(pgid: int) -> bool:
@@ -684,7 +687,7 @@ def _convert_video_container(worker, base_path, save_path, ffmpeg_path, cancel_c
                 os.remove(save_path)
             except OSError:
                 logger.warning("Could not remove incomplete FFmpeg output: %s", save_path)
-        if "DOWNLOAD_CANCELLED" in str(error) or (cancel_check and cancel_check()):
+        if _is_cancellation_error(error, cancel_check):
             raise
         raise RuntimeError(f"Video container conversion failed: {error}") from error
 

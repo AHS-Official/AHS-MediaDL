@@ -1,7 +1,6 @@
 """UI-facing application controller for clipboard links and URL navigation."""
 
 import os
-import subprocess
 import sys
 
 from PySide6.QtWidgets import QApplication
@@ -17,18 +16,22 @@ class SystemController:
     def __init__(self, main_window):
         self.mw = main_window
 
-    def restart_application(self):
-        """Start a replacement process and close the current application."""
+    @staticmethod
+    def _build_restart_command() -> list[str]:
+        """Build a clean restart command without re-passing CLI URL arguments."""
         executable = sys.executable
         args = sys.argv
         base_exec = os.path.basename(executable).lower()
         is_python = "python" in base_exec or base_exec in ["py.exe", "py"]
-        command = [executable] + (args if is_python else args[1:])
-        try:
-            subprocess.Popen(command)
-        except Exception:
-            pass
-        QApplication.quit()
+        if is_python:
+            return [executable, args[0]] if args else [executable]
+        return [executable]
+
+    def restart_application(self):
+        """Schedule a replacement process and exit via graceful shutdown (AUDIT-007)."""
+        self.mw._restart_command = self._build_restart_command()
+        self.mw.bypass_close_event = True
+        self.mw.close()
 
     def handle_incoming_url(self, url):
         self.mw.restore_window()

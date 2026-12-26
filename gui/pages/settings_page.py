@@ -13,12 +13,15 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
-    QStyle,
     QVBoxLayout,
     QWidget,
 )
 
 from gui.icons import get_colored_icon
+from gui.workers.download_command_builder import (
+    DEFAULT_FILENAME_TEMPLATE,
+    is_valid_filename_template,
+)
 from utils.locales import UI_LANGUAGE_OPTIONS, tr
 from utils.theme import hex_to_rgb
 
@@ -43,6 +46,8 @@ class SettingsPage(QWidget):
         main_layout.setSpacing(15)
         top_bar = QHBoxLayout()
         self.btn_back = QPushButton()
+        self.btn_back.setObjectName("SettingsBackButton")
+        self.btn_back.setCursor(Qt.CursorShape.PointingHandCursor)
         self._update_back_button_icon()
         self.btn_back.setIconSize(QSize(20, 20))
         self.btn_back.setFixedSize(35, 35)
@@ -51,7 +56,7 @@ class SettingsPage(QWidget):
         self.btn_back.clicked.connect(self.handle_back_navigation)
         top_bar.addWidget(self.btn_back)
         self.title_lbl = QLabel(tr("settings_title"))
-        self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.title_lbl.setStyleSheet("font-size: 16px; font-weight: bold; background: transparent; border: none;")
         self.title_lbl.hide()
         top_bar.addWidget(self.title_lbl)
         self.toast_label = QLabel("")
@@ -364,6 +369,7 @@ class SettingsPage(QWidget):
             card_layout.addWidget(icon_well)
 
             text_container = QWidget(card)
+            text_container.setObjectName("SettingsCardText")
             text_layout = QVBoxLayout(text_container)
             text_layout.setContentsMargins(0, 0, 0, 0)
             text_layout.setSpacing(4)
@@ -413,6 +419,7 @@ class SettingsPage(QWidget):
         reset_layout.setSpacing(14)
 
         reset_text = QWidget(self.settings_reset_panel)
+        reset_text.setObjectName("SettingsResetText")
         reset_text_layout = QVBoxLayout(reset_text)
         reset_text_layout.setContentsMargins(0, 0, 0, 0)
         reset_text_layout.setSpacing(4)
@@ -454,11 +461,29 @@ class SettingsPage(QWidget):
         rgb = hex_to_rgb(accent)
         card_bg = "#2f2f32" if is_dark else "#ffffff"
         card_hover = "#38383c" if is_dark else "#f8fafc"
+        card_pressed = "#27272a" if is_dark else "#f1f5f9"
         border = "#3b3b40" if is_dark else "#e2e8f0"
         text_color = "#f8fafc" if is_dark else "#0f172a"
         muted_color = "#a1a1aa" if is_dark else "#64748b"
         icon_bg = f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, 0.14)"
         reset_bg = "#262629" if is_dark else "#ffffff"
+
+        self.btn_back.setStyleSheet(f"""
+            QPushButton#SettingsBackButton {{
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 9px;
+                padding: 0;
+            }}
+            QPushButton#SettingsBackButton:hover {{
+                background-color: {icon_bg};
+                border-color: {accent};
+            }}
+            QPushButton#SettingsBackButton:pressed {{
+                background-color: {card_pressed};
+                border-color: {accent};
+            }}
+        """)
 
         for key, card in self.settings_cards.items():
             card.setStyleSheet(f"""
@@ -474,10 +499,26 @@ class SettingsPage(QWidget):
                     background-color: {card_hover};
                     border-color: {accent};
                 }}
+                QPushButton#SettingsCategoryCard:pressed {{
+                    background-color: {card_pressed};
+                    border-color: {accent};
+                }}
+                QPushButton#SettingsCategoryCard:focus {{
+                    border-color: {accent};
+                    outline: none;
+                }}
+                QWidget#SettingsCardText {{
+                    background: transparent;
+                    border: none;
+                }}
+                QPushButton#SettingsCategoryCard QLabel {{
+                    background: transparent;
+                    border: none;
+                }}
             """)
             icon_label, _icon_path = self.settings_card_icons[key]
             icon_label.parentWidget().setStyleSheet(
-                f"QFrame#SettingsCardIconWell {{ background-color: {icon_bg}; border-radius: 9px; }}"
+                f"QFrame#SettingsCardIconWell {{ background-color: {icon_bg}; border: none; border-radius: 9px; }}"
             )
             self.settings_card_titles[key].setStyleSheet(
                 f"color: {text_color}; background: transparent; font-size: 14px; font-weight: 700;"
@@ -494,6 +535,14 @@ class SettingsPage(QWidget):
                 background-color: {reset_bg};
                 border: 1px solid {border};
                 border-radius: 11px;
+            }}
+            QWidget#SettingsResetText {{
+                background: transparent;
+                border: none;
+            }}
+            QFrame#SettingsResetPanel QLabel {{
+                background: transparent;
+                border: none;
             }}
             QLabel#SettingsResetTitle {{
                 color: {text_color};
@@ -519,16 +568,24 @@ class SettingsPage(QWidget):
             QPushButton#SettingsResetButton:hover {{
                 background-color: {"#653437" if is_dark else "#fecaca"};
             }}
+            QPushButton#SettingsResetButton:pressed {{
+                background-color: {"#3f2123" if is_dark else "#fca5a5"};
+            }}
+            QPushButton#SettingsResetButton:focus {{
+                border: 1px solid {"#fca5a5" if is_dark else "#dc2626"};
+                outline: none;
+            }}
         """)
 
     def _update_back_button_icon(self):
-        """Use a native Qt back icon so the control is independent from image assets."""
-        standard_pixmap = (
-            QStyle.StandardPixmap.SP_ArrowForward
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-            else QStyle.StandardPixmap.SP_ArrowBack
-        )
-        self.btn_back.setIcon(self.style().standardIcon(standard_pixmap))
+        """Use a theme-aware back arrow icon visible in both light and dark modes."""
+        from PySide6.QtGui import QIcon, QTransform
+
+        icon_color = self.main_app.theme_manager.get_theme_color()
+        pixmap = get_colored_icon("assets/icons/arrow-left.svg", icon_color).pixmap(QSize(20, 20))
+        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
+            pixmap = pixmap.transformed(QTransform().scale(-1, 1))
+        self.btn_back.setIcon(QIcon(pixmap))
 
     def handle_back_navigation(self):
         """Return from a settings section to the overview, or leave settings."""
@@ -856,6 +913,17 @@ class SettingsPage(QWidget):
     def _do_save_downloads(self):
         """حفظ إعدادات التنزيلات دفعة واحدة في عملية كتابة واحدة"""
         mgr = self.main_app.settings_manager
+        filename_template = (
+            self.filename_template_input.text().strip() or DEFAULT_FILENAME_TEMPLATE
+        )
+        if not is_valid_filename_template(filename_template):
+            QMessageBox.warning(
+                self, tr("settings_title"), tr("filename_template_invalid")
+            )
+            self.filename_template_input.setText(
+                mgr.get("filename_template", DEFAULT_FILENAME_TEMPLATE)
+            )
+            return
         mix_data = self.mix_combo.currentData()
         mix_limit = self.mix_custom_spin.value() if mix_data == -1 else mix_data
         mgr.set_many(
@@ -875,7 +943,7 @@ class SettingsPage(QWidget):
                 "custom_ytdlp_args": self.custom_ytdlp_args_input.text().strip(),
                 "separate_audio_dir": self.separate_audio_dir_cb.isChecked(),
                 "audio_dir": self.audio_output_dir_input.text().strip(),
-                "filename_template": self.filename_template_input.text().strip() or "%(title)s.%(ext)s",
+                "filename_template": filename_template,
                 "concurrent_fragments": self.concurrent_fragments_spin.value(),
                 "default_preset": self.default_preset_combo.currentData(),
                 "create_playlist_folder": self.create_playlist_folder_cb.isChecked(),

@@ -563,7 +563,13 @@ class BinaryManager:
             headers = {"User-Agent": "Mozilla/5.0"}
             req = urllib.request.Request(download_url, headers=headers)
             with urllib.request.urlopen(req, timeout=30) as resp:
-                cls._write_extracted_binary(resp, bin_ytdlp_path)
+                expected_size = cls._parse_content_length(getattr(resp, "headers", None))
+                cls._write_extracted_binary(
+                    resp,
+                    bin_ytdlp_path,
+                    expected_size=expected_size,
+                    verify_executable=True,
+                )
             new_ver = cls.get_local_version("yt-dlp")
             return (True, new_ver)
         except Exception as e:
@@ -640,14 +646,63 @@ class BinaryManager:
 
         return (len(copied) > 0, copied)
 
+    @staticmethod
+    def _parse_content_length(headers: Any) -> int | None:
+        """Return a positive Content-Length integer when present and valid."""
+        if headers is None:
+            return None
+        raw_len = headers.get("content-length")
+        if raw_len is None:
+            return None
+        try:
+            parsed = int(raw_len)
+        except (TypeError, ValueError):
+            return None
+        return parsed if parsed > 0 else None
+
     @classmethod
-    def _write_extracted_binary(cls, source: Any, target_dest: str) -> None:
+    def verify_binary_executable(cls, path: str, timeout: int = 10) -> None:
+        """Validate a downloaded executable by running `<path> --version`."""
+        creationflags = int(getattr(subprocess, "CREATE_NO_WINDOW", 0)) if os.name == "nt" else 0
+        proc = subprocess.run(
+            [path, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            creationflags=creationflags,
+        )
+        if proc.returncode != 0 or not ((proc.stdout or "") + (proc.stderr or "")).strip():
+            raise ValueError(f"Downloaded binary failed validation (exit {proc.returncode})")
+
+    @classmethod
+    def _write_extracted_binary(
+        cls,
+        source: Any,
+        target_dest: str,
+        *,
+        expected_size: int | None = None,
+        verify_executable: bool = False,
+    ) -> None:
         """Write an extracted executable to a temp file before replacing target_dest."""
         temp_dest = f"{target_dest}.tmp"
         try:
+            written = 0
             with open(temp_dest, "wb") as target:
-                shutil.copyfileobj(source, target)
+                while True:
+                    chunk = source.read(64 * 1024)
+                    if not chunk:
+                        break
+                    target.write(chunk)
+                    written += len(chunk)
+            if expected_size is not None and expected_size > 0 and written != expected_size:
+                raise ValueError(
+                    f"Incomplete binary download: expected {expected_size} bytes, got {written}"
+                )
+            if written == 0:
+                raise ValueError("Downloaded binary is empty")
             cls.ensure_executable(temp_dest)
+            if verify_executable:
+                cls.verify_binary_executable(temp_dest)
             os.replace(temp_dest, target_dest)
         except Exception:
             if os.path.exists(temp_dest):
