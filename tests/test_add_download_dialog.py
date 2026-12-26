@@ -491,6 +491,39 @@ class TestAddDownloadDialog(unittest.TestCase):
             )
 
 
+    def test_playlist_quick_options_use_shared_format_selectors(self):
+        cases = (
+            (
+                {"mode": "video", "video_quality": "worst"},
+                "worstvideo+worstaudio/worst",
+            ),
+            (
+                {"mode": "video", "video_quality": 720},
+                "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+            ),
+            (
+                {"mode": "audio", "audio_quality": "worst"},
+                "audio:worstaudio:m4a:128",
+            ),
+        )
+        for options, expected_format in cases:
+            with self.subTest(options=options):
+                dialog = PlaylistOptionsDialog(
+                    self.host,
+                    "https://example.test/playlist",
+                    "Example playlist",
+                    b"",
+                    [],
+                    parent=self.host,
+                )
+                self.addCleanup(dialog.deleteLater)
+                dialog.apply_quick_options(options)
+                self.assertEqual(
+                    dialog.preset_combo.currentData()["format_code"],
+                    expected_format,
+                )
+
+
     def test_single_and_playlist_advanced_tabs_share_the_same_settings_controls(self):
         settings = {
             "video_container": "mkv",

@@ -23,6 +23,10 @@ from gui.components.dialogs.advanced_download_dialogs import (
 from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
+from utils.media_formats import (
+    build_audio_format_selector,
+    build_video_format_selector,
+)
 from utils.media_urls import (
     get_youtube_video_playlist_ids,
     youtube_playlist_url,
@@ -257,17 +261,12 @@ class AddDownloadDialog(QDialog):
 
         if is_audio:
             extension = manager.get("audio_container", "mp3")
-            format_code = "audio:bestaudio:m4a:128"
+            format_code = build_audio_format_selector()
             media_type = "audio"
         else:
             extension = manager.get("video_container", "mp4")
-            if isinstance(quality, int) and quality > 0:
-                format_code = (
-                    f"bestvideo[height<={quality}]+bestaudio/"
-                    f"best[height<={quality}]/best"
-                )
-            else:
-                format_code = "bestvideo+bestaudio/best"
+            max_height = quality if isinstance(quality, int) and quality > 0 else None
+            format_code = build_video_format_selector(max_height=max_height)
             media_type = "video"
 
         directory = self._default_output_directory(is_audio=is_audio)
