@@ -23,6 +23,7 @@ from gui.components.dialogs.advanced_download_dialogs import (
 from gui.controllers.inspection_workflow_controller import InspectionWorkflowController
 from gui.icons import get_colored_icon
 from utils.locales import tr
+from utils.paths import get_default_output_directory
 from utils.media_urls import (
     get_youtube_video_playlist_ids,
     youtube_playlist_url,
@@ -239,22 +240,10 @@ class AddDownloadDialog(QDialog):
             self.resize(self.width(), min(680, max_h))
 
     def _default_output_directory(self, is_audio=False):
-        import os
-
-        manager = self.main_window.settings_manager
-        if is_audio and manager.get("separate_audio_dir", False):
-            audio_dir = manager.get("audio_dir", "")
-            if audio_dir:
-                return audio_dir
-        path_type = manager.get("download_path_type", "downloads")
-        custom_path = manager.get("custom_path", "")
-        if path_type == "downloads":
-            return os.path.join(os.path.expanduser("~"), "Downloads")
-        if path_type == "custom" and custom_path:
-            return custom_path
-        return (
-            getattr(self.main_window, "last_save_dir", "")
-            or os.path.join(os.path.expanduser("~"), "Downloads")
+        return get_default_output_directory(
+            self.main_window.settings_manager,
+            last_save_dir=getattr(self.main_window, "last_save_dir", ""),
+            is_audio=is_audio,
         )
 
     def _enqueue_quick_downloads(self, targets, options):

@@ -24,8 +24,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from utils.formatting import clean_and_shorten_title, format_bytes
+from utils.formatting import clean_and_shorten_title, format_bytes, format_duration
 from utils.locales import tr
+from utils.paths import get_default_output_directory
 from utils.subtitles import (
     build_subtitle_catalog,
     get_full_language_name,
@@ -156,20 +157,10 @@ class _OptionsDialog(QDialog):
         )
 
     def _default_output_directory(self, is_audio=False):
-        manager = self.main_app.settings_manager
-        if is_audio and manager.get("separate_audio_dir", False):
-            audio_dir = manager.get("audio_dir", "")
-            if audio_dir:
-                return audio_dir
-        path_type = manager.get("download_path_type", "downloads")
-        custom_path = manager.get("custom_path", "")
-        if path_type == "downloads":
-            return os.path.join(os.path.expanduser("~"), "Downloads")
-        if path_type == "custom" and custom_path:
-            return custom_path
-        return (
-            getattr(self.main_app, "last_save_dir", "")
-            or os.path.join(os.path.expanduser("~"), "Downloads")
+        return get_default_output_directory(
+            self.main_app.settings_manager,
+            last_save_dir=getattr(self.main_app, "last_save_dir", ""),
+            is_audio=is_audio,
         )
 
     def _folder_row(self, line_edit, parent):
@@ -204,13 +195,7 @@ class _OptionsDialog(QDialog):
 
     @staticmethod
     def _format_duration(duration):
-        try:
-            seconds = max(0, int(duration or 0))
-        except (TypeError, ValueError):
-            return ""
-        hours, remainder = divmod(seconds, 3600)
-        minutes, seconds = divmod(remainder, 60)
-        return f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+        return format_duration(duration)
 
     def _warn(self, message):
         QMessageBox.warning(self, tr("warning"), message)

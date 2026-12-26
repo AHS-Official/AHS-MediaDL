@@ -53,6 +53,29 @@ def get_data_dir() -> str:
     return get_app_root_dir()
 
 
+def get_default_output_directory(
+    settings,
+    *,
+    last_save_dir: str = "",
+    is_audio: bool = False,
+) -> str:
+    """Resolve the preferred output directory from the current download settings."""
+    if is_audio and settings.get("separate_audio_dir", False):
+        audio_dir = settings.get("audio_dir", "")
+        if audio_dir:
+            return audio_dir
+
+    downloads_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+    path_type = settings.get("download_path_type", "downloads")
+    custom_path = settings.get("custom_path", "")
+
+    if path_type == "downloads":
+        return downloads_dir
+    if path_type == "custom" and custom_path:
+        return custom_path
+    return last_save_dir or downloads_dir
+
+
 def get_data_path(relative_path: str) -> str:
     """
     Returns full path to a file inside the writable user data directory.

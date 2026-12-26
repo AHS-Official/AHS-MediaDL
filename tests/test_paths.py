@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from utils import paths
+from utils.paths import get_default_output_directory
 
 
 class TestCompiledDetection(unittest.TestCase):
@@ -80,6 +81,38 @@ class TestApplicationPaths(unittest.TestCase):
                 self.assertEqual(
                     paths.resource_path("data/file.json"), "/application/data/file.json"
                 )
+
+
+class TestDefaultOutputDirectory(unittest.TestCase):
+    def test_default_path_uses_downloads_directory(self):
+        with patch("utils.paths.os.path.expanduser", return_value="/home/test"):
+            self.assertEqual(
+                get_default_output_directory({}),
+                "/home/test/Downloads",
+            )
+
+    def test_custom_path_is_used_for_custom_destination(self):
+        settings = {"download_path_type": "custom", "custom_path": "/media/downloads"}
+        self.assertEqual(get_default_output_directory(settings), "/media/downloads")
+
+    def test_always_ask_uses_last_save_directory_or_downloads_fallback(self):
+        settings = {"download_path_type": "always_ask"}
+        self.assertEqual(
+            get_default_output_directory(settings, last_save_dir="/tmp/last"),
+            "/tmp/last",
+        )
+        with patch("utils.paths.os.path.expanduser", return_value="/home/test"):
+            self.assertEqual(get_default_output_directory(settings), "/home/test/Downloads")
+
+    def test_audio_destination_overrides_general_destination_when_enabled(self):
+        settings = {
+            "download_path_type": "custom",
+            "custom_path": "/media/video",
+            "separate_audio_dir": True,
+            "audio_dir": "/media/music",
+        }
+        self.assertEqual(get_default_output_directory(settings, is_audio=True), "/media/music")
+        self.assertEqual(get_default_output_directory(settings, is_audio=False), "/media/video")
 
 
 class TestUserDataPaths(unittest.TestCase):

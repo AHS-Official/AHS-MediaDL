@@ -2,6 +2,7 @@ import unittest
 
 from utils.formatting import (
     clean_and_shorten_title,
+    format_duration,
     clean_ansi,
     format_bytes,
     get_video_resolution_label,
@@ -69,6 +70,19 @@ class TestHelpers(unittest.TestCase):
     def test_clean_ansi(self):
         ansi_text = "\x1b[31;1mError Occurred\x1b[0m"
         self.assertEqual(clean_ansi(ansi_text), "Error Occurred")
+
+    def test_format_duration_uses_compact_clock_format(self):
+        self.assertEqual(format_duration(0), "00:00")
+        self.assertEqual(format_duration(59), "00:59")
+        self.assertEqual(format_duration(60), "01:00")
+        self.assertEqual(format_duration(3600), "01:00:00")
+        self.assertEqual(format_duration(3661), "01:01:01")
+
+    def test_format_duration_supports_unknown_zero_policy(self):
+        self.assertEqual(format_duration(0, zero_as_empty=True), "")
+        self.assertEqual(format_duration(None, zero_as_empty=True), "")
+        self.assertEqual(format_duration("invalid"), "")
+        self.assertEqual(format_duration(-5), "00:00")
 
     def test_format_bytes(self):
         self.assertEqual(format_bytes(0), "0 B")

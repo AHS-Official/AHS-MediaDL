@@ -32,7 +32,7 @@ from services.yt_dlp_service import (
     is_retryable_ytdlp_error,
     run_ytdlp_json,
 )
-from utils.formatting import clean_ansi, parse_speed_to_bps
+from utils.formatting import clean_ansi, format_duration, parse_speed_to_bps
 from utils.locales import tr
 from utils.logger import logger
 from utils.settings_protocol import SettingsProvider
@@ -401,15 +401,7 @@ class DownloadWorker(QThread):
 
     @staticmethod
     def _format_duration_seconds(duration):
-        try:
-            seconds = max(0, int(duration or 0))
-        except (TypeError, ValueError):
-            return ""
-        if not seconds:
-            return ""
-        hours, remainder = divmod(seconds, 3600)
-        minutes, secs = divmod(remainder, 60)
-        return f"{hours:02d}:{minutes:02d}:{secs:02d}" if hours else f"{minutes:02d}:{secs:02d}"
+        return format_duration(duration, zero_as_empty=True)
 
     def _resolve_queued_metadata(self):
         """Fetch title, duration, and thumbnail URL for quick-queued downloads."""

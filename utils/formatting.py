@@ -37,6 +37,25 @@ def clean_ansi(text: Any) -> str:
     return re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", str(text)).strip()
 
 
+def format_duration(duration: int | float | str | None, *, zero_as_empty: bool = False) -> str:
+    """Format a duration as MM:SS or HH:MM:SS.
+
+    Invalid values return an empty string. Callers that use zero to mean
+    unknown can request an empty result with zero_as_empty=True.
+    """
+    try:
+        seconds = max(0, int(duration or 0))
+    except (TypeError, ValueError):
+        return ""
+
+    if zero_as_empty and seconds == 0:
+        return ""
+
+    hours, remainder = divmod(seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+
+
 def format_bytes(bytes_size: int | float, precision: int = 1) -> str:
     """
     Formats byte size to a human-readable string (e.g. 512 B, 1.5 KB, 24.3 MB, 1.2 GB).
